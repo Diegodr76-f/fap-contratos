@@ -577,8 +577,16 @@
       "nombre": "administradordecontrato",
       "grupo": "Concordancia",
       "tipo": "texto",
-      "descripcion": "Concordancia «Administrador/a del contrato»: se elige en el formulario, no se escribe a mano.",
-      "ejemplo": "administrador de contrato"
+      "descripcion": "Concordancia «Administrador/a del contrato»: se elige en el formulario, no se escribe a mano. En el CLM y el CRM sale del género de la AC, que administra el contrato.",
+      "ejemplo": "administrador del contrato"
+    },
+    {
+      "id": "pmx4twxbdm6vfl",
+      "nombre": "tipomodificacion",
+      "grupo": "Concordancia",
+      "tipo": "texto",
+      "descripcion": "Concordancia «Es una adenda, aumento de monto o extensión de plazo». En el CLM y el CRM no se elige: sale del porcentaje del aumento (25 % o más del monto original, «la adenda de aumento de monto»; menos, «el aumento de monto»).",
+      "ejemplo": "la adenda de aumento de monto"
     },
     {
       "id": "pmtu7w0eah1n87",
