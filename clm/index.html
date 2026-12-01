@@ -2181,6 +2181,7 @@ function concordanciasDoc(g){
     AdminContador:dos(g.ac,"Administrador Contador","Administradora Contadora"),
     administradoracontadora:dos(g.ac,"administrador contador","administradora contadora"),
     elLaAdminContrato:dos(g.ac,"el administrador del contrato","la administradora del contrato"),
+    administradordecontrato:dos(g.ac,"administrador del contrato","administradora del contrato"),
     administradorAP:dos(g.jefe,"administrador","administradora"),
     ellaadministradorAP:dos(g.jefe,"el administrador","la administradora"),
     dellaadministradorAP:dos(g.jefe,"del administrador","de la administradora"),
@@ -2191,6 +2192,14 @@ function concordanciasDoc(g){
     ProveedorTitulo:tres(g.prov,"Proveedor","Proveedora","Proveedora"),
     dellaAP:dos(g.area,"del","de la")
   };
+}
+
+/* Lo que el informe de adenda dice de la modificación no se pregunta: sale de lo
+   que el formulario ya decidió. El encabezado nombra el instrumento (la misma
+   regla del 25 % de modalModificar) y el PAG es el del año de la reprogramación. */
+function modificacionDoc(d,fechaReprog){
+  return {tipomodificacion:d.instrumento==="Adenda modificatoria"?"la adenda de aumento de monto":"el aumento de monto",
+    "añopresupuesto":(fechaReprog||todayISO()).slice(0,4)};
 }
 
 /* --- Modificar (aumento de monto / adenda de plazo) --- */
@@ -2266,7 +2275,7 @@ function modalModificar(c){
       const gen=leerGenerosModal(o,c,false);if(!gen)return;
       const inc_v=parseFloat(inc.value)||0,montoOriginal=c.monto||0,montoTotal=montoOriginal+inc_v;
       const M=manualDocx;
-      const data={...concordanciasDoc(gen),contratoNro:c.nro,objeto:c.detalle||"",proveedor:c.proveedor||"",
+      const data={...concordanciasDoc(gen),...modificacionDoc(d,$("#fechaReprog",o).value),contratoNro:c.nro,objeto:c.detalle||"",proveedor:c.proveedor||"",
         proveedorRuc:$("#rucM",o).value.trim()||M("RUC del proveedor"),
         ac:c.ac||"",area:c.area||"",siglas:$("#siglas",o).value.trim()||M("siglas del área"),
         fecha:longDate(todayISO()),fechaContrato:longDate(c.firma),

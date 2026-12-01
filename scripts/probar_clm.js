@@ -611,6 +611,18 @@ seccion('20 · La adenda y el acta salen sin «el/la» ni «undefined»');
   ok(/prestados por la empresa Servitec, con RUC/.test(t)&&!/"\.la empresa/.test(t),
      'el cuadro que estaba arrastrado al final del párrafo vuelve delante del nombre');
   ok(/Administradora Contadora/.test(t),'y firma la «Administradora Contadora», como en La Mágica');
+  ok(/Plan Anual de Gastos PAG \d{4} de la Reserva/.test(t)&&/ejercicio fiscal \d{4},/.test(t),
+     'el año del PAG y del ejercicio fiscal sale solo: {añopresupuesto} no queda en blanco');
+  // El encabezado también lleva etiquetas: la AC administra el contrato, y el
+  // instrumento lo decide la regla del 25 % (300 sobre el monto de prueba).
+  const enc=(new w20.PizZip(await salidas[0].arrayBuffer())).file('word/header1.xml').asText().replace(/<[^>]+>/g,'');
+  const esperado=w20.eval('CONTRACTS[0]').monto*0.25<=300?'la adenda de aumento de monto':'el aumento de monto';
+  ok(enc.includes('Informe de administradora del contrato para '+esperado),
+     'encabezado: «Informe de administradora del contrato para '+esperado+'»',enc.slice(0,200));
+  ok(huecos(enc).length===0,'el encabezado no trae barras, huecos ni «undefined»',huecos(enc).join(' · '));
+  const md=w20.modificacionDoc({instrumento:'Acta de aumento de valor'},'2025-03-04');
+  ok(md.tipomodificacion==='el aumento de monto'&&md['añopresupuesto']==='2025',
+     'menos del 25 %: «el aumento de monto», y el PAG es el del año de la reprogramación');
   o.remove();
 
   // Lo elegido se recuerda: la próxima vez ya aparece.

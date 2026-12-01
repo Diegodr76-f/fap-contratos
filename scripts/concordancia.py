@@ -65,6 +65,7 @@ GRUPOS = {
             'SecretarioA':               ['Secretario', 'Secretaria'],
             # quien administra el contrato es la AC (plantilla 20)
             'elLaAdminContrato':         ['el administrador del contrato', 'la administradora del contrato'],
+            'administradordecontrato':   ['administrador del contrato', 'administradora del contrato'],
         }},
     'generoJefeAP': {
         'etiqueta': 'Responsable del área protegida (MAE)',
@@ -139,6 +140,8 @@ DERIVADAS = {
     'delBienDelServicio':                  'bien o servicio y número de ítems',
     'finalizadoEntregado':                 'bien o servicio',
     'actaInforme':                         'tipo de proceso',
+    # informe de adenda (CLM y CRM): la regla del 25 % de modalModificar
+    'tipomodificacion':                    'porcentaje del aumento',
 }
 
 # ---------------------------------------------------------------- la lista blanca

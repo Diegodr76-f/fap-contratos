@@ -969,6 +969,7 @@ function modalModificar(c){
       const M=(v)=>manualDocx(v); // marca [COMPLETAR ...] si viene vacío
       const data={
         ...concordanciasDoc(gen),
+        ...modificacionDoc(d,$("#fechaReprog",o).value),
         contratoNro:c.nro,
         objeto:c.detalle||"",
         proveedor:c.proveedor||"",
@@ -1317,12 +1318,19 @@ function recordarGeneros(c,g,jefeNombre){
   if(g.conJefe&&c.area)G.jefe[c.area]={g:g.jefe,nombre:jefeNombre||""};
   guardarGeneros(G);
 }
+/* Igual que en el CLM: el encabezado nombra el instrumento (regla del 25 %) y
+   el PAG es el del año de la reprogramación; no se preguntan. */
+function modificacionDoc(d,fechaReprog){
+  return {tipomodificacion:d.instrumento==="Adenda modificatoria"?"la adenda de aumento de monto":"el aumento de monto",
+    "añopresupuesto":(fechaReprog||todayISO()).slice(0,4)};
+}
 function concordanciasDoc(g){
   const dos=(x,m,f)=>x==="F"?f:m,tres=(x,m,f,e)=>x==="E"?e:x==="F"?f:m;
   return {
     AdminContador:dos(g.ac,"Administrador Contador","Administradora Contadora"),
     administradoracontadora:dos(g.ac,"administrador contador","administradora contadora"),
     elLaAdminContrato:dos(g.ac,"el administrador del contrato","la administradora del contrato"),
+    administradordecontrato:dos(g.ac,"administrador del contrato","administradora del contrato"),
     administradorAP:dos(g.jefe,"administrador","administradora"),
     ellaadministradorAP:dos(g.jefe,"el administrador","la administradora"),
     dellaadministradorAP:dos(g.jefe,"del administrador","de la administradora"),

@@ -136,6 +136,12 @@ dar los mismos valores que `GRUPOS`, y `probar_clm.js` (sección 20) lo comprueb
 leyendo este script. Y `generarDocx()` de las dos imprime «COMPLETAR» —no
 `undefined`— si una plantilla trae una etiqueta que la herramienta no entrega.
 
+El encabezado del informe de adenda dice «Informe de `{administradordecontrato}` para
+`{tipomodificacion}`», y el cuerpo, «PAG `{añopresupuesto}`». **Ninguna se pregunta**: la AC
+administra el contrato (sale de «La AC firma como»), el instrumento lo decide la regla del
+25 % de `modalModificar` y el año es el de la reprogramación. Las calcula `modificacionDoc()`,
+igual en `clm/index.html` y `crm/index.html`.
+
 ```bash
 python3 scripts/concordancia.py --revisar     qué se convertiría y qué no
 python3 scripts/concordancia.py --aplicar     reescribe las plantillas
