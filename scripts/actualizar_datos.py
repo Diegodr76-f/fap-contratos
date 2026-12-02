@@ -71,7 +71,10 @@ wb = openpyxl.load_workbook("/tmp/master.xlsx", data_only=True)
 # Se leen todas: en enero conviven los contratos que se cierran y los que empiezan,
 # y una hoja nueva se suma sola, sin tocar el robot. El año de cada contrato ya va
 # en su número (FIAS-FAP-2027-001), así que no se publica ninguna llave nueva.
-HOJAS = sorted(n for n in wb.sheetnames if re.fullmatch(r"20\d\d", n.strip()))
+# Desde 2026: las hojas de años anteriores («2025», «2024»…) siguen en el libro con
+# otras columnas y nunca se publicaron; leerlas detendría al robot.
+DESDE_ANIO = 2026
+HOJAS = sorted(n for n in wb.sheetnames if re.fullmatch(r"20\d\d", n.strip()) and int(n) >= DESDE_ANIO)
 if not HOJAS:
     sys.exit("ERROR: el Excel no tiene ninguna hoja con nombre de año («2026», «2027»…). "
              "No se publica para no dañar los datos actuales.")
