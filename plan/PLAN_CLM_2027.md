@@ -5,8 +5,9 @@ Escrito el 2 de diciembre de 2026. Es el plan para que en 2027:
 1. **Tú registres cada contrato subiendo el PDF firmado** (y sus anexos), en vez de tipearlo en el
    Excel mirando el PDF en pantalla compartida. La página lee el documento, llena los datos, tú los
    corroboras y guardas. Es la página que se ve en el video del prototipo.
-2. **Las administradoras entren con su cuenta Microsoft del FIAS**, elijan el año (2027 o 2026) y vean
-   sus contratos: qué tipo de contrato es, cómo se paga y qué obligaciones tienen, con su fecha.
+2. **Cada administradora entre con su cuenta Microsoft del FIAS**, elija el año (2027 o 2026) y vea
+   **solo sus contratos**: qué tipo de contrato es, cómo se paga y qué obligaciones tiene, con su fecha.
+   La unidad operativa (Cata, Fer y tú) ve todo.
 3. **Los datos dejen de vivir en el Excel y en el navegador** y pasen a una base de datos.
 
 Costo: **USD 0**. Nada de esto necesita a TICS ni un servidor del FIAS.
@@ -19,9 +20,33 @@ Costo: **USD 0**. Nada de esto necesita a TICS ni un servidor del FIAS.
 |---|---|---|---|
 | **Página de registro** | Una página dentro de claude.ai, como «Resumen Proceso a Firmar». Lee el PDF con tu propia cuenta de Claude (por eso no cuesta) y te muestra los datos para que los corrobores. | Solo tú | No: es el paso 4 |
 | **Base de datos** (Supabase, plan gratis) | Un «Excel en internet» con reglas: quién puede leer qué, quién puede escribir, y registro de quién cambió qué. | El CLM y la página de registro | No: es el paso 6 |
-| **CLM** | La misma herramienta de hoy, en GitHub. Cambia de dónde lee: de la base en vez del Excel. | Las administradoras, la UO y tú | Sí |
+| **CLM** | La misma herramienta de hoy, en GitHub. Cambia de dónde lee: de la base en vez del Excel. | Las administradoras (cada una lo suyo) y la unidad operativa | Sí |
 | **Robot** | El proceso automático que hoy corre cada mañana y publica el Excel. Seguirá corriendo: copia, respaldo y mantenimiento. | Nadie: corre solo | Sí |
 | **Inicio de sesión Microsoft** (tu app «CLM FAP» en Entra) | Lo que hace que cada persona entre con su cuenta del FIAS. Como tú creaste la app, tú mismo la configuras. | Todos | Sí: ya funciona en Bienes |
+
+---
+
+## Quién ve qué
+
+| Quién | Qué ve | Qué puede cambiar |
+|---|---|---|
+| **Cada administradora** | Solo sus contratos | En sus contratos: marcar obligaciones cumplidas, notas, terminación y calificación del proveedor |
+| **Unidad operativa: Cata, Fer y tú** (nadie más) | Todo: los contratos de todas, reportes, mapa, proveedores | Todo. Registrar contratos lo haces tú |
+| **Otra persona con cuenta del FIAS** | Entra, pero no ve nada | Nada |
+| **Una cuenta que no es del FIAS** | No puede entrar | Nada |
+
+Tres cosas que se desprenden de esto:
+
+- **Cómo se sabe cuáles son «sus» contratos:** por el correo de la administradora que figura en el contrato.
+  Tiene que ser **exactamente** el correo con el que entra a Microsoft. Si dice `ana.perez@…` y su cuenta es
+  `aperez@…`, no ve el contrato. El paso 9 revisa esto antes de que nadie entre.
+- **Los datos del contrato firmado no los cambia la administradora.** Número, monto, fechas y proveedor salen del
+  documento firmado: solo los corrige la unidad operativa. La administradora cambia el seguimiento de sus contratos.
+- **Lo que hoy ve todo el mundo pasa a ser solo de la unidad operativa:** reportes, mapa y la lista de proveedores
+  de todo el portafolio. Si quieres que una administradora vea la calificación de un proveedor antes de elegirlo,
+  se le puede mostrar solo el promedio, sin los contratos de las demás.
+
+Hasta marzo, el CLM de siempre sigue mostrando todo a todas, como hoy. Ese hueco se cierra en el paso 15.
 
 ---
 
@@ -33,8 +58,8 @@ de hoy **no se apaga** hasta que la nueva esté probada.
 | Fase | Cuándo | Qué cambia para ti | Qué cambia para las ACs |
 |---|---|---|---|
 | **1. Dejar de tipear** | Diciembre | Registras subiendo el PDF; la página te da la fila lista para pegar en la hoja 2027 | Ven 2027 y 2026 por separado en el CLM de siempre |
-| **2. La base de datos** | Enero y febrero | Nada todavía: sigues pegando en el Excel | 2 o 3 ACs prueban el CLM nuevo con su cuenta Microsoft |
-| **3. El cambio** | Marzo | Guardas directo en la base; el Excel pasa a ser una descarga | Todas entran con Microsoft y ven sus obligaciones |
+| **2. La base de datos** | Enero y febrero | Nada todavía: sigues pegando en el Excel | Nada todavía: se prueba con la cuenta «administrativo FAP» haciendo de administradora falsa |
+| **3. El cambio** | Marzo | Guardas directo en la base; el Excel pasa a ser una descarga | Cada una entra con Microsoft y ve solo sus contratos y sus obligaciones |
 
 ---
 
@@ -135,7 +160,10 @@ todavía de la base.
   3. En Supabase activas «Microsoft», **limitado a cuentas del FIAS**: nadie de afuera puede entrar.
 - **Ojo con una fecha:** ese secreto vence, como máximo, a los 24 meses. El día que lo creas, anotamos el
   vencimiento y dejo un aviso. Si vence sin renovarse, nadie puede entrar.
-- **Cómo sabemos que quedó bien:** entras tú, entra una AC de prueba, y una cuenta que no es del FIAS es rechazada.
+- **Cómo sabemos que quedó bien:**
+  - Entras tú.
+  - Entra la cuenta «administrativo FAP».
+  - Una cuenta que no es del FIAS es rechazada.
 
 ### Paso 8 · Las tablas y sus reglas
 
@@ -146,14 +174,19 @@ todavía de la base.
 | `contratos` | un contrato, con su año (2026 o 2027) |
 | `documentos` | el contrato o un anexo, con su enlace de OneDrive |
 | `obligaciones` | una obligación, con su cláusula, el texto exacto, su plazo y si ya se cumplió |
-| `personas` | un correo del FIAS y su papel: coordinación, administradora o unidad operativa |
+| `personas` | un correo del FIAS y su papel: unidad operativa (solo tres: Cata, Fer y tú) o administradora |
 | `bitacora` | quién cambió qué y cuándo |
 
-  Las reglas viven en la base, no en la página: solo coordinación registra contratos, y cada AC marca solo
-  sus obligaciones. Una prueba automática intenta romperlas en cada cambio (entrar sin sesión, entrar como otra
-  AC) y avisa si lo logra.
-- **Qué decides tú:** ¿cada AC ve **todos** los contratos, como hoy, o **solo los suyos**? Las dos opciones
-  cuestan lo mismo.
+  **Las reglas de «Quién ve qué» viven en la base, no en la página.** Si alguien copiara el CLM y le quitara
+  los filtros, la base igual le negaría lo que no es suyo. Esto es lo que hace que sea seguro.
+
+  Una prueba automática intenta romper las reglas en cada cambio que se sube, con usuarios inventados dentro de
+  la base, sin cuentas reales:
+  - una administradora intenta leer el contrato de otra;
+  - una administradora intenta cambiar el monto de uno suyo;
+  - alguien sin sesión intenta leer cualquier cosa.
+
+  Si alguna de esas pruebas lo logra, la prueba falla y avisa.
 
 ### Paso 9 · Pasar 2026 y 2027 a la base
 
@@ -162,7 +195,12 @@ todavía de la base.
   - **2026 no se vuelve a leer:** esos contratos solo se cierran.
   - **2027 llega con su ficha y sus obligaciones.**
 - **Qué haces tú:** arrastrar las fichas de los contratos de 2027 a una pantalla de importación, todas a la vez.
-- **Cómo sabemos que quedó bien:** el número de contratos y la suma de montos por año coinciden con el Excel.
+- **Revisión de correos:** el script lista los contratos cuyo correo de administradora no coincide con ninguna
+  cuenta del FIAS conocida. Esos contratos no los vería nadie más que la unidad operativa. Se corrigen antes del
+  paso 14.
+- **Cómo sabemos que quedó bien:**
+  - El número de contratos y la suma de montos por año coinciden con el Excel.
+  - La lista de correos que no coinciden está vacía.
 
 ### Paso 10 · El robot copia el Excel a la base cada noche
 
@@ -170,7 +208,7 @@ todavía de la base.
   escribe dos veces.
 - **Qué hago yo:** sumar esto al robot, junto con el respaldo cifrado y la visita diaria que mantiene despierta la base.
 
-### Paso 11 · El CLM nuevo, con 2 o 3 administradoras de prueba
+### Paso 11 · El CLM nuevo, probado con una administradora falsa
 
 - **Qué hago yo:** el CLM lee de la base en vez del Excel:
   - **Inicio:** entrar con Microsoft y elegir el año.
@@ -179,8 +217,20 @@ todavía de la base.
     plazo de cada obligación. Por ejemplo, «cada mes, hasta el día 5».
   - **Pagos:** aparecen solo como recordatorio de la obligación. El pago se sigue haciendo en el sistema contable;
     el CLM no lo reemplaza.
-- **Qué haces tú:** elegir 2 o 3 ACs que lo prueben durante febrero. El CLM de siempre sigue funcionando al lado.
-- **Cómo sabemos que quedó bien:** esas ACs encuentran sus contratos y sus obligaciones sin ayuda.
+- **La prueba, sin molestar a ninguna administradora real:**
+  1. Creo tres contratos **inventados**, con número `FIAS-FAP-PRUEBA-001`, `002` y `003`. Los dos primeros quedan a
+     nombre de la cuenta «administrativo FAP»; el tercero, a nombre de un correo que no existe.
+  2. La cuenta «administrativo FAP» se registra en `personas` como **administradora**.
+  3. Entras con esa cuenta y sigues una lista de comprobación que te dejo:
+     - ves los contratos 001 y 002, y **ningún otro**: ni el 003 ni ninguno real;
+     - marcas una obligación como cumplida y queda guardada;
+     - intentas cambiar el monto y no se puede;
+     - no aparece el botón «Registrar contrato», ni Reportes, ni Mapa.
+  4. Entras con tu cuenta y ves todo, incluidos los tres de prueba.
+  5. **Al terminar, se borran los contratos de prueba y se saca «administrativo FAP» de `personas`.** Es una
+     cuenta compartida: si se queda en la lista, quien la use seguiría entrando como administradora.
+- **Qué haces tú:** la lista de comprobación, unos 20 minutos. El CLM de siempre sigue funcionando al lado.
+- **Cómo sabemos que quedó bien:** todos los puntos de la lista se cumplen, con las dos cuentas.
 
 ### Paso 12 · La página de registro guarda en la base
 
@@ -200,19 +250,30 @@ todavía de la base.
 
 ### Paso 14 · Todas las administradoras pasan al CLM nuevo
 
+- Antes, se cargan en `personas` las cuentas de las 20 administradoras. La lista del paso 9 tiene que estar
+  vacía: ningún contrato con un correo que no coincida.
 - Lo que hoy el CLM guarda en el navegador de cada persona pasa a la base: terminaciones, notas, renovaciones
   abiertas. Desde ahí, cambiar de computadora o borrar el navegador ya no pierde nada.
 
-### Paso 15 · Se retira el CLM viejo
+### Paso 15 · Se retira el CLM viejo, y con él el archivo que lo muestra todo
 
-- Queda un mes como respaldo, de solo lectura, y después se quita.
+- El CLM viejo queda un mes como respaldo, de solo lectura, y después se quita.
+- **Hay que cerrar este hueco para que «solo sus contratos» sea verdad.** Hoy el robot publica un archivo cifrado
+  con todo el portafolio, y cualquiera con la frase compartida lo abre. Si se sigue publicando, la frase sigue
+  dando acceso a todo. Ese archivo también lo leen hoy el CRM, el Generador de Instrumentos y la página de
+  renovaciones.
+- **Qué hago yo:**
+  1. Paso esas herramientas a leer de la base, o las retiro si ya no se usan.
+  2. Recién entonces el robot deja de publicar el archivo y se borra del sitio.
+  3. Cambio la frase, para que las copias guardadas en navegadores dejen de abrir algo actual.
 
 ---
 
 ## Después (no tiene fecha todavía)
 
 - **La Mágica:** sus expedientes en curso también viven en el navegador. Pasarlos a la base es el mismo
-  trabajo, pero más grande. Va cuando el CLM esté estable.
+  trabajo, pero más grande, y con la misma regla: cada administradora ve y cambia solo los suyos. Va cuando el
+  CLM esté estable.
 
 ---
 
@@ -225,6 +286,8 @@ todavía de la base.
 | Vence el secreto de Microsoft | Nadie puede entrar hasta renovarlo (5 min en Entra); por eso queda el aviso del paso 7 |
 | Te vas de vacaciones y nadie entra | El robot visita la base cada mañana y no se pausa |
 | Un día no estás | La cuenta de Supabase es del correo del FIAS y las guías están en este repositorio |
+| Una administradora no ve un contrato suyo | El correo del contrato no coincide con su cuenta: la unidad operativa lo corrige en el contrato |
+| Alguien deja de ser administradora | Se saca su correo de `personas`; desde ese momento no ve nada aunque su cuenta siga activa |
 
 ## Resumen de lo que haces tú
 
@@ -234,9 +297,9 @@ todavía de la base.
 | 4 | Probar la página con 3 contratos de 2026 | 30 min |
 | 6 | Crear la cuenta y el proyecto de Supabase | 15 min |
 | 7 | Configurar tu app «CLM FAP» en Entra | 15 min |
-| 8 | Decidir si cada AC ve todo o solo lo suyo | una decisión |
-| 9 | Arrastrar las fichas de 2027 | 5 min |
-| 11 | Elegir 2 o 3 ACs de prueba | una decisión |
+| 9 | Arrastrar las fichas de 2027 y corregir los correos que no coincidan | 5 min, más las correcciones |
+| 11 | Probar con la cuenta «administrativo FAP» siguiendo la lista | 20 min |
 | 12 | Registrar febrero por los dos caminos | lo de siempre |
+| 14 | Confirmar los correos de las 20 administradoras | 15 min |
 
 Todo lo demás (robot, pestañas, página de registro, tablas, reglas, CLM nuevo, guías) lo hago yo.
