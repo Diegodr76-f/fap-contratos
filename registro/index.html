@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Registrar contrato · enviar al Excel</title>
+<style>
+  /* La página que recibe un contrato ya corroborado en la página de lectura (claude.ai)
+     y lo manda a la tabla tblContratos2027 del Excel maestro por Power Automate.
+     Los datos llegan en el fragmento del enlace (#d=…), que el navegador no envía a
+     ningún servidor: ni a GitHub. Al enviar se borran del enlace. */
+  @font-face{font-family:'Titillium Web';font-weight:400;src:url(../instrumentos/fuentes/titillium-400.woff2) format('woff2')}
+  @font-face{font-family:'Titillium Web';font-weight:700;src:url(../instrumentos/fuentes/titillium-700.woff2) format('woff2')}
+  :root{--navy:#00249C;--ink:#0B153F;--bg:#F4F6FB;--line:#E3E6F0;--muted:#5F6576;--green-t:#15703F;--greenbg:#E7F6EE;--amber-t:#8A5E06;--amberbg:#FCF3DD;--red:#C0302F}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 'Titillium Web',system-ui,sans-serif}
+  main{max-width:720px;margin:0 auto;padding:28px max(16px,5vw)}
+  h1{font-size:30px;line-height:1.1;margin:0 0 6px}
+  .sub{color:var(--muted);margin:0 0 18px}
+  .card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:6px 18px}
+  .fila{display:grid;grid-template-columns:13rem minmax(0,1fr);gap:4px 14px;padding:9px 0;border-bottom:1px solid var(--line)}
+  .fila:last-child{border-bottom:0}
+  .fila .k{color:var(--muted);font-size:14px}.fila .v{font-weight:700;overflow-wrap:anywhere}
+  .fila .v.falta{color:var(--amber-t);font-weight:400}
+  .acc{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:18px}
+  button{font:inherit;font-weight:700;border:0;border-radius:10px;padding:12px 20px;background:var(--navy);color:#fff;cursor:pointer;min-height:44px}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  button:focus-visible{outline:2px solid var(--navy);outline-offset:2px}
+  .msg{margin:0;flex:1 1 260px}
+  .msg.ok{color:var(--green-t);font-weight:700}.msg.err{color:var(--red);font-weight:700}
+  .aviso{background:var(--amberbg);color:var(--amber-t);border-radius:10px;padding:10px 14px;margin-bottom:14px}
+  @media(max-width:560px){.fila{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<main>
+  <h1>Enviar contrato al Excel</h1>
+  <p class="sub">Revisa una última vez. Al enviar, se agrega una fila a la hoja 2027 del Excel maestro.</p>
+  <div id="aviso" class="aviso" hidden></div>
+  <div class="card" id="datos"></div>
+  <div class="acc">
+    <button id="enviar" disabled>Enviar al Excel</button>
+    <p class="msg" id="msg" role="status" aria-live="polite"></p>
+  </div>
+</main>
+<script>
+{
+// Flujo «Registrar contrato en Excel 2027»: «Agregar una fila a una tabla» en tblContratos2027.
+// Ítem, adenda, valor total y estado no se mandan: los calculan las fórmulas de la tabla.
+const FLOW_REGISTRO_URL='https://default5e23e4af237d4d97bf6edca8080157.87.environment.api.powerplatform.com:443/powerautomate/automations/direct/cu/01/workflows/ca65f13dc8aa427cb91e5532c12c4a41/triggers/manual/paths/invoke?api-version=1&sp=%2Ftriggers%2Fmanual%2Frun&sv=1.0&sig=66dE8rqwVjhoEAf2xqxqzU3aEnh3Ej6zE-voI--BWs4';
+const CAMPOS=[['nro','N.º de contrato'],['detalle','Detalle del contrato'],['area','Área protegida'],['cat','Categoría'],['monto','Monto (incluido IVA)'],
+  ['inicio','Fecha de inicio'],['firma','Fecha de firma'],['fin','Fecha de finalización'],['tipo','Tipo de contrato'],['proveedor','Nombre del proveedor'],
+  ['ac','Administrador/a de contrato'],['correo','Correo electrónico AC'],['carpeta','N.º de carpeta interna']];
+const OBLIGATORIOS=['nro','detalle','area','monto','firma','fin','tipo','proveedor','ac','correo'];
+const $=id=>document.getElementById(id);
+
+function leerFragmento(){
+  const m=location.hash.match(/^#d=([A-Za-z0-9_-]+)$/);
+  if(!m)return null;
+  try{
+    const b=atob(m[1].replace(/-/g,'+').replace(/_/g,'/'));
+    return JSON.parse(new TextDecoder().decode(Uint8Array.from(b,c=>c.charCodeAt(0))));
+  }catch(e){return null;}
+}
+const esFecha=v=>/^\d{4}-\d{2}-\d{2}$/.test(v)&&!isNaN(Date.parse(v+'T00:00:00Z'));
+function problemas(d){
+  const p=[];
+  OBLIGATORIOS.forEach(k=>{if(d[k]===''||d[k]==null)p.push(CAMPOS.find(c=>c[0]===k)[1]+' está vacío');});
+  ['inicio','firma','fin'].forEach(k=>{if(d[k]&&!esFecha(d[k]))p.push(CAMPOS.find(c=>c[0]===k)[1]+' no es una fecha aaaa-mm-dd');});
+  if(d.monto!==''&&!(typeof d.monto==='number'&&d.monto>0))p.push('El monto no es un número');
+  if(d.correo&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(d.correo))p.push('El correo no parece un correo');
+  if(d.tipo&&!['Nuevo','Renovación'].includes(d.tipo))p.push('Tipo de contrato debe ser «Nuevo» o «Renovación»');
+  return p;
+}
+const fmt=(k,v)=>k==='monto'&&typeof v==='number'?'USD '+v.toLocaleString('es-EC',{minimumFractionDigits:2,maximumFractionDigits:2})
+  :['inicio','firma','fin'].includes(k)&&esFecha(v)?new Date(v+'T12:00:00').toLocaleDateString('es-EC',{day:'numeric',month:'long',year:'numeric'}):v;
+
+const d=leerFragmento();
+if(!d){
+  $('datos').innerHTML='<p>No llegaron datos. Esta página se abre desde «Subir al Excel», en la página de lectura del contrato.</p>';
+}else{
+  CAMPOS.forEach(([k,l])=>{
+    const f=document.createElement('div');f.className='fila';
+    const a=document.createElement('div');a.className='k';a.textContent=l;
+    const b=document.createElement('div');b.className='v';const v=d[k];
+    if(v===''||v==null){b.classList.add('falta');b.textContent=k==='carpeta'?'(sin carpeta: se puede poner después)':'vacío';}
+    else b.textContent=fmt(k,v);
+    f.append(a,b);$('datos').append(f);
+  });
+  const p=problemas(d);
+  if(p.length){$('aviso').hidden=false;$('aviso').textContent='Antes de enviar, vuelve a la página de lectura y corrige: '+p.join(' · ')+'.';}
+  let enviado=false;
+  try{enviado=sessionStorage.getItem('fap_registro_enviado')===d.nro;}catch(e){}
+  if(enviado){$('msg').className='msg ok';$('msg').textContent='✓ Este contrato ya se envió desde esta pestaña.';}
+  $('enviar').disabled=!!p.length||enviado;
+  $('enviar').onclick=async()=>{
+    const btn=$('enviar'),msg=$('msg');btn.disabled=true;msg.className='msg';msg.textContent='Enviando…';
+    const cuerpo={};CAMPOS.forEach(([k])=>{cuerpo[k]=k==='monto'?d[k]:String(d[k]??'');});
+    try{
+      const r=await fetch(FLOW_REGISTRO_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(cuerpo)});
+      if(!r.ok)throw new Error('HTTP '+r.status);
+      try{sessionStorage.setItem('fap_registro_enviado',d.nro);}catch(e){}
+      history.replaceState(null,'',location.pathname);   // los datos salen del enlace
+      msg.className='msg ok';msg.textContent='✓ Enviado. En unos segundos aparece la fila en la hoja 2027; el CLM lo muestra desde mañana.';
+    }catch(e){
+      btn.disabled=false;msg.className='msg err';
+      msg.textContent='No se pudo enviar ('+e.message+'). Revisa la conexión. Antes de volver a apretar, mira en la hoja 2027 que no haya quedado la fila.';
+    }
+  };
+}
+}
+</script>
+</body>
+</html>
