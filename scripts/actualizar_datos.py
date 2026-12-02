@@ -2,13 +2,14 @@
 """
 Robot de actualización del CRM de Contratos FAP.
 Descarga el Excel maestro desde OneDrive (link secreto EXCEL_URL),
-lee la hoja "2026" + la hoja "Export" y regenera crm/contratos_export.json.
+lee las hojas con nombre de año ("2026", "2027"…) + la hoja "Export" y
+regenera crm/contratos_export.json.
 
 Y, si existe, la hoja "Registro de Calificaciones" -> crm/calificaciones_export.json
 (cifrado). Es opcional: sin ella se publica exactamente lo de siempre.
 
 Y, solo si existe el secreto PROVEEDORES_KEY, los datos de los proveedores (hoja
-"Proveedores" y columna RUC de "2026") -> instrumentos/proveedores_export.json,
+"Proveedores" y columna RUC de las hojas de año) -> instrumentos/proveedores_export.json,
 cifrado con ESA frase, que no es la del registro. Lo lee solo el Generador de
 Instrumentos, que usa una sola persona; las ACs no tienen esa frase.
 """
@@ -66,42 +67,52 @@ with open("/tmp/master.xlsx", "wb") as f:
     f.write(r.content)
 
 wb = openpyxl.load_workbook("/tmp/master.xlsx", data_only=True)
-ws = wb["2026"]
-hdr = [str(c.value or "").strip().lower() for c in ws[2]]
+# Una hoja por año («2026», «2027»…), todas con los mismos encabezados en la fila 2.
+# Se leen todas: en enero conviven los contratos que se cierran y los que empiezan,
+# y una hoja nueva se suma sola, sin tocar el robot. El año de cada contrato ya va
+# en su número (FIAS-FAP-2027-001), así que no se publica ninguna llave nueva.
+HOJAS = sorted(n for n in wb.sheetnames if re.fullmatch(r"20\d\d", n.strip()))
+if not HOJAS:
+    sys.exit("ERROR: el Excel no tiene ninguna hoja con nombre de año («2026», «2027»…). "
+             "No se publica para no dañar los datos actuales.")
 
-def col(*aliases):
-    for a in aliases:
-        for j, h in enumerate(hdr):
-            if h == a or h.startswith(a):
-                return j
-    return None
-
-C = dict(
-    nro=col("nro. de contrato"), detalle=col("detalle del contrato"),
-    area=col("área protegida"), cat=col("categoria del proceso"),
-    monto=col("monto (incluido iva)"), inicio=col("fecha de inicio"),
-    firma=col("fecha de firma"), fin=col("fecha de finalización"),
-    tipo=col("tipo de contrato"), proveedor=col("nombre del proveedor"),
-    plazo=col("plazo"), adenda=col("tiene adenda"),
-    tipoAdenda=col("tipo de adenda"), modificacion=col("modificación", "modificacion"),
-    firmaAdenda=col("fecha de firma2"),
-    ac=col("administrador/a de contrato"), correo=col("correo electrónico ac"),
-    montoTotal=col("valor o plazo total"),
-    # Liquidación de los contratos cerrados (hoja "2026")
-    fcierre=col("fecha de cierre"),
-    liquidado=col("valor liquidado"),
-    saldo=col("saldo no ejecutado", "saldo"),
-    # El puente con el expediente. El número de contrato se asigna al final, así
-    # que nada lo ata a la carpeta donde se elaboró: esa correspondencia solo la
-    # sabe quien la vivió, y estas dos columnas son donde se escribe.
-    #  · carpeta        -> "Numero de carpeta interna" en la hoja 2026
-    #  · codigoProceso  -> el código del expediente de la AC (RPFCH-2026-007)
-    carpeta=col("numero de carpeta", "número de carpeta", "n.º de carpeta",
-                "carpeta interna", "carpeta"),
-    codigoProceso=col("codigoproceso", "código del proceso", "codigo del proceso"),
-)
-estado_cols = [j for j, h in enumerate(hdr) if "estado" in h and "gesti" in h] \
-              or [j for j, h in enumerate(hdr) if "estado" in h]
+def columnas(ws):
+    """Encabezados de una hoja de año y dónde está cada columna. Cada hoja se mide
+    aparte: copiar la de 2026 y mover una columna en la de 2027 no rompe nada."""
+    hdr = [str(c.value or "").strip().lower() for c in ws[2]]
+    def col(*aliases):
+        for a in aliases:
+            for j, h in enumerate(hdr):
+                if h == a or h.startswith(a):
+                    return j
+        return None
+    C = dict(
+        nro=col("nro. de contrato"), detalle=col("detalle del contrato"),
+        area=col("área protegida"), cat=col("categoria del proceso"),
+        monto=col("monto (incluido iva)"), inicio=col("fecha de inicio"),
+        firma=col("fecha de firma"), fin=col("fecha de finalización"),
+        tipo=col("tipo de contrato"), proveedor=col("nombre del proveedor"),
+        plazo=col("plazo"), adenda=col("tiene adenda"),
+        tipoAdenda=col("tipo de adenda"), modificacion=col("modificación", "modificacion"),
+        firmaAdenda=col("fecha de firma2"),
+        ac=col("administrador/a de contrato"), correo=col("correo electrónico ac"),
+        montoTotal=col("valor o plazo total"),
+        # Liquidación de los contratos cerrados
+        fcierre=col("fecha de cierre"),
+        liquidado=col("valor liquidado"),
+        saldo=col("saldo no ejecutado", "saldo"),
+        # El puente con el expediente. El número de contrato se asigna al final, así
+        # que nada lo ata a la carpeta donde se elaboró: esa correspondencia solo la
+        # sabe quien la vivió, y estas dos columnas son donde se escribe.
+        #  · carpeta        -> "Numero de carpeta interna" en cada hoja de año
+        #  · codigoProceso  -> el código del expediente de la AC (RPFCH-2026-007)
+        carpeta=col("numero de carpeta", "número de carpeta", "n.º de carpeta",
+                    "carpeta interna", "carpeta"),
+        codigoProceso=col("codigoproceso", "código del proceso", "codigo del proceso"),
+    )
+    estado_cols = [j for j, h in enumerate(hdr) if "estado" in h and "gesti" in h] \
+                  or [j for j, h in enumerate(hdr) if "estado" in h]
+    return hdr, C, estado_cols
 
 # Links y estado desde la hoja Export, cruzados por nro de contrato
 exp = {}
@@ -135,7 +146,8 @@ def num(v):
         return None
 
 def val(row, key):
-    """Lee una columna opcional: None si el Excel no la tiene (no rompe el robot)."""
+    """Lee una columna opcional de la hoja que se está leyendo (C es la suya):
+    None si el Excel no la tiene (no rompe el robot)."""
     j = C.get(key)
     if j is None or j >= len(row):
         return None
@@ -317,7 +329,7 @@ def identificacion(v):
         t = "0" + t
     return t
 
-def leer_proveedores(wb, ws_contratos):
+def leer_proveedores(wb):
     """Lista de proveedores [{nombre, identificacion, ...}] o None si no hay de dónde."""
     lista, por_clave, choques = [], {}, 0
     def poner(d):
@@ -368,20 +380,23 @@ def leer_proveedores(wb, ws_contratos):
                 if d["nombre"]:
                     poner(d)
 
-    # «El RUC va en la fila del contrato»: si la hoja 2026 tiene esa columna, también cuenta.
-    j_ruc = next((j for j, h in enumerate(hdr) if plano(h) in ("ruc", "ruc ci", "ruc cedula", "cedula ruc", "cedula")
-                  or plano(h).startswith("ruc ")), None)
-    if j_ruc is not None:
+    # «El RUC va en la fila del contrato»: si una hoja de año tiene esa columna, también cuenta.
+    for hoja in HOJAS:
+        hdr_h, C_h, _ = columnas(wb[hoja])
+        j_ruc = next((j for j, h in enumerate(hdr_h) if plano(h) in ("ruc", "ruc ci", "ruc cedula", "cedula ruc", "cedula")
+                      or plano(h).startswith("ruc ")), None)
+        if j_ruc is None:
+            continue
         hubo = True
-        for row in ws_contratos.iter_rows(min_row=3, values_only=True):
-            nombre = limpio(celda(row, C["proveedor"]))
+        for row in wb[hoja].iter_rows(min_row=3, values_only=True):
+            nombre = limpio(celda(row, C_h["proveedor"]))
             ruc = identificacion(celda(row, j_ruc))
             if nombre and ruc:
                 poner({"nombre": nombre, "identificacion": ruc})
 
     if not hubo:
         print("AVISO: hay frase de proveedores, pero el Excel no tiene la hoja «Proveedores» ni una "
-              "columna RUC en «2026»: no se publica nada de proveedores.")
+              "columna RUC en las hojas de año: no se publica nada de proveedores.")
         return None
     if choques:
         print(f"AVISO: {choques} proveedor(es) aparecen con dos RUC distintos: se publica el primero.")
@@ -392,58 +407,81 @@ if PROVEEDORES_KEY and PROVEEDORES_KEY == DATA_KEY:
     print("AVISO: PROVEEDORES_KEY es igual a DATA_KEY, la frase que tienen todas las ACs. "
           "No se publican los proveedores: pon una frase distinta.")
 elif PROVEEDORES_KEY:
-    proveedores = leer_proveedores(wb, ws)
+    proveedores = leer_proveedores(wb)
 
 out = []
 # Celdas con algo escrito que no se pudo leer como fecha o como monto. Antes se
 # publicaban vacías sin avisar, y un contrato sin fecha de fin no da alerta de
 # vencimiento. El aviso dice la fila del Excel, nunca el dato.
 ilegibles = {}
-def leida(valor, crudo, columna, fila):
+def leida(valor, crudo, columna, fila, hoja):
     if valor is None and crudo is not None and str(crudo).strip():
-        ilegibles.setdefault(columna, []).append(fila)
+        ilegibles.setdefault((hoja, columna), []).append(fila)
     return valor
 
-for fila, row in enumerate(ws.iter_rows(min_row=3, values_only=True), start=3):
-    correo, nro = row[C["correo"]], row[C["nro"]]
-    if not correo or "@" not in str(correo):
+# Columnas sin las que una fila no se puede publicar. A una hoja nueva mal copiada
+# (encabezados en otra fila, una columna renombrada) se le dice qué le falta, en vez
+# de publicar a medias: el CLM avisa en ámbar si la base no se actualiza.
+OBLIGATORIAS = ("nro", "detalle", "area", "cat", "monto", "montoTotal", "inicio", "firma", "fin", "tipo",
+                "proveedor", "plazo", "adenda", "tipoAdenda", "modificacion", "firmaAdenda", "ac", "correo")
+vistos, repetidos, sin_liquidacion = set(), 0, {}
+for hoja in HOJAS:
+    hdr, C, estado_cols = columnas(wb[hoja])
+    falta = [k for k in OBLIGATORIAS if C[k] is None]
+    if falta and not any("FIAS" in str(v or "").upper() for row in wb[hoja].iter_rows(min_row=3, values_only=True) for v in row):
+        # Una hoja recién creada, todavía sin encabezados ni contratos: no frena a las demás.
+        print(f"AVISO: la hoja «{hoja}» todavía no tiene encabezados ni contratos: se salta.")
         continue
-    if not nro or "FIAS" not in str(nro).upper():
-        continue
-    nro = str(nro).strip()
-    e = exp.get(nro, {})
-    plazo = row[C["plazo"]]
-    if isinstance(plazo, (datetime.date, datetime.datetime)):
-        plazo = iso(plazo)
-    d = dict(
-        nro=nro,
-        detalle=row[C["detalle"]] or "",
-        area=row[C["area"]] or "",
-        cat=row[C["cat"]] or "",
-        monto=leida(num(row[C["monto"]]), row[C["monto"]], "Monto (incluido IVA)", fila) or 0,
-        montoTotal=num(row[C["montoTotal"]]),
-        cerrado=any("cerrad" in str(row[j] or "").lower() for j in estado_cols)
-                or "cerrad" in e.get("estado", "").lower(),
-        inicio=leida(iso(row[C["inicio"]]), row[C["inicio"]], "Fecha de inicio", fila),
-        firma=leida(iso(row[C["firma"]]), row[C["firma"]], "Fecha de firma", fila),
-        fin=leida(iso(row[C["fin"]]), row[C["fin"]], "Fecha de finalización", fila),
-        tipo=row[C["tipo"]] or "",
-        proveedor=str(row[C["proveedor"]] or "").strip(),
-        plazo=plazo,
-        adenda=row[C["adenda"]] or "",
-        tipoAdenda=(str(row[C["tipoAdenda"]] or "").strip() or None),
-        modificacion=(str(row[C["modificacion"]] or "").strip() or None),
-        firmaAdenda=iso(row[C["firmaAdenda"]]),
-        ac=str(row[C["ac"]] or "").strip(),
-        correo=str(correo).strip(),
-        link=e.get("link"),
-        fcierre=iso(val(row, "fcierre")),
-        liquidado=num2(val(row, "liquidado")),
-        saldo=num2(val(row, "saldo")),
-        carpeta=texto(val(row, "carpeta")),
-        codigoProceso=texto(val(row, "codigoProceso")),
-    )
-    out.append(d)
+    if falta:
+        sys.exit(f"ERROR: a la hoja «{hoja}» le faltan columnas en la fila 2: {', '.join(falta)}. "
+                 "Copia los encabezados de la hoja del año anterior. No se publica nada.")
+    sin_liq = [k for k in ("fcierre", "liquidado", "saldo") if C.get(k) is None]
+    if sin_liq:
+        sin_liquidacion[hoja] = (sin_liq, [h for h in hdr if h])
+    for fila, row in enumerate(wb[hoja].iter_rows(min_row=3, values_only=True), start=3):
+        correo, nro = row[C["correo"]], row[C["nro"]]
+        if not correo or "@" not in str(correo):
+            continue
+        if not nro or "FIAS" not in str(nro).upper():
+            continue
+        nro = str(nro).strip()
+        if nro in vistos:   # la misma fila copiada en dos hojas: se publica una vez
+            repetidos += 1
+            continue
+        vistos.add(nro)
+        e = exp.get(nro, {})
+        plazo = row[C["plazo"]]
+        if isinstance(plazo, (datetime.date, datetime.datetime)):
+            plazo = iso(plazo)
+        d = dict(
+            nro=nro,
+            detalle=row[C["detalle"]] or "",
+            area=row[C["area"]] or "",
+            cat=row[C["cat"]] or "",
+            monto=leida(num(row[C["monto"]]), row[C["monto"]], "Monto (incluido IVA)", fila, hoja) or 0,
+            montoTotal=num(row[C["montoTotal"]]),
+            cerrado=any("cerrad" in str(row[j] or "").lower() for j in estado_cols)
+                    or "cerrad" in e.get("estado", "").lower(),
+            inicio=leida(iso(row[C["inicio"]]), row[C["inicio"]], "Fecha de inicio", fila, hoja),
+            firma=leida(iso(row[C["firma"]]), row[C["firma"]], "Fecha de firma", fila, hoja),
+            fin=leida(iso(row[C["fin"]]), row[C["fin"]], "Fecha de finalización", fila, hoja),
+            tipo=row[C["tipo"]] or "",
+            proveedor=str(row[C["proveedor"]] or "").strip(),
+            plazo=plazo,
+            adenda=row[C["adenda"]] or "",
+            tipoAdenda=(str(row[C["tipoAdenda"]] or "").strip() or None),
+            modificacion=(str(row[C["modificacion"]] or "").strip() or None),
+            firmaAdenda=iso(row[C["firmaAdenda"]]),
+            ac=str(row[C["ac"]] or "").strip(),
+            correo=str(correo).strip(),
+            link=e.get("link"),
+            fcierre=iso(val(row, "fcierre")),
+            liquidado=num2(val(row, "liquidado")),
+            saldo=num2(val(row, "saldo")),
+            carpeta=texto(val(row, "carpeta")),
+            codigoProceso=texto(val(row, "codigoProceso")),
+        )
+        out.append(d)
 
 if len(out) < 10:
     sys.exit(f"ERROR: solo se leyeron {len(out)} contratos; algo cambió en el Excel. "
@@ -474,16 +512,17 @@ if calificaciones is not None:
     with open("crm/calificaciones_export.json", "w", encoding="utf-8") as f:
         json.dump(sobre_c, f, ensure_ascii=False)
 
-for columna, filas in ilegibles.items():
-    print(f"AVISO: «{columna}» no se pudo leer en {len(filas)} fila(s) de la hoja 2026 "
+for (hoja, columna), filas in ilegibles.items():
+    print(f"AVISO: «{columna}» no se pudo leer en {len(filas)} fila(s) de la hoja {hoja} "
           f"(filas {', '.join(map(str, filas))}): se publica vacía. Escríbela como fecha o número de Excel.")
 
-faltan = [k for k in ("fcierre", "liquidado", "saldo") if C.get(k) is None]
-if faltan:
-    print("AVISO: no encontré en la hoja 2026 las columnas de liquidación:", ", ".join(faltan))
-    print("       Encabezados disponibles (fila 2):", [h for h in hdr if h])
+for hoja, (faltan, encabezados) in sin_liquidacion.items():
+    print(f"AVISO: no encontré en la hoja {hoja} las columnas de liquidación:", ", ".join(faltan))
+    print("       Encabezados disponibles (fila 2):", encabezados)
+if repetidos:
+    print(f"AVISO: {repetidos} contrato(s) aparecen en más de una hoja de año: se publica la fila de la primera.")
 
-print(f"OK: {len(out)} contratos publicados (cifrados), "
+print(f"OK: {len(out)} contratos publicados (cifrados) de las hojas {', '.join(HOJAS)}, "
       f"{sum(1 for c in out if c['link'])} con link, "
       f"{sum(1 for c in out if c['cerrado'])} cerrados, "
       f"{sum(1 for c in out if c['liquidado'] is not None)} con liquidación, "

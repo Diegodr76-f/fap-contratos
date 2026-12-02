@@ -76,6 +76,11 @@
   .content{padding:22px 24px 70px;max-width:1220px;width:100%;margin:0 auto}
   .content.full{max-width:none;padding:0;display:flex;flex-direction:column;flex:1}
 
+  .anios{display:flex;flex:0 0 auto;background:var(--bg);border:1px solid var(--line2);border-radius:10px;padding:3px}
+  .anios button{all:unset;box-sizing:border-box;cursor:pointer;padding:4px 12px;border-radius:8px;font-size:13px;font-weight:700;color:var(--muted);white-space:nowrap}
+  .anios button.on{background:#fff;color:var(--navy);box-shadow:0 1px 3px rgba(11,21,63,.12)}
+  .anios button:focus-visible{outline:2px solid var(--navy);outline-offset:1px}
+  .anios small{font-size:11.5px;font-weight:700;color:var(--amber-t)}
   .srcpill{display:inline-flex;align-items:center;gap:7px;font-size:11px;font-weight:700;color:var(--muted);background:var(--bg);border:1px solid var(--line2);padding:5px 10px;border-radius:99px;white-space:nowrap}
   .srcdot{width:8px;height:8px;border-radius:50%;background:var(--green)}
   .srcdot.off{background:var(--amber)}
@@ -776,11 +781,36 @@ function vigenciaText(c,corto){
 let SES=null; // {rol:'ac'|'area'|'uo', user}
 try{const s=sessionStorage.getItem("fap_clm_ses");if(s)SES=JSON.parse(s);}catch(e){}
 function setSes(v){SES=v;try{v?sessionStorage.setItem("fap_clm_ses",JSON.stringify(v)):sessionStorage.removeItem("fap_clm_ses");}catch(e){}}
-function myContracts(){
+function misContratos(){   // los de esta sesión, de todos los años
   if(!SES)return [];
   if(SES.rol==="uo")return CONTRACTS;
   if(SES.rol==="area")return CONTRACTS.filter(c=>c.area===SES.user);
   return CONTRACTS.filter(c=>c.ac===SES.user);
+}
+/* Cada año es un apartado, como las hojas «2026», «2027» del Excel maestro (el robot
+   las lee todas). El año sale del número (FIAS-FAP-2027-001) o, si no lo trae, de la
+   firma. Con un solo año no hay nada que separar y todo se ve como antes. Se abre en
+   el año en curso si ya tiene contratos; si no, en el último que los tenga. */
+function anioDe(c){const k=Math.floor(nroKey(c)/1e6);return k>=2000?k:(+String(c.firma||c.inicio||"").slice(0,4)||0);}
+function aniosHay(){return [...new Set(misContratos().map(anioDe).filter(Boolean))].sort((a,b)=>b-a);}
+function anioVisto(){
+  const hay=aniosHay();
+  if(hay.length<2)return null;
+  if(hay.includes(ST.anio))return ST.anio;
+  const hoy=new Date().getFullYear();
+  return hay.includes(hoy)?hoy:hay[0];
+}
+function myContracts(){const a=anioVisto(),t=misContratos();return a?t.filter(c=>anioDe(c)===a):t;}
+/* Lo que queda pendiente de un año que no se está mirando: es el «9 por cerrar» de
+   la pestaña 2026 cuando se trabaja en 2027, para que el cierre no se pierda. */
+function pendientesDe(y){const v=ST.anio;ST.anio=y;try{return alertasPendientes().length;}finally{ST.anio=v;}}
+function aniosHTML(){
+  const a=anioVisto();if(!a)return "";
+  const hay=aniosHay();
+  return `<div class="anios" role="group" aria-label="Año de los contratos">${hay.map(y=>{
+    const n=(y!==a&&y<hay[0])?pendientesDe(y):0;
+    return `<button data-anio="${y}" class="${y===a?"on":""}" aria-pressed="${y===a}">${y}${n?` <small>· ${n} por cerrar</small>`:""}</button>`;
+  }).join("")}</div>`;
 }
 function mySolicitudes(){
   if(!SES)return [];
@@ -887,6 +917,7 @@ function render(){
     <main class="main">
       <div class="topbar">
         <h1>${VIEWS[ST.view]||""}</h1>
+        ${aniosHTML()}
         ${srcPillHTML()}
         <div class="gsearch">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#9AA0B2" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
@@ -898,6 +929,7 @@ function render(){
     </main>
   </div>`;
   app.querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>go(b.dataset.go));
+  app.querySelectorAll("[data-anio]").forEach(b=>b.onclick=()=>{ST.anio=+b.dataset.anio;render();});
   $("#logout").onclick=()=>{setSes(null);location.hash="";render();};
   // En el celular el menú es una fila que se desliza: la sección abierta se trae
   // a la vista, para que no quede escondida al fondo de la fila.
@@ -911,7 +943,7 @@ function render(){
 /* Lo que encuentra el buscador de arriba: primero los contratos propios, después
    los del resto del portafolio (se puede consultar cualquiera). */
 function buscarGlobal(q,max){
-  const mios=new Set(myContracts());
+  const mios=new Set(misContratos());
   return CONTRACTS.map((c,i)=>({c,i,mio:mios.has(c)}))
     .filter(({c})=>coincide(pajar(c),q))
     .sort((a,b)=>(b.mio-a.mio)||(nroKey(b.c)-nroKey(a.c)))
@@ -1230,7 +1262,7 @@ function agruparProv(lista){
   return M;
 }
 function porFechaCalif(a,b){return String(a.fecha||"").localeCompare(String(b.fecha||""))||String(a.nro).localeCompare(String(b.nro));}
-function proveedores(){return [...agruparProv(myContracts()).values()];}
+function proveedores(){return [...agruparProv(misContratos()).values()];}   // la historia de un proveedor cruza los años
 // Por su clave, o por la clave del nombre de cualquiera de sus escrituras.
 function fichaProv(clave){
   const todos=[...agruparProv(CONTRACTS).values()];
@@ -1751,7 +1783,7 @@ const PESOS_CALIF=[["Calidad",40],["Plazo",30],["Atención",5],["Cumplimiento co
 function vProveedor(){
   const p=fichaProv(ST.prov);
   if(!p){if(ST.prov)toast("No encontré ese proveedor en la base de hoy.");go("proveedores");return;}
-  const mios=new Set(myContracts());
+  const mios=new Set(misContratos());
   const cs=p.contratos.slice().sort((a,b)=>(mios.has(b)-mios.has(a))||(nroKey(b)-nroKey(a)));
   // Quien califica es la AC del contrato: «Calificar» solo en los propios; en
   // los de otra AC se dice que está pendiente, sin ofrecer el botón.
