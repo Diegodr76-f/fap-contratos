@@ -251,7 +251,7 @@ function parseWorkbook(ab){
   const wb=XLSX.read(ab,{type:"array",cellDates:true});
   /* Una hoja por año («2026», «2027»…), como lee el robot (scripts/actualizar_datos.py).
      Un libro sin hojas de año se lee como antes: la que diga 2026, o la primera. */
-  const anios=wb.SheetNames.filter(n=>/^\s*20\d\d\s*$/.test(n)).sort();
+  const anios=wb.SheetNames.filter(n=>/^\s*20\d\d\s*$/.test(n)&&+n>=2026).sort();   // las de antes tienen otras columnas
   const hojas=anios.length?anios.map(n=>wb.Sheets[n])
     :[wb.Sheets[wb.SheetNames.find(n=>/2026/.test(n))] || wb.Sheets[wb.SheetNames[0]]];
   /* hoja Export: links y estado por nro de contrato */

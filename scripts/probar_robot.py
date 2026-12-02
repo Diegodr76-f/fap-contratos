@@ -352,6 +352,12 @@ try:
        "un contrato copiado en las dos hojas se publica una vez, con la fila de la primera", len(con or []))
     ok("1 contrato(s) aparecen en más de una hoja de año" in salida, "y se avisa, sin decir cuál")
 
+    wb = libro(); v = wb.create_sheet("2025"); v.append(["CONTROL 2025"]); v.append(["Ítem", "Nro. DE CONTRATO", "DETALLE DEL CONTRATO"])
+    v.append([1, "FIAS-FAP-2025-001", "Contrato viejo"])
+    salida, con, _ = correr(wb, tmp)
+    ok(con is not None and len(con) == 12 and "2025" not in salida,
+       "las hojas de antes de 2026, con otras columnas, ni se leen", salida.strip().splitlines()[-1:])
+
     wb = libro(); wb["2026"].title = "Contratos"
     salida, con, _ = correr(wb, tmp)
     ok(con is None and "ninguna hoja con nombre de año" in salida, "sin ninguna hoja de año no se publica nada")
