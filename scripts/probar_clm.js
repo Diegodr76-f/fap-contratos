@@ -1498,6 +1498,47 @@ seccion('31 · El monto en letras se escribe como en un documento que se firma')
   ok(!malos.length,'«un mil» delante de mil y millones, tildes del 21 al 29 y centavos sin «100/100»',malos.join(' · '));
 }
 
+// ---------------------------------------------------------------- 32
+seccion('32 · Cada año es un apartado, como las hojas del Excel');
+{
+  const ayer=new Date(Date.now()-86400000).toISOString().slice(0,10);
+  const de2027=(n,extra)=>Object.assign({},contratos()[0],{nro:'FIAS-FAP-2027-'+String(n).padStart(3,'0'),
+    detalle:'Servicio 2027 '+n,inicio:'2027-02-01',firma:'2027-01-20',fin:'2027-12-31',carpeta:null,codigoProceso:null},extra);
+  const sinNumero=Object.assign({},contratos()[0],{nro:'FIAS-FAP-SN',firma:'2027-03-02',carpeta:null,codigoProceso:null});
+
+  // Con un solo año, nada cambia: ni pestañas ni filtro.
+  const w1=await listo(nuevoDom());
+  ok(!w1.document.querySelector('.anios') && w1.myContracts().length===5,'con un solo año no hay pestañas y se ve todo, como antes');
+
+  const lista=[...contratos(),de2027(1),de2027(2,{ac:'Rosa Díaz',correo:'rosa@fias.org.ec'}),sinNumero];
+  Object.assign(lista[3],{tipo:'Renovación',...anual(ayer)});   // un 2026 vencido: algo que cerrar
+  const w=await listo(nuevoDom(lista));
+  const botones=()=>[...w.document.querySelectorAll('.anios button')];
+  const hoy=new Date().getFullYear(), esperado=[2027,2026].includes(hoy)?hoy:2027;
+  ok(botones().map(b=>b.dataset.anio).join()==='2027,2026','dos años: dos pestañas, el más nuevo primero',botones().map(b=>b.textContent).join(' | '));
+  ok(w.anioVisto()===esperado && botones().find(b=>b.classList.contains('on')).dataset.anio==String(esperado),
+     'abre en el año en curso si tiene contratos; si no, en el último',w.anioVisto());
+  ok(w.anioDe(w.eval('CONTRACTS[7]'))===2027,'un número sin año toma el de la firma',w.anioDe(w.eval('CONTRACTS[7]')));
+
+  botones().find(b=>b.dataset.anio==='2027').click();
+  ok(w.myContracts().length===3 && w.myContracts().every(c=>w.anioDe(c)===2027),'en 2027 solo están los contratos de 2027',w.myContracts().length);
+  const p26=w.pendientesDe(2026), et26=botones().find(b=>b.dataset.anio==='2026').textContent;
+  ok(p26>0 && et26.includes(`${p26} por cerrar`),'mirando 2027, la pestaña 2026 dice cuánto queda por cerrar',et26);
+  ok(w.eval('ST.anio')===2027,'y contarlo no cambia el año que se está mirando');
+  ok(/Servicio 2027 1/.test((w.go('contratos'),texto(w))) && !/Mantenimiento de instalaciones 1\b/.test(texto(w)),'el repositorio lista solo los de 2027');
+
+  botones().find(b=>b.dataset.anio==='2026').click();
+  ok(w.myContracts().length===5 && !/por cerrar/.test(botones().find(b=>b.dataset.anio==='2026').textContent),
+     'en 2026 están los cinco de 2026, y la pestaña abierta no se cuenta a sí misma',w.myContracts().length);
+  const servitec=w.proveedores().find(p=>/servitec/i.test(p.nombre));
+  ok(servitec && servitec.contratos.length===8,'la historia de un proveedor cruza los años',servitec&&servitec.contratos.length);
+  ok(w.buscarGlobal('Servicio 2027 1').some(h=>h.c.nro==='FIAS-FAP-2027-001'),'el buscador de arriba encuentra contratos de cualquier año');
+
+  // Una AC ve solo los años en los que tiene contratos.
+  const wa=await listo(nuevoDom(lista,{rol:'ac',user:'Rosa Díaz'}));
+  ok(!wa.document.querySelector('.anios') && wa.myContracts().length===1,'una AC con contratos de un solo año no ve pestañas',wa.myContracts().length);
+}
+
 console.log('\n'+(fallos?`✗ ${fallos} de ${pruebas} comprobaciones fallaron`:`✓ ${pruebas} comprobaciones, todo bien`));
 process.exit(fallos?1:0);
 

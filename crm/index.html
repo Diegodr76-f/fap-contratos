@@ -249,7 +249,11 @@ function toISO(v){
 }
 function parseWorkbook(ab){
   const wb=XLSX.read(ab,{type:"array",cellDates:true});
-  let sheet = wb.Sheets["2026"] || wb.Sheets[wb.SheetNames.find(n=>/2026/.test(n))] || wb.Sheets[wb.SheetNames[0]];
+  /* Una hoja por año («2026», «2027»…), como lee el robot (scripts/actualizar_datos.py).
+     Un libro sin hojas de año se lee como antes: la que diga 2026, o la primera. */
+  const anios=wb.SheetNames.filter(n=>/^\s*20\d\d\s*$/.test(n)).sort();
+  const hojas=anios.length?anios.map(n=>wb.Sheets[n])
+    :[wb.Sheets[wb.SheetNames.find(n=>/2026/.test(n))] || wb.Sheets[wb.SheetNames[0]]];
   /* hoja Export: links y estado por nro de contrato */
   const expMap={};
   const expSheet=wb.Sheets["Export"]||wb.Sheets[wb.SheetNames.find(n=>/export/i.test(n))];
@@ -269,57 +273,64 @@ function parseWorkbook(ab){
       }
     }
   }
-  const rows=XLSX.utils.sheet_to_json(sheet,{header:1,raw:true,defval:null});
-  // find header row: contains "detalle del contrato"
-  let hidx=-1;
-  for(let i=0;i<Math.min(rows.length,15);i++){
-    if(rows[i].some(c=>norm(c).includes("detalle del contrato"))){ hidx=i; break; }
-  }
-  if(hidx<0) throw new Error("No se encontr\u00f3 la fila de encabezados (DETALLE DEL CONTRATO).");
-  const hdr=rows[hidx].map(norm);
-  const col={};
-  for(const key in HEADER_MAP){
-    for(const alias of HEADER_MAP[key]){
-      const j=hdr.findIndex(h=>h===alias || h.startsWith(alias));
-      if(j>=0){ col[key]=j; break; }
+  const out=[],vistos=new Set();
+  let conEncabezado=0;
+  for(const sheet of hojas){
+    const rows=XLSX.utils.sheet_to_json(sheet,{header:1,raw:true,defval:null});
+    // find header row: contains "detalle del contrato"
+    let hidx=-1;
+    for(let i=0;i<Math.min(rows.length,15);i++){
+      if(rows[i].some(c=>norm(c).includes("detalle del contrato"))){ hidx=i; break; }
+    }
+    if(hidx<0) continue;   // una hoja de año recién creada, sin encabezados
+    conEncabezado++;
+    const hdr=rows[hidx].map(norm);
+    const col={};
+    for(const key in HEADER_MAP){
+      for(const alias of HEADER_MAP[key]){
+        const j=hdr.findIndex(h=>h===alias || h.startsWith(alias));
+        if(j>=0){ col[key]=j; break; }
+      }
+    }
+    /* columnas de estado: cualquier encabezado que contenga "estado" (p. ej. col. U semáforo y col. W estado de cierre) */
+    const estadoCols=hdr.map((h,j)=>h.includes("estado")?j:-1).filter(j=>j>=0);
+    for(let i=hidx+1;i<rows.length;i++){
+      const r=rows[i];
+      const correo=col.correo!=null?r[col.correo]:null;
+      const nro=col.nro!=null?r[col.nro]:null;
+      if(!correo||String(correo).indexOf("@")<0) continue;
+      if(!nro||String(nro).toUpperCase().indexOf("FIAS")<0) continue;
+      if(vistos.has(String(nro).trim())) continue;   // la misma fila copiada en dos hojas
+      vistos.add(String(nro).trim());
+      const ex=expMap[String(nro).trim()]||{};
+      const mtRaw=col.montoTotal!=null?r[col.montoTotal]:null;
+      const mt=(mtRaw!=null&&mtRaw!==""&&!isNaN(Number(mtRaw)))?Number(mtRaw):null;
+      const cerrado=estadoCols.some(j=>norm(r[j]).includes("cerrad")) || (ex.estado||"").includes("cerrad");
+      out.push({
+        nro:String(nro).trim(),
+        detalle:col.detalle!=null?r[col.detalle]:"",
+        area:col.area!=null?r[col.area]:"",
+        cat:col.cat!=null?r[col.cat]:"",
+        monto:col.monto!=null?Number(r[col.monto])||0:0,
+        montoTotal:mt,
+        cerrado:cerrado,
+        inicio:col.inicio!=null?toISO(r[col.inicio]):null,
+        firma:col.firma!=null?toISO(r[col.firma]):null,
+        fin:col.fin!=null?toISO(r[col.fin]):null,
+        tipo:col.tipo!=null?r[col.tipo]:"",
+        proveedor:col.proveedor!=null?String(r[col.proveedor]||"").trim():"",
+        plazo:col.plazo!=null?r[col.plazo]:null,
+        adenda:col.adenda!=null?r[col.adenda]:"",
+        tipoAdenda:col.tipoAdenda!=null&&r[col.tipoAdenda]?String(r[col.tipoAdenda]).trim():null,
+        modificacion:col.modificacion!=null&&r[col.modificacion]?String(r[col.modificacion]).trim():null,
+        firmaAdenda:col.firmaAdenda!=null?toISO(r[col.firmaAdenda]):null,
+        ac:col.ac!=null?String(r[col.ac]||"").trim():"",
+        correo:String(correo).trim(),
+        link:(col.link!=null&&r[col.link])?String(r[col.link]).trim():(ex.link||null)
+      });
     }
   }
-  /* columnas de estado: cualquier encabezado que contenga "estado" (p. ej. col. U semáforo y col. W estado de cierre) */
-  const estadoCols=hdr.map((h,j)=>h.includes("estado")?j:-1).filter(j=>j>=0);
-  const out=[];
-  for(let i=hidx+1;i<rows.length;i++){
-    const r=rows[i];
-    const correo=col.correo!=null?r[col.correo]:null;
-    const nro=col.nro!=null?r[col.nro]:null;
-    if(!correo||String(correo).indexOf("@")<0) continue;
-    if(!nro||String(nro).toUpperCase().indexOf("FIAS")<0) continue;
-    const ex=expMap[String(nro).trim()]||{};
-    const mtRaw=col.montoTotal!=null?r[col.montoTotal]:null;
-    const mt=(mtRaw!=null&&mtRaw!==""&&!isNaN(Number(mtRaw)))?Number(mtRaw):null;
-    const cerrado=estadoCols.some(j=>norm(r[j]).includes("cerrad")) || (ex.estado||"").includes("cerrad");
-    out.push({
-      nro:String(nro).trim(),
-      detalle:col.detalle!=null?r[col.detalle]:"",
-      area:col.area!=null?r[col.area]:"",
-      cat:col.cat!=null?r[col.cat]:"",
-      monto:col.monto!=null?Number(r[col.monto])||0:0,
-      montoTotal:mt,
-      cerrado:cerrado,
-      inicio:col.inicio!=null?toISO(r[col.inicio]):null,
-      firma:col.firma!=null?toISO(r[col.firma]):null,
-      fin:col.fin!=null?toISO(r[col.fin]):null,
-      tipo:col.tipo!=null?r[col.tipo]:"",
-      proveedor:col.proveedor!=null?String(r[col.proveedor]||"").trim():"",
-      plazo:col.plazo!=null?r[col.plazo]:null,
-      adenda:col.adenda!=null?r[col.adenda]:"",
-      tipoAdenda:col.tipoAdenda!=null&&r[col.tipoAdenda]?String(r[col.tipoAdenda]).trim():null,
-      modificacion:col.modificacion!=null&&r[col.modificacion]?String(r[col.modificacion]).trim():null,
-      firmaAdenda:col.firmaAdenda!=null?toISO(r[col.firmaAdenda]):null,
-      ac:col.ac!=null?String(r[col.ac]||"").trim():"",
-      correo:String(correo).trim(),
-      link:(col.link!=null&&r[col.link])?String(r[col.link]).trim():(ex.link||null)
-    });
-  }
+  if(!conEncabezado) throw new Error("No se encontr\u00f3 la fila de encabezados (DETALLE DEL CONTRATO).");
   return out;
 }
 /* acepta tanto el formato interno como el de la hoja Export (Power Automate) */

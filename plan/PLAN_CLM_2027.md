@@ -31,7 +31,7 @@ Costo: **USD 0**. Nada de esto necesita a TICS ni un servidor del FIAS.
 | Quién | Qué ve | Qué puede cambiar |
 |---|---|---|
 | **Cada administradora** | Solo sus contratos | En sus contratos: marcar obligaciones cumplidas, notas, terminación y calificación del proveedor |
-| **Unidad operativa: Cata, Fer y tú** (nadie más) | Todo: los contratos de todas, reportes, mapa, proveedores | Todo. Registrar contratos lo haces tú |
+| **Unidad operativa: Cata, Fer y tú** (nadie más) | Todo: los contratos de todas, reportes, mapa, proveedores | Todo: registrar contratos y corregir sus datos. La página de registro la usas tú, porque lee con tu cuenta de Claude; corregir pueden los tres |
 | **Otra persona con cuenta del FIAS** | Entra, pero no ve nada | Nada |
 | **Una cuenta que no es del FIAS** | No puede entrar | Nada |
 
@@ -78,7 +78,7 @@ En esta fase no cambia la base de datos: el Excel sigue siendo la fuente. Lo que
   dos hojas, el robot lee las dos sin que nadie le explique nada.
 - **Cómo sabemos que quedó bien:** al día siguiente, el CLM sigue mostrando los contratos de 2026 como siempre.
 
-### Paso 2 · Que el robot lea las dos hojas
+### Paso 2 · Que el robot lea las dos hojas ✅ hecho
 
 - **Qué hago yo:** hoy el robot tiene dos cosas que impedirían ver 2027:
   - Lee **solo** la hoja que se llama «2026».
@@ -91,7 +91,7 @@ En esta fase no cambia la base de datos: el Excel sigue siendo la fuente. Lo que
 - **Cómo sabemos que quedó bien:** una prueba automática comprueba que, con solo la hoja 2026, el robot publica
   exactamente lo mismo que antes. Con una fila de prueba en la hoja 2027, aparece en el CLM al día siguiente.
 
-### Paso 3 · Las pestañas «2027 | 2026» en el CLM de siempre
+### Paso 3 · Las pestañas «2027 | 2026» en el CLM de siempre ✅ hecho
 
 - **Qué hago yo:** arriba en el CLM, dos pestañas, como las hojas del Excel:
   - **2027** se abre por defecto desde el 1 de enero.

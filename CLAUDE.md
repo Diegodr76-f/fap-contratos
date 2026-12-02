@@ -751,6 +751,30 @@ anterior: un RUC ajeno junto a otro nombre es peor que el hueco.
 
 Secciones 19, 20, 21 y 22 de `probar_instrumentos.js`.
 
+## Una hoja por año: «2026», «2027»…
+
+El Excel maestro lleva **una hoja por año**, con los mismos encabezados en la fila 2. El robot
+lee **toda** hoja cuyo nombre sea un año, así que la de 2027 se suma sola el día que nace. Reglas:
+
+- **Cada hoja se mide aparte** (`columnas()`): una columna movida en 2027 no rompe nada.
+- **Una hoja recién creada, sin encabezados ni contratos, se salta.** Una que tiene contratos pero le
+  faltan columnas **aborta sin publicar**, y dice qué hoja y qué columnas faltan.
+- **Un número que aparece en dos hojas se publica una vez**, con la fila de la primera, y se avisa.
+- **El freno de 10 contratos es del total**, no de cada hoja: una hoja de enero con dos contratos es normal.
+- **No se publica ninguna llave nueva.** El año sale del número (`FIAS-FAP-2027-001`) o, si no lo
+  trae, de la firma: `anioDe()` en el CLM. `contratos_export.json` tiene la misma forma; con solo la
+  hoja 2026 se publica exactamente lo de antes.
+
+En el CLM, cada año es un apartado (pestañas junto al título). `myContracts()` da los del año que se
+mira (`anioVisto()`: el año en curso si tiene contratos, si no el último), y `misContratos()` da los de
+todos los años. Esta última es la que usan **el pool de proveedores y el buscador de arriba**, porque
+la historia de un proveedor y la búsqueda cruzan los años. Con un solo año no hay pestañas y todo se ve
+como antes. `pendientesDe(y)` es el «9 por cerrar» de la pestaña del año anterior. El CRM, al abrir el
+Excel a mano, lee las hojas igual que el robot.
+
+Lo prueban la sección 6 de `probar_robot.py` y la 32 de `probar_clm.js`. El plan completo de 2027
+(registrar subiendo el PDF, base de datos, quién ve qué) está en `plan/PLAN_CLM_2027.md`.
+
 ## Datos de contratos
 
 **Nunca publiques datos de contratos en claro.** El sitio es público y estático:

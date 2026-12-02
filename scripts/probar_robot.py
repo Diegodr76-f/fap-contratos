@@ -298,6 +298,63 @@ try:
     ok("fin de año" not in salida and "doce mil" not in salida, "el aviso no copia el contenido de la celda (el registro del robot es público)")
     salida, _, _ = correr(libro(), tmp)
     ok("no se pudo leer" not in salida, "con un Excel bien escrito no hay avisos")
+
+    # ------------------------------------------------------------ 6
+    seccion("6 · Una hoja por año: «2027» se suma sola a «2026»")
+    def hoja_2027(wb, filas=2, encabezado=None, nombre="2027"):
+        h = wb.create_sheet(nombre)
+        h.append(["CONTROL DE CONTRATOS 2027"])
+        if encabezado is not False:
+            h.append(encabezado or ENCABEZADO_2026)
+        else:
+            h.append([])
+        for i in range(1, filas + 1):
+            fila = [i, f"FIAS-FAP-2027-{i:03d}", f"Servicio nuevo {i}", "Reserva Ecológica Antisana", "Combustible",
+                    2000 + i, datetime.datetime(2027, 2, 1), datetime.datetime(2027, 1, 20),
+                    datetime.datetime(2027, 12, 31), "Nuevo", "Servitec S.A.", 334,
+                    "No", "N/A", "N/A", "N/A", 2000 + i, "Rosa Díaz", "rosa@fias.org.ec", "Activo",
+                    None, None, None, 100 + i]
+            if encabezado:   # mismas columnas, en el orden de ese encabezado
+                fila = [fila[ENCABEZADO_2026.index(c)] for c in encabezado]
+            h.append(fila)
+        return h
+
+    wb = libro(); hoja_2027(wb)
+    salida, con, _ = correr(wb, tmp)
+    nros = [c["nro"] for c in con or []]
+    ok(len(nros) == 14, "se publican los 12 de 2026 y los 2 de 2027", len(nros))
+    ok(nros[:12] == [c["nro"] for c in base] and nros[12:] == ["FIAS-FAP-2027-001", "FIAS-FAP-2027-002"],
+       "primero los de 2026, en su orden de siempre, después los de 2027", nros)
+    ok(all(set(c) == LLAVES_DE_SIEMPRE for c in con or []), "sin ninguna llave nueva: el año va en el número")
+    ok(con is not None and con[12]["monto"] == 2001 and con[12]["inicio"] == "2027-02-01" and con[12]["carpeta"] == "101",
+       "los datos de 2027 se leen con sus columnas", con and con[12])
+    ok("de las hojas 2026, 2027" in salida, "el resumen del robot dice qué hojas leyó")
+
+    al_reves = list(reversed(ENCABEZADO_2026))
+    wb = libro(); hoja_2027(wb, encabezado=al_reves)
+    _, con, _ = correr(wb, tmp)
+    ok(con is not None and con[12]["monto"] == 2001 and con[12]["fin"] == "2027-12-31" and con[12]["correo"] == "rosa@fias.org.ec",
+       "una hoja 2027 con las columnas en otro orden se lee igual", con and con[12])
+
+    wb = libro(); wb.create_sheet("2027")
+    salida, con, _ = correr(wb, tmp)
+    ok(con is not None and len(con) == 12, "una hoja «2027» recién creada, vacía, no frena a la de 2026", len(con or []))
+    ok("«2027» todavía no tiene encabezados ni contratos" in salida, "y se avisa que se saltó")
+
+    wb = libro(); hoja_2027(wb, encabezado=False)
+    salida, con, _ = correr(wb, tmp)
+    ok(con is None and "a la hoja «2027» le faltan columnas" in salida,
+       "contratos en «2027» sin encabezados: no se publica a medias, y se dice qué hoja", salida.strip().splitlines()[-1:])
+
+    wb = libro(); h = hoja_2027(wb, filas=1); h["B3"] = "FIAS-FAP-2026-001"
+    salida, con, _ = correr(wb, tmp)
+    ok(con is not None and len(con) == 12 and con[0]["detalle"] == "Servicio 1",
+       "un contrato copiado en las dos hojas se publica una vez, con la fila de la primera", len(con or []))
+    ok("1 contrato(s) aparecen en más de una hoja de año" in salida, "y se avisa, sin decir cuál")
+
+    wb = libro(); wb["2026"].title = "Contratos"
+    salida, con, _ = correr(wb, tmp)
+    ok(con is None and "ninguna hoja con nombre de año" in salida, "sin ninguna hoja de año no se publica nada")
 finally:
     shutil.rmtree(tmp, ignore_errors=True)
 
