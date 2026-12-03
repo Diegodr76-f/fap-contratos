@@ -128,7 +128,7 @@
       "id": "pmv5b9nkjlyz7t",
       "grupo": "Adjudicación (doc 5)",
       "nombre": "presencialVirtual",
-      "descripcion": "Cómo sesionó la Comisión de Calificación: presencial o virtual. Se elige en el formulario. No confundir con cómo asistió cada miembro, que se anota uno por uno dentro del Word.",
+      "descripcion": "Cómo sesionó la Comisión de Calificación: presencial o virtual. Se elige en el formulario. No confundir con cómo asistió cada miembro: en La Mágica se anota en el Word; en el Calificador es {asistencia}, dentro de {#votM} y {#sinVoto}.",
       "ejemplo": "presencial",
       "tipo": "texto"
     },
@@ -160,7 +160,7 @@
       "id": "pmtu6qdn9ko4o2",
       "grupo": "Adjudicación (doc 5)",
       "nombre": "provs",
-      "descripcion": "Bloque repetible {#provs}…{/provs} con los proveedores que presentaron oferta. Campos: n, razon, ruc, dir, tel, monto, fof, hof. Alternativa al esquema plano prov1/fof1/monto1.",
+      "descripcion": "Bloque repetible {#provs}…{/provs} con los proveedores que presentaron oferta. Campos: n, razon, ruc, dir, tel, monto, fof, hof, estado. Alternativa al esquema plano prov1/fof1/monto1.",
       "ejemplo": "",
       "tipo": "repetible"
     },
@@ -368,7 +368,7 @@
       "id": "pmincda445lvxh",
       "grupo": "Calificador de ofertas",
       "nombre": "sinVoto",
-      "descripcion": "Miembros con voz pero sin voto, y Secretaría. Campos: nombre, cargo, rol.",
+      "descripcion": "Miembros con voz pero sin voto, y Secretaría. Campos: nombre, cargo, rol, asistencia.",
       "ejemplo": "",
       "tipo": "repetible"
     },
@@ -512,7 +512,7 @@
       "id": "pmxd7z1g6suw8a",
       "grupo": "Calificador de ofertas",
       "nombre": "votM",
-      "descripcion": "Miembros de la Comisión con voz y voto. Campos: nombre, cargo, rol.",
+      "descripcion": "Miembros de la Comisión con voz y voto. Campos: nombre, cargo, rol, asistencia.",
       "ejemplo": "",
       "tipo": "repetible"
     },
@@ -2348,6 +2348,62 @@
       "ejemplo": "",
       "tipo": "repetible",
       "origen": ""
+    },
+    {
+      "id": "pm4l5u5c47tz5r",
+      "grupo": "Calificador de ofertas",
+      "nombre": "memoTipo",
+      "descripcion": "Qué documento pidió el inicio del proceso, delante de {memoNro}: «Memorando» o «Resolución». Se elige en el Calificador.",
+      "ejemplo": "Memorando",
+      "tipo": "texto"
+    },
+    {
+      "id": "pmtmqfoshiz5vw",
+      "grupo": "Calificador de ofertas",
+      "nombre": "adjudica",
+      "descripcion": "Condición {#adjudica}…{/adjudica}: la fila «Recomienda la adjudicación» del acta. Sale, ya marcada, cuando hay oferta ganadora o un empate que resuelve la Comisión; si no, desaparece. No lleva campos.",
+      "ejemplo": "",
+      "tipo": "texto"
+    },
+    {
+      "id": "pmuyb6lzz1qkh8",
+      "grupo": "Calificador de ofertas",
+      "nombre": "razonAdjudicacion",
+      "descripcion": "Por qué se recomienda la adjudicación, tras «por»: el menor precio (Cumple / No cumple) o el mayor puntaje (por puntos). La calcula el Calificador.",
+      "ejemplo": "ajustarse a las condiciones solicitadas y ofertar el precio más bajo",
+      "tipo": "texto"
+    },
+    {
+      "id": "pmx20l8mcaj6ys",
+      "grupo": "Calificador de ofertas",
+      "nombre": "desierto",
+      "descripcion": "Condición {#desierto}…{/desierto}: la fila «Declara desierto» del acta. Sale, ya marcada, solo cuando no hay oferta adjudicable. No lleva campos.",
+      "ejemplo": "",
+      "tipo": "texto"
+    },
+    {
+      "id": "pm8ocipdvgbo9h",
+      "grupo": "Calificador de ofertas",
+      "nombre": "motivoDesierto",
+      "descripcion": "Por qué se declara desierto, tras «debido a que». Lo calcula el Calificador.",
+      "ejemplo": "ninguna de las ofertas se ajusta a lo solicitado",
+      "tipo": "texto"
+    },
+    {
+      "id": "pm12fndnm8wugk",
+      "grupo": "Calificador de ofertas",
+      "nombre": "negociacion",
+      "descripcion": "Condición {#negociacion}…{/negociacion} (y {^negociacion} para «No se aplicó negociación»): si la Comisión negoció con el adjudicatario. Se marca en el Calificador. No lleva campos.",
+      "ejemplo": "",
+      "tipo": "texto"
+    },
+    {
+      "id": "pm6xiiba3fi462",
+      "grupo": "Calificador de ofertas",
+      "nombre": "condicionesNegociacion",
+      "descripcion": "Condiciones acordadas en la negociación con el adjudicatario. Va dentro de {#negociacion}.",
+      "ejemplo": "Entrega en 15 días en lugar de 30, sin costo adicional.",
+      "tipo": "texto"
     }
   ]
 }

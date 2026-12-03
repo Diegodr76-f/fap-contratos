@@ -538,6 +538,16 @@ mismo almacenamiento— y abre La Mágica con `#precarga=sol:<id>` o
 
 Lo prueban la sección 18 de `probar_clm.js` y la 25 de `probar_generador.js`.
 
+### El Calificador de ofertas — `calificacion/index.html`
+
+Lo abre el CLM en un marco. **Sus dos actas no llevan nada que elegir en Word**: sesión,
+asistencia de cada miembro, Memorando/Resolución, el/la ordenador/a, a tiempo/extemporánea,
+negociación y adjudica/desierto se eligen en la herramienta o salen de `compute()`
+(`decisionActa()`, `asistenciaDe()`, `estadoEntrega()`), y la vista previa y el Word leen de
+ahí mismo. `datosActa()` arma lo que recibe la plantilla; `faltaElegir()` frena «Acta Word»
+si falta lo que no tiene respuesta por defecto. Detalle en `calificacion/plantillas/TAGS.md`;
+la sección 5 de `probar_calificador.js` rellena las dos actas y busca casillas o barras.
+
 ### El proceso nuevo de un servicio que continúa
 
 Un contrato que ya es una renovación no se renueva otra vez, pero el servicio

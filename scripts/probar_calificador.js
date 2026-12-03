@@ -99,7 +99,61 @@ ok(por('Barata')._pasa && por('Barata')._eco === 20 && por('Alta')._eco === 15, 
 ok(R.winner && R.winner.nombre === 'Alta', 'Alta sigue primera (95 contra 84)', R.winner && R.winner._total);
 ok(ev("S.oferentes.find(o=>o.id==='c')._motivo") === 'No alcanza el umbral técnico (60)', 'el motivo dice el umbral real, no 75', ev("S.oferentes.find(o=>o.id==='c')._motivo"));
 
-seccion('5. Sin errores de JavaScript');
+seccion('5. El acta Word sale escrita: nada que elegir en Word');
+{
+  const PizZip = require('pizzip'), Docxtemplater = require('docxtemplater');
+  const puntos = ev('JSON.stringify(S)');   // el de la sección 4: gana Alta
+  /* Rellena la plantilla del esquema actual con lo que mandaría «Acta Word» y devuelve
+     el texto del documento, más las etiquetas que se quedaron sin dato. */
+  function rellenar(){
+    const { data, tpl } = ev('datosActa()');
+    const zip = new PizZip(fs.readFileSync(path.join(path.dirname(__dirname), 'calificacion', tpl)));
+    const sinDato = new Set();
+    const doc = new Docxtemplater(zip, { paragraphLoop: true, linebreaks: true,
+      nullGetter: p => { if(p.module !== 'loop') sinDato.add(p.value); return ''; } });
+    doc.render(JSON.parse(JSON.stringify(data)));
+    const xml = doc.getZip().file('word/document.xml').asText();
+    return { texto: (xml.match(/<w:t[^>]*>[^<]*<\/w:t>/g) || []).map(t => t.replace(/<[^>]+>/g, '')).join(''), sinDato: [...sinDato] };
+  }
+  const BARRAS = ['☐', 'Presencial / Virtual', 'el/la', 'Memorando / Resolución', 'A tiempo ☐', 'siguiente razón: ____'];
+  const elegir = `S.presencialVirtual='virtual'; S.elLaOrdenador='la ordenadora'; S.memoTipo='Resolución';
+    S.comision[0].asistencia='Presencial'; S.oferentes[1].extemporanea=true;`;
+
+  ok(ev("S = normalize(presetBienes()); faltaElegir().length") === 1, 'sin elegir el/la ordenador/a, el acta no se genera');
+
+  bienes([['Alfa', '1.000,00'], ['Beta', '900,00']]);
+  ev(elegir + "S.negociacion=true; S.condicionesNegociacion='Entrega en 15 días.'; render();");
+  ok(ev('faltaElegir().length') === 0, 'elegido todo, ya se puede generar');
+  let r = rellenar();
+  ok(BARRAS.every(b => !r.texto.includes(b)), 'bienes: ni casillas ni barras', BARRAS.filter(b => r.texto.includes(b)).join(' · '));
+  ok(r.sinDato.length === 0, 'bienes: toda etiqueta tiene dato', r.sinDato.join(', '));
+  for(const frase of ['se reúnen de manera virtual', 'Mediante Resolución Nro.', 'la ordenadora de gasto solicitó',
+    'A tiempo', 'Extemporánea', '☒ Se aplicó negociación con el proponente BetaCondiciones acordadas:', 'Entrega en 15 días.',
+    'Recomienda la adjudicación a favor de Beta', 'ofertar el precio más bajo.'])
+    ok(r.texto.includes(frase), `bienes: «${frase}»`);
+  ok(ev('datosActa().data.votM.map(m=>m.asistencia).join()') === 'Presencial,Virtual', 'bienes: cada miembro con su asistencia; sin elegir, la de la sesión',
+    ev('datosActa().data.votM.map(m=>m.asistencia).join()'));
+  ok(!r.texto.includes('No se aplicó') && !r.texto.includes('Declara desierto'), 'bienes: solo sale lo que se eligió y lo que decidió la Comisión');
+
+  ev("S.negociacion=false; S.oferentes.forEach(o=>o.precio='5000'); S.presupuesto='1000'; render();");
+  r = rellenar();
+  ok(r.texto.includes('☒ No se aplicó negociación.') && !r.texto.includes('Se aplicó negociación'), 'bienes: sin adjudicatario no hay negociación');
+  ok(r.texto.includes('Declara desierto el procedimiento debido a que ninguna de las ofertas se ajusta a lo solicitado.') && !r.texto.includes('Recomienda'),
+    'bienes: desierto, con su motivo, y sin la fila de adjudicar');
+
+  ev(`S = normalize(JSON.parse(${JSON.stringify(puntos)})); render();`);
+  ev(elegir.replace('S.oferentes[1]', 'S.oferentes[0]') + 'render();');
+  const g = ev('compute().winner');
+  r = rellenar();
+  ok(BARRAS.every(b => !r.texto.includes(b)), 'por puntos: ni casillas ni barras', BARRAS.filter(b => r.texto.includes(b)).join(' · '));
+  ok(r.sinDato.length === 0, 'por puntos: toda etiqueta tiene dato', r.sinDato.join(', '));
+  ok(g && r.texto.includes(`Recomienda la adjudicación a favor de ${g.nombre}`) && r.texto.includes('obtener el mayor puntaje total') && !r.texto.includes('Declara desierto'),
+    'por puntos: adjudica al de mayor puntaje', g && g.nombre);
+  ok(r.texto.includes('por un valor total de USD 40.000,00'), 'por puntos: con el monto adjudicado', (r.texto.match(/valor total de [^,]*/) || [])[0]);
+  ok(r.texto.includes('la ordenadora de gasto solicitó') && !r.texto.includes('de gasto de gasto'), 'por puntos: «de gasto» una sola vez');
+}
+
+seccion('6. Sin errores de JavaScript');
 ok(errores.length === 0, 'ningún error en todo el recorrido', errores.join(' | '));
 
 console.log(`\n${fallos ? '✗' : '✓'} ${pruebas - fallos}/${pruebas} comprobaciones bien.`);

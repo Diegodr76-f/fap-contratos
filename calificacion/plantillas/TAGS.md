@@ -31,6 +31,27 @@ Mágica. Un tag que agregues sin que la herramienta lo envíe queda en blanco (n
    fila, igual que en la vista previa. Cada columna es `{v1nom}` `{v1rol}` `{v1cargo}` (y
    `v2`, `v3`, `v4` / `s1..s4` igual). Si hay más de 4 en un grupo, usa **Imprimir → PDF**.
 
+## Nada se elige en Word
+
+Las actas traían cuadros combinados y casillas ☐ que la AC marcaba a mano —«Presencial /
+Virtual», «el/la ordenador/a», «(Memorando / Resolución)», «A tiempo ☐ Extemporánea ☐», la
+negociación y «adjudica ☐ / desierto ☐»—. Hoy todo eso se elige en el Calificador (o lo
+decide la calificación) y el Word sale escrito, como en La Mágica:
+
+- `{presencialVirtual}` (cómo sesionó), `{memoTipo}` (Memorando / Resolución) y
+  `{elLaOrdenador}` (el ordenador / la ordenadora) — panel 1. Sin las dos que no tienen
+  respuesta por defecto (sesión y ordenador/a), «Acta Word» no genera y dice qué falta.
+- `{asistencia}` dentro de `{#votM}` / `{#sinVoto}`: la del miembro, o la de la sesión.
+- `{estado}` dentro de `{#provs}`: «A tiempo» o «Extemporánea» (casilla de cada oferta).
+- `{#adjudica}…{razonAdjudicacion}…{/adjudica}` y `{#desierto}…{motivoDesierto}…{/desierto}`:
+  son filas de tabla; sale solo la que corresponde, ya marcada ☒.
+- Bienes: `{^negociacion}☒ No se aplicó negociación.{/negociacion}` o
+  `{#negociacion}☒ Se aplicó negociación con el proponente {proveedor}. … {condicionesNegociacion}{/negociacion}`
+  (casilla del panel 4, solo con adjudicatario).
+
+Si vuelves a editar el Word, no reintroduzcas ningún control ni ☐:
+`node scripts/probar_calificador.js` (sección 5) rellena las dos actas y lo vigila.
+
 ---
 
 ## Plantilla `Acta_de_adjudicacion.docx` — Bienes / Servicios (Cumple/No cumple)
@@ -39,12 +60,13 @@ Datos simples: `{objeto}` `{area}` `{modalidad}` `{presupuesto}` `{presupuestoLe
 `{partida}` `{lineaNombre}` (= `{lineaCod}`+`{lineaNom}`) `{fechaInvitacion}` `{fechaLimite}`
 `{fechaAdj}` `{horaSesion}` (hora de inicio) `{horaCierre}` (hora de cierre) `{lugarSesion}`
 `{memoNro}` `{fechaInicio}` `{jefe}` (Presidente) `{ac}` (Secretario) `{proveedor}` `{proveedorRuc}`
-`{montoLetras}`.
+`{montoLetras}` `{presencialVirtual}` `{memoTipo}` `{elLaOrdenador}` · condiciones `{#adjudica}`
+`{razonAdjudicacion}` `{#desierto}` `{motivoDesierto}` `{#negociacion}` `{condicionesNegociacion}`.
 
 Bucles: `{#items}{miembros}{cargo}{rol}{/items}` (miembros del quórum, sin Presidente/
-Secretario — variante antigua) · `{#votM}{nombre}{cargo}{rol}{/votM}` (quórum: voz y voto) ·
-`{#sinVoto}{nombre}{cargo}{rol}{/sinVoto}` (quórum: voz sin voto y Secretaría) ·
-`{#comision}{nombre}{rol}{cargo}{/comision}` (firmas) · `{#provs}{razon}{fof}{hof}{/provs}`
+Secretario — variante antigua) · `{#votM}{nombre}{cargo}{rol}{asistencia}{/votM}` (quórum: voz y voto) ·
+`{#sinVoto}{nombre}{cargo}{rol}{asistencia}{/sinVoto}` (quórum: voz sin voto y Secretaría) ·
+`{#comision}{nombre}{rol}{cargo}{/comision}` (firmas) · `{#provs}{razon}{fof}{hof}{estado}{/provs}`
 (ofertas recibidas — `{fof}` fecha de entrega, `{hof}` hora de entrega) · `{#tecnicos}{razon}{resultado}{#reqs}{req}{res}{/reqs}{/tecnicos}`
 (bloque técnico por oferente) · `{#economicos}{razon}{total}{difPresupuesto}{enPresupuesto}{/economicos}`
 · `{#prelacion}{orden}{razon}{tec}{eco}{totalPts}{/prelacion}`.
@@ -62,13 +84,14 @@ Cada miembro con voz y voto califica y se promedia. Datos simples: `{codigoProc}
 `{fechaLimite}` `{fechaAdj}` `{horaSesion}` `{horaCierre}` `{lugarSesion}` `{memoNro}` `{fechaInicio}`
 `{umbral}` `{tecMax}` `{puntosTotal}` · nombres de columnas de miembros `{m1nom}` `{m2nom}`
 `{m3nom}` `{m4nom}` · adjudicación `{decisionUnica}` `{proveedor}` `{proveedorRuc}`
-`{montoAdjLetras}` `{totalAdj}`.
+`{montoAdjLetras}` `{totalAdj}` · `{partida}` `{lineaNombre}` `{presencialVirtual}` `{memoTipo}`
+`{elLaOrdenador}` · condiciones `{#adjudica}` `{razonAdjudicacion}` `{#desierto}` `{motivoDesierto}`.
 
 Bucles:
 
-- **Quórum / firmas** — `{#votM}{nombre}{cargo}{rol}{/votM}` (voz y voto) y
-  `{#sinVoto}{nombre}{cargo}{rol}{/sinVoto}` (voz sin voto y Secretaría).
-- **Ofertas recibidas** — `{#provs}{razon}{fof}{hof}{/provs}` (`{fof}` fecha, `{hof}` hora).
+- **Quórum / firmas** — `{#votM}{nombre}{cargo}{rol}{asistencia}{/votM}` (voz y voto) y
+  `{#sinVoto}{nombre}{cargo}{rol}{asistencia}{/sinVoto}` (voz sin voto y Secretaría).
+- **Ofertas recibidas** — `{#provs}{razon}{fof}{hof}{estado}{/provs}` (`{fof}` fecha, `{hof}` hora).
 - **Matriz de documentos** — `{#docs}{formulario}{detalle}{res}{/docs}`, envuelta además en
   `{#docsGate}` … `{/docsGate}` (el título "Matriz Cumple o No cumple — entrega de documentos"
   y la tabla completa). Cuando el proceso califica los documentos "Con puntaje" (panel 2,

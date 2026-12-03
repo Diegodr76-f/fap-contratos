@@ -45,7 +45,10 @@ jobs:
 
       - name: Los .docx se abren en Word
         if: ${{ !cancelled() }}
-        run: python3 scripts/validar_docx.py
+        run: |
+          python3 scripts/validar_docx.py
+          python3 scripts/validar_docx.py crm/plantillas
+          python3 scripts/validar_docx.py calificacion/plantillas
 
       - name: Los controles que no son concordancia siguen ahí
         if: ${{ !cancelled() }}

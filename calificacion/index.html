@@ -269,6 +269,7 @@ function presetConsultoria(){
     lineaCod:'', lineaNom:'',
     fechaInvitacion:'', fechaLimiteOfertas:'', fechaSesion:'', horaSesion:'', horaCierre:'', lugarSesion:'sesión virtual',
     fechaInicio:'', memoNro:'', ivaPct:15,
+    presencialVirtual:'virtual', memoTipo:'Memorando', elLaOrdenador:'', negociacion:false, condicionesNegociacion:'',
     comision:[
       {id:'m1', nombre:'Fernanda Coello', cargo:'Coordinadora de AP FAP-FIAS', rol:'Presidente/a de la Comisión', voto:true},
       {id:'m2', nombre:'Byron Amaya', cargo:'Técnico FAP-FIAS', rol:'Miembro Técnico de la Comisión', voto:true},
@@ -326,6 +327,7 @@ function presetBienes(){
     fechaInvitacion:'21 de julio de 2026', fechaLimiteOfertas:'31 de julio de 2026, 17h30',
     fechaSesion:'03 de agosto de 2026', horaSesion:'10h00', horaCierre:'11h30', lugarSesion:'sesión virtual',
     fechaInicio:'', memoNro:'', ivaPct:15,
+    presencialVirtual:'virtual', memoTipo:'Memorando', elLaOrdenador:'', negociacion:false, condicionesNegociacion:'',
     comision:[
       {id:'m1', nombre:'', cargo:'Administrador/a del Parque Nacional Machalilla — MAE', rol:'Presidente/a de la Comisión', voto:true},
       {id:'m2', nombre:'', cargo:'Delegado/a técnico/a FAP-FIAS', rol:'Miembro', voto:true},
@@ -358,6 +360,7 @@ function blankState(tipo){
     actaNo:'001', area:'', modalidad: tipo==='cumple'?'Comparación de precios':'Concurso de ofertas (por puntos)',
     partida:'', lineaCod:'', lineaNom:'', fechaInvitacion:'', fechaLimiteOfertas:'', fechaSesion:'', horaSesion:'', horaCierre:'', lugarSesion:'sesión virtual',
     fechaInicio:'', memoNro:'', ivaPct:15,
+    presencialVirtual:'', memoTipo:'Memorando', elLaOrdenador:'', negociacion:false, condicionesNegociacion:'',
     comision:[
       {id:uid('m'), nombre:'', cargo:'Presidente/a de la Comisión', rol:'Presidente/a de la Comisión', voto:true},
       {id:uid('m'), nombre:'', cargo:'Miembro técnico', rol:'Miembro', voto:true},
@@ -470,7 +473,27 @@ function tecnicoMiembro(o,mid){ return critList().reduce((a,c)=>{ const v=notaMi
 /* Orden de prelación: primero las que pasan; entre ellas, el menor precio (Cumple / No
    cumple) o el mayor puntaje total (por puntos). Una oferta sin precio va al final. */
 /* «A y B», «A, B y C»: las ofertas empatadas, para el cartel y el acta. */
-function nombresEmpate(R){ const n=R.empatados.map(o=>esc(o.nombre||'(sin nombre)')); return n.length>1 ? n.slice(0,-1).join(', ')+' y '+n[n.length-1] : n.join(''); }
+function listaY(n){ return n.length>1 ? n.slice(0,-1).join(', ')+' y '+n[n.length-1] : n.join(''); }
+function nombresEmpate(R){ return listaY(R.empatados.map(o=>esc(o.nombre||'(sin nombre)'))); }
+
+/* Lo que el acta Word traía para elegir a mano —cuadros combinados y casillas ☐— se elige
+   aquí y sale ya escrito, igual que en La Mágica: la vista previa y el Word leen de estas. */
+const SIN='____________';
+const opciones=(v,ops)=>ops.map(([k,l])=>`<option value="${esc(k)}" ${k===v?'selected':''}>${esc(l)}</option>`).join('');
+function asistenciaDe(m){ const s=S.presencialVirtual||''; return m.asistencia || (s ? s[0].toUpperCase()+s.slice(1) : SIN); }
+function estadoEntrega(o){ return o.extemporanea ? 'Extemporánea' : 'A tiempo'; }
+/* Lo que no tiene respuesta por defecto: sin elegirlo, el acta Word no se genera. */
+function faltaElegir(){ return [!S.presencialVirtual&&'¿Cómo sesionó la Comisión?', !S.elLaOrdenador&&'Quién pidió el inicio'].filter(Boolean); }
+function decisionActa(R, ofs){
+  if(R.winner) return {adjudica:true, desierto:false, motivoDesierto:'', razonAdjudicacion: S.tipo==='puntos'
+    ? `ajustarse a las condiciones solicitadas y obtener el mayor puntaje total (${fNum(R.winner._total)} de ${fNum(puntosTotales())} puntos)`
+    : 'ajustarse a las condiciones solicitadas y ofertar el precio más bajo'};
+  if(R.empatados.length) return {adjudica:true, desierto:false, motivoDesierto:'',
+    razonAdjudicacion:`desempate de la Comisión entre las ofertas de ${listaY(R.empatados.map(o=>o.nombre||'(sin nombre)'))}, empatadas en el primer lugar`};
+  return {adjudica:false, desierto:true, razonAdjudicacion:'', motivoDesierto: R.unicoRechazadaPorConveniencia?'la propuesta única presentada fue declarada no conveniente para los intereses institucionales'
+    : R.unicoPendiente?'la propuesta única presentada se encuentra pendiente de pronunciamiento'
+    : (ofs.length?'ninguna de las ofertas se ajusta a lo solicitado':'no se presentaron ofertas')};
+}
 function ordenOfertas(a,b){
   if(a._pasa!==b._pasa) return a._pasa?-1:1;
   return S.tipo==='cumple' ? (num(a.precio)||1e15)-(num(b.precio)||1e15) : b._total-a._total;
@@ -604,7 +627,10 @@ function viewProceso(){
       <div><label class="fld">Hora de inicio</label><input class="in" id="f_horaSesion" value="${esc(S.horaSesion)}" placeholder="10h00"></div>
       <div><label class="fld">Hora de cierre / terminación</label><input class="in" id="f_horaCierre" value="${esc(S.horaCierre)}" placeholder="11h30" title="Va en el acta, sección «Cierre de la sesión» (tag {horaCierre})"></div>
       <div><label class="fld">Lugar / modalidad de sesión</label><input class="in" id="f_lugarSesion" value="${esc(S.lugarSesion)}" placeholder="sesión virtual"></div>
+      <div><label class="fld">¿Cómo sesionó la Comisión?</label><select class="in" id="f_presencialVirtual">${opciones(S.presencialVirtual,[['','— elegir —'],['presencial','Presencial'],['virtual','Virtual']])}</select></div>
+      <div><label class="fld">Documento de inicio</label><select class="in" id="f_memoTipo">${opciones(S.memoTipo,[['Memorando','Memorando'],['Resolución','Resolución']])}</select></div>
       <div><label class="fld">N.º memorando / resolución de inicio</label><input class="in" id="f_memoNro" value="${esc(S.memoNro)}" placeholder="Nro. …"></div>
+      <div><label class="fld">Quién pidió el inicio</label><select class="in" id="f_elLaOrdenador">${opciones(S.elLaOrdenador,[['','— elegir —'],['el ordenador','El ordenador de gasto'],['la ordenadora','La ordenadora de gasto']])}</select></div>
       <div><label class="fld">Fecha de inicio (memorando)</label><input class="in" id="f_fechaInicio" value="${esc(S.fechaInicio)}"></div>
       <div><label class="fld">IVA (%) para desglose económico</label><input class="in" id="f_ivaPct" value="${esc(S.ivaPct)}" inputmode="decimal"></div>
     </div>
@@ -617,12 +643,13 @@ function viewProceso(){
             <input class="in cmNombre grow" data-ci="${i}" value="${esc(m.nombre)}" placeholder="Nombre y apellido">
             <input class="in cmCargo grow" data-ci="${i}" value="${esc(m.cargo)}" placeholder="Cargo institucional">
             <input class="in cmRol" data-ci="${i}" value="${esc(m.rol)}" placeholder="Rol" style="width:170px;flex:0 0 auto">
+            <select class="in cmAsis" data-ci="${i}" title="Asistencia (va al acta)" style="width:150px;flex:0 0 auto">${opciones(m.asistencia||'',[['',S.presencialVirtual?'Como la sesión':'Asistencia…'],['Presencial','Presencial'],['Virtual','Virtual']])}</select>
             <label class="cmVotoLbl" title="Los miembros con voz y voto son los que califican por puntaje" style="display:flex;align-items:center;gap:5px;font-size:12px;font-weight:700;color:${m.voto?'var(--green)':'var(--muted)'};white-space:nowrap;cursor:pointer"><input type="checkbox" class="cmVoto" data-ci="${i}" ${m.voto?'checked':''}> voz y voto</label>
             <button class="btn ghost xs cmDel" data-ci="${i}" title="Quitar miembro">✕</button>
           </div>`).join('')}
       </div>
       <button class="btn line xs" id="cmAdd" style="margin-top:9px">+ Miembro</button>
-      <div class="psub" style="margin-top:6px">Marca <b>voz y voto</b> a quienes califican por puntaje (se promedian sus notas). El/la Secretario/a e Invitados van sin voto. El primer <b>Presidente/a</b> y el/la <b>Secretario/a</b> se usan para el acta (<code>{jefe}</code> y <code>{ac}</code>).</div>
+      <div class="psub" style="margin-top:6px">Marca <b>voz y voto</b> a quienes califican por puntaje (se promedian sus notas). El/la Secretario/a e Invitados van sin voto. El primer <b>Presidente/a</b> y el/la <b>Secretario/a</b> se usan para el acta (<code>{jefe}</code> y <code>{ac}</code>). La asistencia de cada miembro es la de la sesión salvo que elijas otra.</div>
     </div>
   </div>`;
 }
@@ -637,13 +664,15 @@ function bindProceso(){
   const bindF=(id,key)=>{ const el=$(id); if(el) el.oninput=()=>{ S[key]=el.value; const lp=$("#lineaPreview"); if(lp) lp.innerHTML=`Así aparece en el acta, fila «Fuente de financiamiento / PAG»: <b>${esc(fuenteFinanciamientoTexto())}</b>`; renderResultados(); save(); }; };
   ['objeto','codigo','tipoProceso','entidad','presupuesto','lugar','actaNo','modalidad','area',
    'partida','lineaCod','lineaNom','fechaInvitacion','fechaLimiteOfertas','fechaSesion','horaSesion','horaCierre',
-   'lugarSesion','memoNro','fechaInicio','ivaPct'].forEach(k=>bindF('#f_'+k,k));
+   'lugarSesion','memoNro','fechaInicio','ivaPct','presencialVirtual','memoTipo','elLaOrdenador'].forEach(k=>bindF('#f_'+k,k));
+  const pv=$('#f_presencialVirtual'); if(pv) pv.onchange=()=>{ S.presencialVirtual=pv.value; render(); }; // la asistencia de cada miembro la sigue
   const u=$('#f_umbral'); if(u) u.oninput=()=>{ S.umbralTecnico=num(u.value); renderResultados(); save(); };
   // comisión (estructurada)
   const cm=i=>S.comision[i];
   $$(".cmNombre").forEach(el=>el.oninput=()=>{ const m=cm(+el.dataset.ci); if(m){m.nombre=el.value; renderResultados(); save();} });
   $$(".cmCargo").forEach(el=>el.oninput=()=>{ const m=cm(+el.dataset.ci); if(m){m.cargo=el.value; renderResultados(); save();} });
   $$(".cmRol").forEach(el=>el.oninput=()=>{ const m=cm(+el.dataset.ci); if(m){m.rol=el.value; renderResultados(); save();} });
+  $$(".cmAsis").forEach(el=>el.onchange=()=>{ const m=cm(+el.dataset.ci); if(m){m.asistencia=el.value; renderResultados(); save();} });
   $$(".cmVoto").forEach(el=>el.onchange=()=>{ const m=cm(+el.dataset.ci); if(m){ m.voto=el.checked; render(); } });
   $$(".cmDel").forEach(el=>el.onclick=()=>{ S.comision.splice(+el.dataset.ci,1); render(); });
   const ca=$("#cmAdd"); if(ca) ca.onclick=()=>{ S.comision.push({id:uid('m'),nombre:'',cargo:'',rol:'Miembro',voto:true}); render(); };
@@ -887,6 +916,7 @@ function ofNameCell(o){
       <input class="in off" data-of="${o.id}" data-k="fechaEntrega" value="${esc(o.fechaEntrega)}" placeholder="Fecha de entrega (opcional)" style="font-size:11.5px;color:var(--muted)" title="Va en el acta, columna «Fecha de entrega» (tag {fof})">
       <input class="in ofh" data-of="${o.id}" data-k="horaEntrega" value="${esc(o.horaEntrega)}" placeholder="Hora" style="font-size:11.5px;color:var(--muted);max-width:70px" title="Va en el acta, columna «Hora» (tag {hof})">
     </div>
+    <label style="display:flex;align-items:center;gap:5px;font-size:11.5px;color:${o.extemporanea?'var(--red)':'var(--muted)'};margin-top:3px;cursor:pointer" title="Va en el acta, columna «Estado»: A tiempo o Extemporánea"><input type="checkbox" class="ofExt" data-of="${o.id}" ${o.extemporanea?'checked':''}> Entregó fuera de plazo</label>
     ${o.descal?`<div class="miniof" style="color:var(--red);font-weight:700">⊘ Rechazada por la Comisión</div>`:''}</td>`;
 }
 function priceCell(o){
@@ -981,6 +1011,7 @@ function bindOferentes(){
   $$(".delOf").forEach(el=>el.onclick=()=>{ S.oferentes=S.oferentes.filter(o=>o.id!==el.dataset.of); render(); });
   const of=id=>S.oferentes.find(o=>o.id===id);
   $$(".ofn,.ofr,.off,.ofh").forEach(el=>el.oninput=()=>{ const o=of(el.dataset.of); if(o){o[el.dataset.k]=el.value; refreshSobres(); save();} });
+  $$(".ofExt").forEach(el=>el.onchange=()=>{ const o=of(el.dataset.of); if(o){ o.extemporanea=el.checked; render(); } });
   $$(".scoreIn").forEach(el=>el.oninput=()=>{ const o=of(el.dataset.of); if(o){ const cid=el.dataset.c, mid=el.dataset.m; if(!o.scores[cid]||typeof o.scores[cid]!=='object') o.scores[cid]={}; o.scores[cid][mid]=el.value; const c=critList().find(x=>x.id===cid); el.classList.toggle('over', c && num(el.value)>num(c.max)); refreshSobres(); save(); } });
   bindSobre2();
   $$(".gateIn").forEach(el=>el.onchange=()=>{ const o=of(el.dataset.of); if(o){ o.gates[el.dataset.r]= el.value===''?null:(el.value==='1'); el.className='cn-sel gateIn '+(el.value==='1'?'si':el.value==='0'?'no':''); refreshSobres(); save(); } });
@@ -1072,12 +1103,18 @@ function renderResultados(){
     ${avisoPres}
     ${unicaPanel}
     ${winnerBanner}
+    ${S.tipo==='cumple' && R.winner ? `<div class="hint" style="margin:-4px 0 14px">
+      <label style="display:flex;align-items:center;gap:7px;font-weight:700;cursor:pointer"><input type="checkbox" id="negocio" ${S.negociacion?'checked':''}> Se aplicó negociación con ${esc(R.winner.nombre||'el adjudicatario')}</label>
+      ${S.negociacion?`<label class="fld" for="negocioCond" style="margin-top:8px">Condiciones acordadas (van al acta)</label><textarea class="in" id="negocioCond">${esc(S.condicionesNegociacion||'')}</textarea>`:''}</div>` : ''}
     ${conNombre.length? tablaResultados(R) : `<div class="empty">Completa la matriz para ver los resultados.</div>`}
   </div>`;
   const usi=$("#unicaSi"), uno=$("#unicaNo"), ureab=$("#unicaReabrir");
   if(usi) usi.onclick=()=>{ R.unico.unicaOk=true; render(); };
   if(uno) uno.onclick=()=>{ R.unico.unicaOk=false; render(); };
   if(ureab) ureab.onclick=()=>{ R.unico.unicaOk=null; render(); };
+  const neg=$("#negocio"), negc=$("#negocioCond");
+  if(neg) neg.onchange=()=>{ S.negociacion=neg.checked; render(); };
+  if(negc) negc.oninput=()=>{ S.condicionesNegociacion=negc.value; renderActa(compute()); save(); };
   renderActa(R);
 }
 function tablaResultados(R){
@@ -1170,14 +1207,14 @@ function renderActa(R){
   // QUÓRUM — separado en voz y voto / voz sin voto (formato FO-AD-ABC-009)
   const votM=com.filter(m=>m.voto), sinVoto=com.filter(m=>!m.voto);
   const quorumTabla = arr=>`<table><thead><tr><th>Nombre</th><th>Cargo institucional</th><th>Rol en la Comisión</th><th>Asistencia</th></tr></thead><tbody>${
-    arr.map(m=>`<tr><td>${esc(m.nombre||'(por designar)')}</td><td>${esc(m.cargo)}</td><td>${esc(m.rol)}</td><td>Presencial / Virtual</td></tr>`).join('')}</tbody></table>`;
+    arr.map(m=>`<tr><td>${esc(m.nombre||'(por designar)')}</td><td>${esc(m.cargo)}</td><td>${esc(m.rol)}</td><td>${esc(asistenciaDe(m))}</td></tr>`).join('')}</tbody></table>`;
   const quorum=`<h3>Constatación de quórum</h3>
     <p style="font-weight:700;font-size:12.5px;margin:6px 0 2px">Miembros con voz y voto</p>${quorumTabla(votM.length?votM:[{}])}
     ${sinVoto.length?`<p style="font-weight:700;font-size:12.5px;margin:12px 0 2px">Miembros con voz (sin voto) y Secretaría</p>${quorumTabla(sinVoto)}`:''}`;
 
   // PRIMERO — proponentes recibidos
   const recibidos=`<table><thead><tr><th>Proponente</th><th>Fecha de entrega</th><th>Hora</th><th>Estado</th></tr></thead><tbody>${
-    (ofs.length?ofs:[{nombre:''}]).map(o=>`<tr><td>${esc(o.nombre||'—')}</td><td>${esc(o.fechaEntrega||'____________')}</td><td>${esc(o.horaEntrega||'__:__')}</td><td>A tiempo ☐&nbsp;&nbsp;Extemporánea ☐</td></tr>`).join('')
+    (ofs.length?ofs:[{nombre:''}]).map(o=>`<tr><td>${esc(o.nombre||'—')}</td><td>${esc(o.fechaEntrega||'____________')}</td><td>${esc(o.horaEntrega||'__:__')}</td><td>${ofs.length?estadoEntrega(o):'—'}</td></tr>`).join('')
   }</tbody></table>`;
 
   // SEGUNDO — evaluación técnica
@@ -1213,17 +1250,20 @@ function renderActa(R){
   }
 
   // CUARTO — adjudicación
-  const w=R.winner;
+  const w=R.winner, dec=decisionActa(R, ofs);
   const notaUnica = R.esUnica ? `<p style="font-size:12.5px"><i>Propuesta única presentada: se recibió una sola oferta. Conforme a las bases, la Comisión se pronuncia expresamente sobre su conveniencia a los intereses institucionales ${R.unico&&R.unico.unicaOk===true?'y la declara <b>conveniente</b>':R.unico&&R.unico.unicaOk===false?'y la declara <b>no conveniente</b>':'(pronunciamiento pendiente)'}.</i></p>` : '';
   const adj = w
-    ? `${notaUnica}<p style="font-size:12.5px"><b>☑ Recomienda la adjudicación</b> a favor de <b>${esc(w.nombre||'')}</b> con RUC ${esc(w.ruc||'____________')}, por un valor total de <b>${esc(numeroALetras(w.precio))}</b>, por ${S.tipo==='puntos'?`obtener el mayor puntaje total (${fNum(w._total)} de ${fNum(totMax)} puntos)`:'cumplir las condiciones solicitadas y ofertar el precio más bajo'}.</p>
+    ? `${notaUnica}<p style="font-size:12.5px"><b>☑ Recomienda la adjudicación</b> a favor de <b>${esc(w.nombre||'')}</b> con RUC ${esc(w.ruc||'____________')}, por un valor total de <b>${esc(numeroALetras(w.precio))}</b>, por ${esc(dec.razonAdjudicacion)}.</p>
        <p style="font-size:12.5px">☐ Declara desierto el procedimiento.</p>`
     : R.empatados.length
     ? `${notaUnica}<p style="font-size:12.5px">☐ Recomienda la adjudicación a favor de ____________________.</p>
        <p style="font-size:12.5px"><i>Las ofertas de ${nombresEmpate(R)} quedaron empatadas en el primer lugar${S.tipo==='puntos'?` con ${fNum(R.empatados[0]._total)} puntos`:` con un precio de ${esc(numeroALetras(R.empatados[0].precio))}`}. La Comisión resuelve el desempate.</i></p>
        <p style="font-size:12.5px">☐ Declara desierto el procedimiento.</p>`
     : `${notaUnica}<p style="font-size:12.5px">☐ Recomienda la adjudicación a favor de ____________________.</p>
-       <p style="font-size:12.5px"><b>☑ Declara desierto</b> el procedimiento debido a que ${R.unicoRechazadaPorConveniencia?'la propuesta única presentada fue declarada no conveniente para los intereses institucionales':R.unicoPendiente?'la propuesta única presentada se encuentra pendiente de pronunciamiento':(ofs.length?'ninguna de las ofertas se ajusta a lo solicitado':'no se presentaron ofertas')}.</p>`;
+       <p style="font-size:12.5px"><b>☑ Declara desierto</b> el procedimiento debido a que ${esc(dec.motivoDesierto)}.</p>`;
+  const negocio = S.tipo==='cumple' && w ? (S.negociacion
+    ? `<p style="font-size:12.5px"><b>☑ Se aplicó negociación</b> con el proponente ${esc(w.nombre||'')} — condiciones acordadas: ${esc((S.condicionesNegociacion||'').trim()||SIN)}</p>`
+    : `<p style="font-size:12.5px">☑ No se aplicó negociación.</p>`) : '';
 
   // FIRMAS — agrupadas por voz y voto / voz sin voto
   const firmaBlock = arr=>`<div style="margin-top:8px">${arr.map(m=>`<span class="firma"><span class="line"></span>${esc(m.nombre||'Nombre y apellido')}<br><b>${esc(m.rol)}</b><br><span style="color:#6B7180">${esc(m.cargo)}</span></span>`).join('')}</div>`;
@@ -1243,12 +1283,12 @@ function renderActa(R){
       ${datos}
 
       <h3>Inicio de sesión</h3>
-      <p style="font-size:12.5px">El día ${esc(S.fechaSesion||'____________')}, a las ${esc(S.horaSesion||'__h__')} horas, en ${esc(S.lugarSesion||'____________')}, se reúnen los miembros de la Comisión de Calificación, convocados por su Presidencia a través de Secretaría, para tratar el proceso de referencia.</p>
+      <p style="font-size:12.5px">El día ${esc(S.fechaSesion||'____________')}, a las ${esc(S.horaSesion||'__h__')} horas, en ${esc(S.lugarSesion||'____________')}, se reúnen de manera ${esc(S.presencialVirtual||SIN)} los miembros de la Comisión de Calificación, convocados por su Presidencia a través de Secretaría, para tratar el proceso de referencia.</p>
       ${quorum}
       <p style="font-size:12.5px">Constatado el quórum reglamentario, la Presidencia declara instalada la sesión y dispone dar lectura al orden del día: (1) antecedentes del proceso; (2) revisión y evaluación de ofertas técnicas; (3) revisión y evaluación de ofertas económicas; (4) selección y adjudicación; (5) varios.</p>
 
       <h3>Primero — Antecedentes del proceso</h3>
-      <p style="font-size:12.5px">Mediante ${esc(S.memoNro?('memorando/resolución N.º '+S.memoNro):'memorando/resolución N.º ____________')}${S.fechaInicio?`, de fecha ${esc(S.fechaInicio)}`:''}, se solicitó el inicio del proceso de ${esc(S.modalidad||'selección')} para “${esc(S.objeto||'')}”. El presupuesto referencial corresponde a ${S.presupuesto?esc(presLetras):'____________'}, previsto en el PAG aprobado. Se remitieron las invitaciones a proveedores calificados por el FIAS, recibiéndose las siguientes ofertas dentro del plazo previsto (hasta ${esc(S.fechaLimiteOfertas||'____________')}):</p>
+      <p style="font-size:12.5px">Mediante ${esc(S.memoTipo||'Memorando')} N.º ${esc(S.memoNro||SIN)}${S.fechaInicio?`, de fecha ${esc(S.fechaInicio)}`:''}, ${esc(S.elLaOrdenador||SIN)} de gasto solicitó el inicio del proceso de ${esc(S.modalidad||'selección')} para “${esc(S.objeto||'')}”. El presupuesto referencial corresponde a ${S.presupuesto?esc(presLetras):'____________'}, previsto en el PAG aprobado. Se remitieron las invitaciones a proveedores calificados por el FIAS, recibiéndose las siguientes ofertas dentro del plazo previsto (hasta ${esc(S.fechaLimiteOfertas||'____________')}):</p>
       ${recibidos}
 
       <h3>Segundo — Revisión y evaluación de la oferta técnica</h3>
@@ -1259,6 +1299,7 @@ function renderActa(R){
 
       <h3>Tercero — Revisión y evaluación de la oferta económica</h3>
       ${economico}
+      ${negocio}
 
       <h3>Cuarto — Selección y adjudicación</h3>
       ${adj}
@@ -1400,12 +1441,7 @@ async function asegurarMotor(){
 /* Rellena la plantilla oficial del acta de adjudicación con los datos del proceso,
    usando el mismo motor docxtemplater que La Mágica y el CLM. Elige la plantilla según
    el esquema: Cumple/No cumple (comparación de precios) o por puntos (con tablas de puntaje). */
-async function generarActaWord(){
-  if(!(window.PizZip && (window.docxtemplater||window.Docxtemplater))){
-    toast('Cargando el motor de plantillas…');
-    if(!await asegurarMotor()){ toast('No se pudo cargar el motor de plantillas (carpeta vendor/). Revisa la red o usa “Imprimir acta” → Guardar como PDF.'); return; }
-  }
-  const DT=window.docxtemplater||window.Docxtemplater;
+function datosActa(){
   const R=compute();
   const com=S.comision||[];
   const pres=com.find(m=>/presiden/i.test(m.rol))||com[0]||{};
@@ -1427,9 +1463,10 @@ async function generarActaWord(){
     const noteFor=(o,c,i)=>{ if(!votM[i])return''; const v=notaMiembro(o,c,votM[i].id); return v==null?'—':fNum(v); };
     const memTot=(o,i,eco)=>{ if(!votM[i])return''; return fNum(tecnicoMiembro(o,votM[i].id)+(eco?num(o._eco):0)); };
     const filas=o=>critList().map(c=>({criterio:c.nombre, max:fNum(num(c.max)), n1:noteFor(o,c,0),n2:noteFor(o,c,1),n3:noteFor(o,c,2),n4:noteFor(o,c,3), promedio:fNum(promedioCriterio(o,c))}));
-    const miembroDatos=m=>({nombre:m.nombre||'(por designar)', cargo:m.cargo||'', rol:m.rol||''});
+    const miembroDatos=m=>({nombre:m.nombre||'(por designar)', cargo:m.cargo||'', rol:m.rol||'', asistencia:asistenciaDe(m)});
     data={
       codigoProc:S.codigo||'—', actaNo:S.actaNo||'001', objeto:S.objeto||'', area:S.area||'', modalidad:S.modalidad||'',
+      partida:S.partida||'', lineaNombre:lineaTexto(),
       presupuestoLetras: S.presupuesto?numeroALetras(S.presupuesto):'—', fuente:fuenteFinanciamientoTexto(),
       fechaInvitacion:S.fechaInvitacion||'', fechaLimite:S.fechaLimiteOfertas||'',
       fechaAdj:S.fechaSesion||'____________', horaSesion:S.horaSesion||'__h__', horaCierre:S.horaCierre||'__h__', lugarSesion:S.lugarSesion||'____________',
@@ -1437,7 +1474,7 @@ async function generarActaWord(){
       umbral:fNum(num(S.umbralTecnico)), tecMax:fNum(tecMaxTotal()), puntosTotal:fNum(puntosTotales()),
       m1nom:mName(0), m2nom:mName(1), m3nom:mName(2), m4nom:mName(3),
       votM:votM.map(miembroDatos), sinVoto:sinVoto.map(miembroDatos),
-      provs: ofs.map(o=>({razon:o.nombre||'', fof:o.fechaEntrega||'', hof:o.horaEntrega||''})),
+      provs: ofs.map(o=>({razon:o.nombre||'', fof:o.fechaEntrega||'', hof:o.horaEntrega||'', estado:estadoEntrega(o)})),
       docsGate: S.docModo!=='puntos',
       docs: S.docModo==='puntos' ? [] : reqDocList().map((r,i)=>({formulario:'Formulario '+(i+1), detalle:r.nombre.replace(/^Formulario\s*\d+\s*[—-]\s*/,''), res:(docsOf.gatesDoc||{})[r.id]===true?'cumple':(docsOf.gatesDoc||{})[r.id]===false?'no cumple':'—'})),
       tecOfs: ofs.map(o=>({razon:o.nombre||'', rows:filas(o), t1:memTot(o,0),t2:memTot(o,1),t3:memTot(o,2),t4:memTot(o,3),
@@ -1454,7 +1491,7 @@ async function generarActaWord(){
     Object.assign(data, firmaFijas(votM,'v'), firmaFijas(sinVoto,'s'));
   } else {
     const votM=votantes(), sinVoto=com.filter(m=>!m.voto);
-    const miembroDatos=m=>({nombre:m.nombre||'(por designar)', cargo:m.cargo||'', rol:m.rol||''});
+    const miembroDatos=m=>({nombre:m.nombre||'(por designar)', cargo:m.cargo||'', rol:m.rol||'', asistencia:asistenciaDe(m)});
     data={
       objeto:S.objeto||'', area:S.area||'', modalidad:S.modalidad||'',
       presupuesto: S.presupuesto?fUSD(S.presupuesto):'—', presupuestoLetras: S.presupuesto?numeroALetras(S.presupuesto):'',
@@ -1467,7 +1504,7 @@ async function generarActaWord(){
       comision: com.map(m=>({nombre:m.nombre||'(por designar)', cargo:m.cargo||'', rol:m.rol||''})),
       items: medios.map(m=>({miembros:m.nombre||'(por designar)', cargo:m.cargo||'', rol:m.rol||''})),
       votM: votM.map(miembroDatos), sinVoto: sinVoto.map(miembroDatos),
-      provs: ofs.map(o=>({razon:o.nombre||'', fof:o.fechaEntrega||'', hof:o.horaEntrega||''})),
+      provs: ofs.map(o=>({razon:o.nombre||'', fof:o.fechaEntrega||'', hof:o.horaEntrega||'', estado:estadoEntrega(o)})),
       monto1: ofs[0]?fUSD(ofs[0].precio):'', monto2: ofs[1]?fUSD(ofs[1].precio):'', monto3: ofs[2]?fUSD(ofs[2].precio):'',
       tecnicos: ofs.map(o=>({razon:o.nombre||'', resultado:o._tecPass?(o.descal?'RECHAZADA':'CALIFICA'):'NO CALIFICA',
           reqs:gateList().map(r=>({req:r.nombre, res:o.gates[r.id]===true?'Cumple':o.gates[r.id]===false?'No cumple':'—'}))})),
@@ -1475,11 +1512,25 @@ async function generarActaWord(){
         enPresupuesto:enPres(o), difPresupuesto:difPres(o), puntajeEco:'—', puntajeTotal:'—'})),
       prelacion: ordenados.map((o,i)=>({orden:i+1, razon:o.nombre||'', tec:'Cumple', eco:'—', totalPts:fUSD(o.precio)})),
       proveedor: w?(w.nombre||''):'____________', proveedorRuc: w?(w.ruc||'____________'):'____________',
-      montoTotal: w?fUSD(w.precio):'____________', montoLetras: w?numeroALetras(w.precio):''
+      montoTotal: w?fUSD(w.precio):'____________', montoLetras: w?numeroALetras(w.precio):SIN
     };
     Object.assign(data, firmaFijas(votM,'v'), firmaFijas(sinVoto,'s'));
   }
-  const tpl = S.tipo==='puntos' ? 'plantillas/Acta_de_adjudicacion_puntos.docx' : 'plantillas/Acta_de_adjudicacion.docx';
+  Object.assign(data, decisionActa(R, ofs), {
+    presencialVirtual:S.presencialVirtual||SIN, memoTipo:S.memoTipo||'Memorando', elLaOrdenador:S.elLaOrdenador||SIN,
+    negociacion: S.tipo==='cumple' && !!S.negociacion && !!w, condicionesNegociacion:(S.condicionesNegociacion||'').trim()||SIN
+  });
+  return {data, tpl: S.tipo==='puntos' ? 'plantillas/Acta_de_adjudicacion_puntos.docx' : 'plantillas/Acta_de_adjudicacion.docx'};
+}
+async function generarActaWord(){
+  const faltan=faltaElegir();
+  if(faltan.length){ toast('Antes de generar el acta, elige en «Datos del proceso»: '+faltan.join(' · ')); return; }
+  if(!(window.PizZip && (window.docxtemplater||window.Docxtemplater))){
+    toast('Cargando el motor de plantillas…');
+    if(!await asegurarMotor()){ toast('No se pudo cargar el motor de plantillas (carpeta vendor/). Revisa la red o usa “Imprimir acta” → Guardar como PDF.'); return; }
+  }
+  const DT=window.docxtemplater||window.Docxtemplater;
+  const {data, tpl}=datosActa();
   fetch(tpl,{cache:'no-cache'})
     .then(r=>{ if(!r.ok) throw new Error('fetch'); return r.arrayBuffer(); })
     .then(buf=>{
