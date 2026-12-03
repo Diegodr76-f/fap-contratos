@@ -395,6 +395,10 @@ function emptyOf(S){ return {id:uid('of'),nombre:'',ruc:'',precio:'',fechaEntreg
 const votantes = ()=> (S.comision||[]).filter(m=>m.voto);
 /* Aplana un grupo de miembros (hasta 4) en tags fijos v1nom/v1rol/v1cargo.. (o el prefijo que se pase)
    para las tablas de firmas del acta Word — Word no puede repetir columnas dinámicamente. */
+/* Word no repite columnas: la fila de firmas y la tabla de notas tienen cuatro, y con más
+   miembros se repiten de cuatro en cuatro ({#firmasVoto}, {#columnasMiembros}). */
+function porCuatro(arr){ const out=[]; for(let i=0;i<arr.length;i+=4) out.push(arr.slice(i,i+4)); return out.length?out:[[]]; }
+function firmasPorFila(arr, pref){ return porCuatro(arr).map(g=>firmaFijas(g,pref)); }
 function firmaFijas(arr, pref){
   const out={};
   for(let i=0;i<4;i++){
@@ -1463,7 +1467,10 @@ function datosActa(){
     const mName=i=>votM[i]?(votM[i].nombre||('Miembro '+(i+1))):'';
     const noteFor=(o,c,i)=>{ if(!votM[i])return''; const v=notaMiembro(o,c,votM[i].id); return v==null?'—':fNum(v); };
     const memTot=(o,i,eco)=>{ if(!votM[i])return''; return fNum(tecnicoMiembro(o,votM[i].id)+(eco?num(o._eco):0)); };
-    const filas=o=>critList().map(c=>({criterio:c.nombre, max:fNum(num(c.max)), n1:noteFor(o,c,0),n2:noteFor(o,c,1),n3:noteFor(o,c,2),n4:noteFor(o,c,3), promedio:fNum(promedioCriterio(o,c))}));
+    const filas=(o,k=0)=>critList().map(c=>({criterio:c.nombre, max:fNum(num(c.max)), n1:noteFor(o,c,k),n2:noteFor(o,c,k+1),n3:noteFor(o,c,k+2),n4:noteFor(o,c,k+3), promedio:fNum(promedioCriterio(o,c))}));
+    const columnas=o=>porCuatro(votM).map((g,b)=>{ const k=b*4; return {m1nom:mName(k), m2nom:mName(k+1), m3nom:mName(k+2), m4nom:mName(k+3), rows:filas(o,k),
+      t1:memTot(o,k),t2:memTot(o,k+1),t3:memTot(o,k+2),t4:memTot(o,k+3), tt1:memTot(o,k,true),tt2:memTot(o,k+1,true),tt3:memTot(o,k+2,true),tt4:memTot(o,k+3,true),
+      ...Object.fromEntries([1,2,3,4].map(j=>['e'+j, votM[k+j-1]?fNum(o._eco||0):''])) }; });
     const miembroDatos=m=>({nombre:m.nombre||'(por designar)', cargo:m.cargo||'', rol:m.rol||'', asistencia:asistenciaDe(m)});
     data={
       codigoProc:S.codigo||'—', actaNo:S.actaNo||'001', objeto:S.objeto||'', area:S.area||'', modalidad:S.modalidad||'',
@@ -1478,10 +1485,10 @@ function datosActa(){
       provs: ofs.map(o=>({razon:o.nombre||'', fof:o.fechaEntrega||'', hof:o.horaEntrega||'', estado:estadoEntrega(o)})),
       docsGate: S.docModo!=='puntos',
       docs: S.docModo==='puntos' ? [] : reqDocList().map((r,i)=>({formulario:'Formulario '+(i+1), detalle:r.nombre.replace(/^Formulario\s*\d+\s*[—-]\s*/,''), res:(docsOf.gatesDoc||{})[r.id]===true?'cumple':(docsOf.gatesDoc||{})[r.id]===false?'no cumple':'—'})),
-      tecOfs: ofs.map(o=>({razon:o.nombre||'', rows:filas(o), t1:memTot(o,0),t2:memTot(o,1),t3:memTot(o,2),t4:memTot(o,3),
+      tecOfs: ofs.map(o=>({razon:o.nombre||'', rows:filas(o), columnasMiembros:columnas(o), t1:memTot(o,0),t2:memTot(o,1),t3:memTot(o,2),t4:memTot(o,3),
         tecMax:fNum(tecMaxTotal()), tecProm:fNum(o._tec||0),
         resultadoTec: o._tecPass?'Habilita a la evaluación económica.':(!o._docOk?'No cumple la entrega de documentos.':'No alcanza el umbral técnico.')})),
-      ecoOfs: cal.map(o=>({razon:o.nombre||'', ruc:o.ruc||'—', rows:filas(o), e:fNum(o._eco||0), ecoMax:fNum(num(grupoEco().peso)),
+      ecoOfs: cal.map(o=>({razon:o.nombre||'', ruc:o.ruc||'—', rows:filas(o), columnasMiembros:columnas(o), e:fNum(o._eco||0), ecoMax:fNum(num(grupoEco().peso)),
         tt1:memTot(o,0,true),tt2:memTot(o,1,true),tt3:memTot(o,2,true),tt4:memTot(o,3,true),
         totProm:fNum(o._total||0), puntosTotal:fNum(puntosTotales()), montoLetras:numeroALetras(o.precio),
         ahorroTxt: S.presupuesto?(num(o.precio)<=num(S.presupuesto)?('Presupuesto referencial '+numeroALetras(S.presupuesto)+', con un ahorro de '+numeroALetras(num(S.presupuesto)-num(o.precio))+'.'):'Supera el presupuesto referencial.'):''})),
@@ -1489,7 +1496,7 @@ function datosActa(){
       proveedor: w?(w.nombre||''):'____________', proveedorRuc: w?(w.ruc||'____________'):'____________',
       montoAdjLetras: w?numeroALetras(w.precio):'____________', totalAdj: w?fNum(w._total):'—'
     };
-    Object.assign(data, firmaFijas(votM,'v'), firmaFijas(sinVoto,'s'));
+    Object.assign(data, firmaFijas(votM,'v'), firmaFijas(sinVoto,'s'), {firmasVoto:firmasPorFila(votM,'v'), firmasSinVoto:firmasPorFila(sinVoto,'s')});
   } else {
     const votM=votantes(), sinVoto=com.filter(m=>!m.voto);
     const miembroDatos=m=>({nombre:m.nombre||'(por designar)', cargo:m.cargo||'', rol:m.rol||'', asistencia:asistenciaDe(m)});
@@ -1515,7 +1522,7 @@ function datosActa(){
       proveedor: w?(w.nombre||''):'____________', proveedorRuc: w?(w.ruc||'____________'):'____________',
       montoTotal: w?fUSD(w.precio):'____________', montoLetras: w?numeroALetras(w.precio):SIN
     };
-    Object.assign(data, firmaFijas(votM,'v'), firmaFijas(sinVoto,'s'));
+    Object.assign(data, firmaFijas(votM,'v'), firmaFijas(sinVoto,'s'), {firmasVoto:firmasPorFila(votM,'v'), firmasSinVoto:firmasPorFila(sinVoto,'s')});
   }
   Object.assign(data, decisionActa(R, ofs), {
     fechaconvocatoria:S.fechaConvocatoria||SIN, presencialVirtual:S.presencialVirtual||SIN, memoTipo:S.memoTipo||'Memorando', elLaOrdenador:S.elLaOrdenador||SIN,

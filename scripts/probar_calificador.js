@@ -157,7 +157,44 @@ seccion('5. El acta Word sale escrita: nada que elegir en Word');
   ok(rellenar().texto.includes('a través de Secretaría el día 30 de julio de 2026.'), 'la fecha de convocatoria va al acta');
 }
 
-seccion('6. Sin errores de JavaScript');
+seccion('6. Una Comisión de más de cuatro: todos salen en el Word');
+{
+  const PizZip = require('pizzip'), Docxtemplater = require('docxtemplater');
+  const texto = () => {
+    const { data, tpl } = ev('datosActa()');
+    const doc = new Docxtemplater(new PizZip(fs.readFileSync(path.join(path.dirname(__dirname), 'calificacion', tpl))),
+      { paragraphLoop: true, linebreaks: true, nullGetter: () => '' });
+    doc.render(JSON.parse(JSON.stringify(data)));
+    return doc.getZip().file('word/document.xml').asText().replace(/<[^>]+>/g, '');
+  };
+  const grande = `S.comision = [1,2,3,4,5,6].map(i=>({id:'v'+i, nombre:'Votante'+i, cargo:'', rol:'Miembro', voto:true}))
+      .concat([1,2,3,4,5].map(i=>({id:'s'+i, nombre:'SinVoto'+i, cargo:'', rol:'Invitado', voto:false})));
+    S.presencialVirtual='virtual'; S.elLaOrdenador='el ordenador'; S.fechaConvocatoria='1 de agosto de 2026';`;
+  const nombres = [1,2,3,4,5,6].map(i => 'Votante' + i).concat([1,2,3,4,5].map(i => 'SinVoto' + i));
+  const firmas = t => t.slice(t.lastIndexOf('Miembros con voz y voto'));
+
+  bienes([['Alfa', '1.000,00']]);
+  ev(grande + 'render();');
+  let t = texto();
+  ok(nombres.every(n => firmas(t).includes(n)), 'bienes: firman los once', nombres.filter(n => !firmas(t).includes(n)).join(', '));
+
+  ev(`S = normalize(presetConsultoria()); ${grande}
+    const pleno = Object.fromEntries(S.reqDocs.map(d=>[d.id,true]));
+    S.oferentes = [{id:'a', nombre:'Alta', ruc:'', precio:'40000', gates:{}, gatesDoc:pleno,
+      scores:Object.fromEntries(critList().map(c=>[c.id,Object.fromEntries(S.comision.filter(m=>m.voto).map((m,i)=>[m.id, i===5 ? c.max*0.9 : c.max]))]))}];
+    render();`);
+  t = texto();
+  ok(nombres.every(n => firmas(t).includes(n)), 'por puntos: firman los once', nombres.filter(n => !firmas(t).includes(n)).join(', '));
+  const tec = t.slice(t.indexOf('SEGUNDO'), t.indexOf('TERCERO'));
+  ok(['Votante5', 'Votante6'].every(n => tec.includes(n)), 'por puntos: la nota del quinto y del sexto sale en la tabla técnica');
+  ok(ev('compute(), S.oferentes[0]._tec') < 80, 'y cuenta en el promedio (el sexto puso menos)', ev('S.oferentes[0]._tec'));
+  const eco = t.slice(t.indexOf('TERCERO'), t.indexOf('CUARTO'));
+  ok(eco.includes('Votante6'), 'por puntos: y en la tabla económica');
+  const col = ev('datosActa().data.ecoOfs[0].columnasMiembros[1]');
+  ok(col.e2 !== '' && col.e3 === '' && col.e4 === '', 'el puntaje económico no sale bajo una columna sin miembro', JSON.stringify([col.e1, col.e2, col.e3, col.e4]));
+}
+
+seccion('7. Sin errores de JavaScript');
 ok(errores.length === 0, 'ningún error en todo el recorrido', errores.join(' | '));
 
 console.log(`\n${fallos ? '✗' : '✓'} ${pruebas - fallos}/${pruebas} comprobaciones bien.`);

@@ -272,7 +272,7 @@
       "id": "pm1nqq2or95g9d",
       "grupo": "Calificador de ofertas",
       "nombre": "s1cargo",
-      "descripcion": "Cargo del miembro 1 de la tabla de firmas (con voz pero sin voto). Existe porque Word no repite columnas: la tabla tiene cuatro fijas en vez del bloque {sinVoto}. Con más de cuatro, se usa Imprimir → PDF.",
+      "descripcion": "Cargo del miembro 1 de la tabla de firmas (con voz pero sin voto). Va dentro de {#firmasSinVoto}, que repite la fila de cuatro en cuatro.",
       "ejemplo": "",
       "tipo": "texto"
     },
@@ -280,7 +280,7 @@
       "id": "pm9s43kxbzqw0r",
       "grupo": "Calificador de ofertas",
       "nombre": "s1nom",
-      "descripcion": "Nombre del miembro 1 de la tabla de firmas (con voz pero sin voto). Existe porque Word no repite columnas: la tabla tiene cuatro fijas en vez del bloque {sinVoto}. Con más de cuatro, se usa Imprimir → PDF.",
+      "descripcion": "Nombre del miembro 1 de la tabla de firmas (con voz pero sin voto). Va dentro de {#firmasSinVoto}, que repite la fila de cuatro en cuatro.",
       "ejemplo": "",
       "tipo": "texto"
     },
@@ -288,7 +288,7 @@
       "id": "pmeib2jl658hd3",
       "grupo": "Calificador de ofertas",
       "nombre": "s1rol",
-      "descripcion": "Rol en la Comisión del miembro 1 de la tabla de firmas (con voz pero sin voto). Existe porque Word no repite columnas: la tabla tiene cuatro fijas en vez del bloque {sinVoto}. Con más de cuatro, se usa Imprimir → PDF.",
+      "descripcion": "Rol en la Comisión del miembro 1 de la tabla de firmas (con voz pero sin voto). Va dentro de {#firmasSinVoto}, que repite la fila de cuatro en cuatro.",
       "ejemplo": "",
       "tipo": "texto"
     },
@@ -296,7 +296,7 @@
       "id": "pmruvxg2qdahxo",
       "grupo": "Calificador de ofertas",
       "nombre": "s2cargo",
-      "descripcion": "Cargo del miembro 2 de la tabla de firmas (con voz pero sin voto). Existe porque Word no repite columnas: la tabla tiene cuatro fijas en vez del bloque {sinVoto}. Con más de cuatro, se usa Imprimir → PDF.",
+      "descripcion": "Cargo del miembro 2 de la tabla de firmas (con voz pero sin voto). Va dentro de {#firmasSinVoto}, que repite la fila de cuatro en cuatro.",
       "ejemplo": "",
       "tipo": "texto"
     },
@@ -304,7 +304,7 @@
       "id": "pm3xjv8n4q2ntn",
       "grupo": "Calificador de ofertas",
       "nombre": "s2nom",
-      "descripcion": "Nombre del miembro 2 de la tabla de firmas (con voz pero sin voto). Existe porque Word no repite columnas: la tabla tiene cuatro fijas en vez del bloque {sinVoto}. Con más de cuatro, se usa Imprimir → PDF.",
+      "descripcion": "Nombre del miembro 2 de la tabla de firmas (con voz pero sin voto). Va dentro de {#firmasSinVoto}, que repite la fila de cuatro en cuatro.",
       "ejemplo": "",
       "tipo": "texto"
     },
@@ -312,7 +312,7 @@
       "id": "pmxo69mscnacbp",
       "grupo": "Calificador de ofertas",
       "nombre": "s2rol",
-      "descripcion": "Rol en la Comisión del miembro 2 de la tabla de firmas (con voz pero sin voto). Existe porque Word no repite columnas: la tabla tiene cuatro fijas en vez del bloque {sinVoto}. Con más de cuatro, se usa Imprimir → PDF.",
+      "descripcion": "Rol en la Comisión del miembro 2 de la tabla de firmas (con voz pero sin voto). Va dentro de {#firmasSinVoto}, que repite la fila de cuatro en cuatro.",
       "ejemplo": "",
       "tipo": "texto"
     },
@@ -320,7 +320,7 @@
       "id": "pmdow9n4127llu",
       "grupo": "Calificador de ofertas",
       "nombre": "s3cargo",
-      "descripcion": "Cargo del miembro 3 de la tabla de firmas (con voz pero sin voto). Existe porque Word no repite columnas: la tabla tiene cuatro fijas en vez del bloque {sinVoto}. Con más de cuatro, se usa Imprimir → PDF.",
+      "descripcion": "Cargo del miembro 3 de la tabla de firmas (con voz pero sin voto). Va dentro de {#firmasSinVoto}, que repite la fila de cuatro en cuatro.",
       "ejemplo": "",
       "tipo": "texto"
     },
@@ -328,7 +328,7 @@
       "id": "pmjno0lpxm6djt",
       "grupo": "Calificador de ofertas",
       "nombre": "s3nom",
-      "descripcion": "Nombre del miembro 3 de la tabla de firmas (con voz pero sin voto). Existe porque Word no repite columnas: la tabla tiene cuatro fijas en vez del bloque {sinVoto}. Con más de cuatro, se usa Imprimir → PDF.",
+      "descripcion": "Nombre del miembro 3 de la tabla de firmas (con voz pero sin voto). Va dentro de {#firmasSinVoto}, que repite la fila de cuatro en cuatro.",
       "ejemplo": "",
       "tipo": "texto"
     },
@@ -336,7 +336,7 @@
       "id": "pmxs9rp93ch0qj",
       "grupo": "Calificador de ofertas",
       "nombre": "s3rol",
-      "descripcion": "Rol en la Comisión del miembro 3 de la tabla de firmas (con voz pero sin voto). Existe porque Word no repite columnas: la tabla tiene cuatro fijas en vez del bloque {sinVoto}. Con más de cuatro, se usa Imprimir → PDF.",
+      "descripcion": "Rol en la Comisión del miembro 3 de la tabla de firmas (con voz pero sin voto). Va dentro de {#firmasSinVoto}, que repite la fila de cuatro en cuatro.",
       "ejemplo": "",
       "tipo": "texto"
     },
@@ -344,7 +344,7 @@
       "id": "pm30oqa5org56a",
       "grupo": "Calificador de ofertas",
       "nombre": "s4cargo",
-      "descripcion": "Cargo del miembro 4 de la tabla de firmas (con voz pero sin voto). Existe porque Word no repite columnas: la tabla tiene cuatro fijas en vez del bloque {sinVoto}. Con más de cuatro, se usa Imprimir → PDF.",
+      "descripcion": "Cargo del miembro 4 de la tabla de firmas (con voz pero sin voto). Va dentro de {#firmasSinVoto}, que repite la fila de cuatro en cuatro.",
       "ejemplo": "",
       "tipo": "texto"
     },
@@ -352,7 +352,7 @@
       "id": "pmwk2w3tr4kir5",
       "grupo": "Calificador de ofertas",
       "nombre": "s4nom",
-      "descripcion": "Nombre del miembro 4 de la tabla de firmas (con voz pero sin voto). Existe porque Word no repite columnas: la tabla tiene cuatro fijas en vez del bloque {sinVoto}. Con más de cuatro, se usa Imprimir → PDF.",
+      "descripcion": "Nombre del miembro 4 de la tabla de firmas (con voz pero sin voto). Va dentro de {#firmasSinVoto}, que repite la fila de cuatro en cuatro.",
       "ejemplo": "",
       "tipo": "texto"
     },
@@ -360,7 +360,7 @@
       "id": "pml1egvw16ep3g",
       "grupo": "Calificador de ofertas",
       "nombre": "s4rol",
-      "descripcion": "Rol en la Comisión del miembro 4 de la tabla de firmas (con voz pero sin voto). Existe porque Word no repite columnas: la tabla tiene cuatro fijas en vez del bloque {sinVoto}. Con más de cuatro, se usa Imprimir → PDF.",
+      "descripcion": "Rol en la Comisión del miembro 4 de la tabla de firmas (con voz pero sin voto). Va dentro de {#firmasSinVoto}, que repite la fila de cuatro en cuatro.",
       "ejemplo": "",
       "tipo": "texto"
     },
@@ -416,7 +416,7 @@
       "id": "pms9ueg20zcl4w",
       "grupo": "Calificador de ofertas",
       "nombre": "v1cargo",
-      "descripcion": "Cargo del miembro 1 de la tabla de firmas (con voz y voto). Existe porque Word no repite columnas: la tabla tiene cuatro fijas en vez del bloque {votM}. Con más de cuatro, se usa Imprimir → PDF.",
+      "descripcion": "Cargo del miembro 1 de la tabla de firmas (con voz y voto). Va dentro de {#firmasVoto}, que repite la fila de cuatro en cuatro.",
       "ejemplo": "",
       "tipo": "texto"
     },
@@ -424,7 +424,7 @@
       "id": "pmjhfqaa6uqhav",
       "grupo": "Calificador de ofertas",
       "nombre": "v1nom",
-      "descripcion": "Nombre del miembro 1 de la tabla de firmas (con voz y voto). Existe porque Word no repite columnas: la tabla tiene cuatro fijas en vez del bloque {votM}. Con más de cuatro, se usa Imprimir → PDF.",
+      "descripcion": "Nombre del miembro 1 de la tabla de firmas (con voz y voto). Va dentro de {#firmasVoto}, que repite la fila de cuatro en cuatro.",
       "ejemplo": "",
       "tipo": "texto"
     },
@@ -432,7 +432,7 @@
       "id": "pmgff2nxzsh6fn",
       "grupo": "Calificador de ofertas",
       "nombre": "v1rol",
-      "descripcion": "Rol en la Comisión del miembro 1 de la tabla de firmas (con voz y voto). Existe porque Word no repite columnas: la tabla tiene cuatro fijas en vez del bloque {votM}. Con más de cuatro, se usa Imprimir → PDF.",
+      "descripcion": "Rol en la Comisión del miembro 1 de la tabla de firmas (con voz y voto). Va dentro de {#firmasVoto}, que repite la fila de cuatro en cuatro.",
       "ejemplo": "",
       "tipo": "texto"
     },
@@ -440,7 +440,7 @@
       "id": "pmkr3e8113cwrf",
       "grupo": "Calificador de ofertas",
       "nombre": "v2cargo",
-      "descripcion": "Cargo del miembro 2 de la tabla de firmas (con voz y voto). Existe porque Word no repite columnas: la tabla tiene cuatro fijas en vez del bloque {votM}. Con más de cuatro, se usa Imprimir → PDF.",
+      "descripcion": "Cargo del miembro 2 de la tabla de firmas (con voz y voto). Va dentro de {#firmasVoto}, que repite la fila de cuatro en cuatro.",
       "ejemplo": "",
       "tipo": "texto"
     },
@@ -448,7 +448,7 @@
       "id": "pmxxwvmsheqpyh",
       "grupo": "Calificador de ofertas",
       "nombre": "v2nom",
-      "descripcion": "Nombre del miembro 2 de la tabla de firmas (con voz y voto). Existe porque Word no repite columnas: la tabla tiene cuatro fijas en vez del bloque {votM}. Con más de cuatro, se usa Imprimir → PDF.",
+      "descripcion": "Nombre del miembro 2 de la tabla de firmas (con voz y voto). Va dentro de {#firmasVoto}, que repite la fila de cuatro en cuatro.",
       "ejemplo": "",
       "tipo": "texto"
     },
@@ -456,7 +456,7 @@
       "id": "pmyhgbmibtig1i",
       "grupo": "Calificador de ofertas",
       "nombre": "v2rol",
-      "descripcion": "Rol en la Comisión del miembro 2 de la tabla de firmas (con voz y voto). Existe porque Word no repite columnas: la tabla tiene cuatro fijas en vez del bloque {votM}. Con más de cuatro, se usa Imprimir → PDF.",
+      "descripcion": "Rol en la Comisión del miembro 2 de la tabla de firmas (con voz y voto). Va dentro de {#firmasVoto}, que repite la fila de cuatro en cuatro.",
       "ejemplo": "",
       "tipo": "texto"
     },
@@ -464,7 +464,7 @@
       "id": "pmg7evo8wh4fh1",
       "grupo": "Calificador de ofertas",
       "nombre": "v3cargo",
-      "descripcion": "Cargo del miembro 3 de la tabla de firmas (con voz y voto). Existe porque Word no repite columnas: la tabla tiene cuatro fijas en vez del bloque {votM}. Con más de cuatro, se usa Imprimir → PDF.",
+      "descripcion": "Cargo del miembro 3 de la tabla de firmas (con voz y voto). Va dentro de {#firmasVoto}, que repite la fila de cuatro en cuatro.",
       "ejemplo": "",
       "tipo": "texto"
     },
@@ -472,7 +472,7 @@
       "id": "pmodeqg8i3rnh1",
       "grupo": "Calificador de ofertas",
       "nombre": "v3nom",
-      "descripcion": "Nombre del miembro 3 de la tabla de firmas (con voz y voto). Existe porque Word no repite columnas: la tabla tiene cuatro fijas en vez del bloque {votM}. Con más de cuatro, se usa Imprimir → PDF.",
+      "descripcion": "Nombre del miembro 3 de la tabla de firmas (con voz y voto). Va dentro de {#firmasVoto}, que repite la fila de cuatro en cuatro.",
       "ejemplo": "",
       "tipo": "texto"
     },
@@ -480,7 +480,7 @@
       "id": "pmtg4meu2h4dkr",
       "grupo": "Calificador de ofertas",
       "nombre": "v3rol",
-      "descripcion": "Rol en la Comisión del miembro 3 de la tabla de firmas (con voz y voto). Existe porque Word no repite columnas: la tabla tiene cuatro fijas en vez del bloque {votM}. Con más de cuatro, se usa Imprimir → PDF.",
+      "descripcion": "Rol en la Comisión del miembro 3 de la tabla de firmas (con voz y voto). Va dentro de {#firmasVoto}, que repite la fila de cuatro en cuatro.",
       "ejemplo": "",
       "tipo": "texto"
     },
@@ -488,7 +488,7 @@
       "id": "pma0sc0dbteq39",
       "grupo": "Calificador de ofertas",
       "nombre": "v4cargo",
-      "descripcion": "Cargo del miembro 4 de la tabla de firmas (con voz y voto). Existe porque Word no repite columnas: la tabla tiene cuatro fijas en vez del bloque {votM}. Con más de cuatro, se usa Imprimir → PDF.",
+      "descripcion": "Cargo del miembro 4 de la tabla de firmas (con voz y voto). Va dentro de {#firmasVoto}, que repite la fila de cuatro en cuatro.",
       "ejemplo": "",
       "tipo": "texto"
     },
@@ -496,7 +496,7 @@
       "id": "pmw096fi2b3mdk",
       "grupo": "Calificador de ofertas",
       "nombre": "v4nom",
-      "descripcion": "Nombre del miembro 4 de la tabla de firmas (con voz y voto). Existe porque Word no repite columnas: la tabla tiene cuatro fijas en vez del bloque {votM}. Con más de cuatro, se usa Imprimir → PDF.",
+      "descripcion": "Nombre del miembro 4 de la tabla de firmas (con voz y voto). Va dentro de {#firmasVoto}, que repite la fila de cuatro en cuatro.",
       "ejemplo": "",
       "tipo": "texto"
     },
@@ -504,7 +504,7 @@
       "id": "pm7vi3ti8ktj9b",
       "grupo": "Calificador de ofertas",
       "nombre": "v4rol",
-      "descripcion": "Rol en la Comisión del miembro 4 de la tabla de firmas (con voz y voto). Existe porque Word no repite columnas: la tabla tiene cuatro fijas en vez del bloque {votM}. Con más de cuatro, se usa Imprimir → PDF.",
+      "descripcion": "Rol en la Comisión del miembro 4 de la tabla de firmas (con voz y voto). Va dentro de {#firmasVoto}, que repite la fila de cuatro en cuatro.",
       "ejemplo": "",
       "tipo": "texto"
     },
@@ -2404,6 +2404,30 @@
       "descripcion": "Condiciones acordadas en la negociación con el adjudicatario. Va dentro de {#negociacion}.",
       "ejemplo": "Entrega en 15 días en lugar de 30, sin costo adicional.",
       "tipo": "texto"
+    },
+    {
+      "id": "pmfo2gk69f5an1",
+      "grupo": "Calificador de ofertas",
+      "nombre": "firmasVoto",
+      "descripcion": "Fila de firmas de los miembros con voz y voto, de cuatro en cuatro: Word no repite columnas, así que con más de cuatro se repite la fila. Va de la primera a la última celda de la fila. Campos: v1nom, v1rol, v1cargo, v2nom, v2rol, v2cargo, v3nom, v3rol, v3cargo, v4nom, v4rol, v4cargo.",
+      "ejemplo": "",
+      "tipo": "repetible"
+    },
+    {
+      "id": "pmtghbxatdskpu",
+      "grupo": "Calificador de ofertas",
+      "nombre": "firmasSinVoto",
+      "descripcion": "Fila de firmas de los miembros con voz sin voto, de cuatro en cuatro (como {firmasVoto}). Campos: s1nom, s1rol, s1cargo, s2nom, s2rol, s2cargo, s3nom, s3rol, s3cargo, s4nom, s4rol, s4cargo.",
+      "ejemplo": "",
+      "tipo": "repetible"
+    },
+    {
+      "id": "pm8cehzfo8s95m",
+      "grupo": "Calificador de ofertas",
+      "nombre": "columnasMiembros",
+      "descripcion": "La tabla de notas de un oferente, de cuatro en cuatro miembros con voz y voto: con más de cuatro se repite la tabla con los siguientes. Va ANIDADO dentro de {tecOfs} y de {ecoOfs}, en párrafos propios antes y después de la tabla. Campos: m1nom, m2nom, m3nom, m4nom, rows, t1, t2, t3, t4, tt1, tt2, tt3, tt4, e1, e2, e3, e4. {e1}…{e4} son el puntaje económico bajo cada miembro (vacío si la columna no tiene miembro).",
+      "ejemplo": "",
+      "tipo": "repetible"
     }
   ]
 }

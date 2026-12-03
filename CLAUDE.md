@@ -548,6 +548,12 @@ ahí mismo. `datosActa()` arma lo que recibe la plantilla; `faltaElegir()` frena
 si falta lo que no tiene respuesta por defecto. Detalle en `calificacion/plantillas/TAGS.md`;
 la sección 5 de `probar_calificador.js` rellena las dos actas y busca casillas o barras.
 
+**Firman todos, sean cuantos sean.** Word no repite columnas, y las actas tenían cuatro fijas
+para las firmas y para las notas por miembro: el quinto miembro con voto no firmaba ni salía su
+nota, aunque sí contaba en el promedio. Hoy la fila de firmas se repite de cuatro en cuatro
+(`{#firmasVoto}`, `{#firmasSinVoto}`) y la tabla de notas también (`{#columnasMiembros}`), con
+`porCuatro()`. Sección 6 de `probar_calificador.js`, con once miembros.
+
 ### El proceso nuevo de un servicio que continúa
 
 Un contrato que ya es una renovación no se renueva otra vez, pero el servicio
