@@ -116,10 +116,10 @@ seccion('5. El acta Word sale escrita: nada que elegir en Word');
     return { texto: (xml.match(/<w:t[^>]*>[^<]*<\/w:t>/g) || []).map(t => t.replace(/<[^>]+>/g, '')).join(''), sinDato: [...sinDato] };
   }
   const BARRAS = ['☐', 'Presencial / Virtual', 'el/la', 'Memorando / Resolución', 'A tiempo ☐', 'siguiente razón: ____', 'xx de XX'];
-  const elegir = `S.presencialVirtual='virtual'; S.elLaOrdenador='la ordenadora'; S.memoTipo='Resolución';
+  const elegir = `S.presencialVirtual='virtual'; S.fechaConvocatoria='29 de julio de 2026'; S.elLaOrdenador='la ordenadora'; S.memoTipo='Resolución';
     S.comision[0].asistencia='Presencial'; S.oferentes[1].extemporanea=true;`;
 
-  ok(ev("S = normalize(presetBienes()); faltaElegir().length") === 1, 'sin elegir el/la ordenador/a, el acta no se genera');
+  ok(ev("S = normalize(presetBienes()); faltaElegir().join()") === 'Quién pidió el inicio,Fecha de convocatoria', 'sin el/la ordenador/a ni la fecha de convocatoria, el acta no se genera', ev('faltaElegir().join()'));
 
   bienes([['Alfa', '1.000,00'], ['Beta', '900,00']]);
   ev(elegir + "S.negociacion=true; S.condicionesNegociacion='Entrega en 15 días.'; render();");

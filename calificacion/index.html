@@ -483,7 +483,7 @@ const opciones=(v,ops)=>ops.map(([k,l])=>`<option value="${esc(k)}" ${k===v?'sel
 function asistenciaDe(m){ const s=S.presencialVirtual||''; return m.asistencia || (s ? s[0].toUpperCase()+s.slice(1) : SIN); }
 function estadoEntrega(o){ return o.extemporanea ? 'Extemporánea' : 'A tiempo'; }
 /* Lo que no tiene respuesta por defecto: sin elegirlo, el acta Word no se genera. */
-function faltaElegir(){ return [!S.presencialVirtual&&'¿Cómo sesionó la Comisión?', !S.elLaOrdenador&&'Quién pidió el inicio'].filter(Boolean); }
+function faltaElegir(){ return [!S.presencialVirtual&&'¿Cómo sesionó la Comisión?', !S.elLaOrdenador&&'Quién pidió el inicio', !(S.fechaConvocatoria||'').trim()&&'Fecha de convocatoria'].filter(Boolean); }
 function decisionActa(R, ofs){
   if(R.winner) return {adjudica:true, desierto:false, motivoDesierto:'', razonAdjudicacion: S.tipo==='puntos'
     ? `ajustarse a las condiciones solicitadas y obtener el mayor puntaje total (${fNum(R.winner._total)} de ${fNum(puntosTotales())} puntos)`

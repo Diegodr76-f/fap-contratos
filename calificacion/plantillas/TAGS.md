@@ -39,8 +39,9 @@ negociación, «adjudica ☐ / desierto ☐» y la fecha «xx de XX de XX» de l
 decide la calificación) y el Word sale escrito, como en La Mágica:
 
 - `{presencialVirtual}` (cómo sesionó), `{memoTipo}` (Memorando / Resolución) y
-  `{elLaOrdenador}` (el ordenador / la ordenadora) — panel 1. Sin las dos que no tienen
-  respuesta por defecto (sesión y ordenador/a), «Acta Word» no genera y dice qué falta.
+  `{elLaOrdenador}` (el ordenador / la ordenadora) — panel 1. Sin lo que no tiene
+  respuesta por defecto (sesión, ordenador/a y fecha de convocatoria), «Acta Word» no genera
+  y dice qué falta.
 - `{asistencia}` dentro de `{#votM}` / `{#sinVoto}`: la del miembro, o la de la sesión.
 - `{estado}` dentro de `{#provs}`: «A tiempo» o «Extemporánea» (casilla de cada oferta).
 - `{#adjudica}…{razonAdjudicacion}…{/adjudica}` y `{#desierto}…{motivoDesierto}…{/desierto}`:
