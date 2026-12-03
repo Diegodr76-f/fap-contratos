@@ -35,7 +35,7 @@ Mágica. Un tag que agregues sin que la herramienta lo envíe queda en blanco (n
 
 Las actas traían cuadros combinados y casillas ☐ que la AC marcaba a mano —«Presencial /
 Virtual», «el/la ordenador/a», «(Memorando / Resolución)», «A tiempo ☐ Extemporánea ☐», la
-negociación y «adjudica ☐ / desierto ☐»—. Hoy todo eso se elige en el Calificador (o lo
+negociación, «adjudica ☐ / desierto ☐» y la fecha «xx de XX de XX» de la convocatoria—. Hoy todo eso se elige en el Calificador (o lo
 decide la calificación) y el Word sale escrito, como en La Mágica:
 
 - `{presencialVirtual}` (cómo sesionó), `{memoTipo}` (Memorando / Resolución) y
@@ -60,7 +60,7 @@ Datos simples: `{objeto}` `{area}` `{modalidad}` `{presupuesto}` `{presupuestoLe
 `{partida}` `{lineaNombre}` (= `{lineaCod}`+`{lineaNom}`) `{fechaInvitacion}` `{fechaLimite}`
 `{fechaAdj}` `{horaSesion}` (hora de inicio) `{horaCierre}` (hora de cierre) `{lugarSesion}`
 `{memoNro}` `{fechaInicio}` `{jefe}` (Presidente) `{ac}` (Secretario) `{proveedor}` `{proveedorRuc}`
-`{montoLetras}` `{presencialVirtual}` `{memoTipo}` `{elLaOrdenador}` · condiciones `{#adjudica}`
+`{montoLetras}` `{fechaconvocatoria}` `{presencialVirtual}` `{memoTipo}` `{elLaOrdenador}` · condiciones `{#adjudica}`
 `{razonAdjudicacion}` `{#desierto}` `{motivoDesierto}` `{#negociacion}` `{condicionesNegociacion}`.
 
 Bucles: `{#items}{miembros}{cargo}{rol}{/items}` (miembros del quórum, sin Presidente/
@@ -84,7 +84,7 @@ Cada miembro con voz y voto califica y se promedia. Datos simples: `{codigoProc}
 `{fechaLimite}` `{fechaAdj}` `{horaSesion}` `{horaCierre}` `{lugarSesion}` `{memoNro}` `{fechaInicio}`
 `{umbral}` `{tecMax}` `{puntosTotal}` · nombres de columnas de miembros `{m1nom}` `{m2nom}`
 `{m3nom}` `{m4nom}` · adjudicación `{decisionUnica}` `{proveedor}` `{proveedorRuc}`
-`{montoAdjLetras}` `{totalAdj}` · `{partida}` `{lineaNombre}` `{presencialVirtual}` `{memoTipo}`
+`{montoAdjLetras}` `{totalAdj}` · `{partida}` `{lineaNombre}` `{fechaconvocatoria}` `{presencialVirtual}` `{memoTipo}`
 `{elLaOrdenador}` · condiciones `{#adjudica}` `{razonAdjudicacion}` `{#desierto}` `{motivoDesierto}`.
 
 Bucles:

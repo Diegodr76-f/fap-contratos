@@ -269,7 +269,7 @@ function presetConsultoria(){
     lineaCod:'', lineaNom:'',
     fechaInvitacion:'', fechaLimiteOfertas:'', fechaSesion:'', horaSesion:'', horaCierre:'', lugarSesion:'sesión virtual',
     fechaInicio:'', memoNro:'', ivaPct:15,
-    presencialVirtual:'virtual', memoTipo:'Memorando', elLaOrdenador:'', negociacion:false, condicionesNegociacion:'',
+    fechaConvocatoria:'', presencialVirtual:'virtual', memoTipo:'Memorando', elLaOrdenador:'', negociacion:false, condicionesNegociacion:'',
     comision:[
       {id:'m1', nombre:'Fernanda Coello', cargo:'Coordinadora de AP FAP-FIAS', rol:'Presidente/a de la Comisión', voto:true},
       {id:'m2', nombre:'Byron Amaya', cargo:'Técnico FAP-FIAS', rol:'Miembro Técnico de la Comisión', voto:true},
@@ -327,7 +327,7 @@ function presetBienes(){
     fechaInvitacion:'21 de julio de 2026', fechaLimiteOfertas:'31 de julio de 2026, 17h30',
     fechaSesion:'03 de agosto de 2026', horaSesion:'10h00', horaCierre:'11h30', lugarSesion:'sesión virtual',
     fechaInicio:'', memoNro:'', ivaPct:15,
-    presencialVirtual:'virtual', memoTipo:'Memorando', elLaOrdenador:'', negociacion:false, condicionesNegociacion:'',
+    fechaConvocatoria:'', presencialVirtual:'virtual', memoTipo:'Memorando', elLaOrdenador:'', negociacion:false, condicionesNegociacion:'',
     comision:[
       {id:'m1', nombre:'', cargo:'Administrador/a del Parque Nacional Machalilla — MAE', rol:'Presidente/a de la Comisión', voto:true},
       {id:'m2', nombre:'', cargo:'Delegado/a técnico/a FAP-FIAS', rol:'Miembro', voto:true},
@@ -360,7 +360,7 @@ function blankState(tipo){
     actaNo:'001', area:'', modalidad: tipo==='cumple'?'Comparación de precios':'Concurso de ofertas (por puntos)',
     partida:'', lineaCod:'', lineaNom:'', fechaInvitacion:'', fechaLimiteOfertas:'', fechaSesion:'', horaSesion:'', horaCierre:'', lugarSesion:'sesión virtual',
     fechaInicio:'', memoNro:'', ivaPct:15,
-    presencialVirtual:'', memoTipo:'Memorando', elLaOrdenador:'', negociacion:false, condicionesNegociacion:'',
+    fechaConvocatoria:'', presencialVirtual:'', memoTipo:'Memorando', elLaOrdenador:'', negociacion:false, condicionesNegociacion:'',
     comision:[
       {id:uid('m'), nombre:'', cargo:'Presidente/a de la Comisión', rol:'Presidente/a de la Comisión', voto:true},
       {id:uid('m'), nombre:'', cargo:'Miembro técnico', rol:'Miembro', voto:true},
@@ -623,6 +623,7 @@ function viewProceso(){
       <div><label class="fld">Fecha límite de ofertas</label><input class="in" id="f_fechaLimiteOfertas" value="${esc(S.fechaLimiteOfertas)}" placeholder="31 de julio de 2026, 17h30"></div>
     </div>
     <div class="grid3" style="margin-top:14px">
+      <div><label class="fld">Fecha de convocatoria</label><input class="in" id="f_fechaConvocatoria" value="${esc(S.fechaConvocatoria)}" placeholder="31 de julio de 2026" title="Va en el acta: «convocados por su Presidente, a través de Secretaría el día …»"></div>
       <div><label class="fld">Fecha de la sesión</label><input class="in" id="f_fechaSesion" value="${esc(S.fechaSesion)}" placeholder="03 de agosto de 2026"></div>
       <div><label class="fld">Hora de inicio</label><input class="in" id="f_horaSesion" value="${esc(S.horaSesion)}" placeholder="10h00"></div>
       <div><label class="fld">Hora de cierre / terminación</label><input class="in" id="f_horaCierre" value="${esc(S.horaCierre)}" placeholder="11h30" title="Va en el acta, sección «Cierre de la sesión» (tag {horaCierre})"></div>
@@ -664,7 +665,7 @@ function bindProceso(){
   const bindF=(id,key)=>{ const el=$(id); if(el) el.oninput=()=>{ S[key]=el.value; const lp=$("#lineaPreview"); if(lp) lp.innerHTML=`Así aparece en el acta, fila «Fuente de financiamiento / PAG»: <b>${esc(fuenteFinanciamientoTexto())}</b>`; renderResultados(); save(); }; };
   ['objeto','codigo','tipoProceso','entidad','presupuesto','lugar','actaNo','modalidad','area',
    'partida','lineaCod','lineaNom','fechaInvitacion','fechaLimiteOfertas','fechaSesion','horaSesion','horaCierre',
-   'lugarSesion','memoNro','fechaInicio','ivaPct','presencialVirtual','memoTipo','elLaOrdenador'].forEach(k=>bindF('#f_'+k,k));
+   'lugarSesion','memoNro','fechaInicio','ivaPct','presencialVirtual','memoTipo','elLaOrdenador','fechaConvocatoria'].forEach(k=>bindF('#f_'+k,k));
   const pv=$('#f_presencialVirtual'); if(pv) pv.onchange=()=>{ S.presencialVirtual=pv.value; render(); }; // la asistencia de cada miembro la sigue
   const u=$('#f_umbral'); if(u) u.oninput=()=>{ S.umbralTecnico=num(u.value); renderResultados(); save(); };
   // comisión (estructurada)
@@ -1283,7 +1284,7 @@ function renderActa(R){
       ${datos}
 
       <h3>Inicio de sesión</h3>
-      <p style="font-size:12.5px">El día ${esc(S.fechaSesion||'____________')}, a las ${esc(S.horaSesion||'__h__')} horas, en ${esc(S.lugarSesion||'____________')}, se reúnen de manera ${esc(S.presencialVirtual||SIN)} los miembros de la Comisión de Calificación, convocados por su Presidencia a través de Secretaría, para tratar el proceso de referencia.</p>
+      <p style="font-size:12.5px">El día ${esc(S.fechaSesion||'____________')}, a las ${esc(S.horaSesion||'__h__')} horas, en ${esc(S.lugarSesion||'____________')}, se reúnen de manera ${esc(S.presencialVirtual||SIN)} los miembros de la Comisión de Calificación, convocados por su Presidencia a través de Secretaría el día ${esc(S.fechaConvocatoria||SIN)}, para tratar el proceso de referencia.</p>
       ${quorum}
       <p style="font-size:12.5px">Constatado el quórum reglamentario, la Presidencia declara instalada la sesión y dispone dar lectura al orden del día: (1) antecedentes del proceso; (2) revisión y evaluación de ofertas técnicas; (3) revisión y evaluación de ofertas económicas; (4) selección y adjudicación; (5) varios.</p>
 
@@ -1517,7 +1518,7 @@ function datosActa(){
     Object.assign(data, firmaFijas(votM,'v'), firmaFijas(sinVoto,'s'));
   }
   Object.assign(data, decisionActa(R, ofs), {
-    presencialVirtual:S.presencialVirtual||SIN, memoTipo:S.memoTipo||'Memorando', elLaOrdenador:S.elLaOrdenador||SIN,
+    fechaconvocatoria:S.fechaConvocatoria||SIN, presencialVirtual:S.presencialVirtual||SIN, memoTipo:S.memoTipo||'Memorando', elLaOrdenador:S.elLaOrdenador||SIN,
     negociacion: S.tipo==='cumple' && !!S.negociacion && !!w, condicionesNegociacion:(S.condicionesNegociacion||'').trim()||SIN
   });
   return {data, tpl: S.tipo==='puntos' ? 'plantillas/Acta_de_adjudicacion_puntos.docx' : 'plantillas/Acta_de_adjudicacion.docx'};

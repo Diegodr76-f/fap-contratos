@@ -115,7 +115,7 @@ seccion('5. El acta Word sale escrita: nada que elegir en Word');
     const xml = doc.getZip().file('word/document.xml').asText();
     return { texto: (xml.match(/<w:t[^>]*>[^<]*<\/w:t>/g) || []).map(t => t.replace(/<[^>]+>/g, '')).join(''), sinDato: [...sinDato] };
   }
-  const BARRAS = ['☐', 'Presencial / Virtual', 'el/la', 'Memorando / Resolución', 'A tiempo ☐', 'siguiente razón: ____'];
+  const BARRAS = ['☐', 'Presencial / Virtual', 'el/la', 'Memorando / Resolución', 'A tiempo ☐', 'siguiente razón: ____', 'xx de XX'];
   const elegir = `S.presencialVirtual='virtual'; S.elLaOrdenador='la ordenadora'; S.memoTipo='Resolución';
     S.comision[0].asistencia='Presencial'; S.oferentes[1].extemporanea=true;`;
 
@@ -151,6 +151,10 @@ seccion('5. El acta Word sale escrita: nada que elegir en Word');
     'por puntos: adjudica al de mayor puntaje', g && g.nombre);
   ok(r.texto.includes('por un valor total de USD 40.000,00'), 'por puntos: con el monto adjudicado', (r.texto.match(/valor total de [^,]*/) || [])[0]);
   ok(r.texto.includes('la ordenadora de gasto solicitó') && !r.texto.includes('de gasto de gasto'), 'por puntos: «de gasto» una sola vez');
+  ok(!/comparación de precios/i.test(r.texto) && r.texto.includes('inicio del proceso de selección para') && r.texto.includes(ev('S.modalidad')),
+    'por puntos: una consultoría no dice «comparación de precios»; la modalidad sale del formulario');
+  ev("S.fechaConvocatoria='30 de julio de 2026'; render();");
+  ok(rellenar().texto.includes('a través de Secretaría el día 30 de julio de 2026.'), 'la fecha de convocatoria va al acta');
 }
 
 seccion('6. Sin errores de JavaScript');
