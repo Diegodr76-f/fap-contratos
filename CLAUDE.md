@@ -28,7 +28,10 @@ que podía ser precarga, y el quinto se separaba del suyo por una mayúscula.
 
 Si el dato de verdad es nuevo: añádelo a `generador/variables_fap.json` con su
 grupo, tipo, descripción y ejemplo, y avisa de que hay que **importarlo al sistema**
-(el archivo se importa tal cual). En sentido contrario, para traer al repositorio lo
+(el archivo se importa tal cual). El Generador de Instrumentos ya no lo necesita: al abrir trae
+`generador/variables_fap.json` (`sincronizarCatalogo()`), suma lo que falte y refresca la
+descripción y el ejemplo solo de lo que vino de ahí y nadie editó (`catDesc`, `catEj`); lo
+que gobierna un grupo de género no se toca. Sección 23 de `probar_instrumentos.js`. En sentido contrario, para traer al repositorio lo
 que se haya creado en el sistema:
 
 ```bash

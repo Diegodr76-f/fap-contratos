@@ -2187,6 +2187,44 @@ function ponerProvExcel(lista){
   provExcel.forEach(p => { const k = normalizar(p.nombre); if(k && !provPorClave.has(k)) provPorClave.set(k, p); });
   provEstado = 'ok'; provSobre = null;
 }
+/* El catálogo de variables (generador/variables_fap.json) es el vocabulario de todas las
+   herramientas, y cambia en el repositorio: al abrir se trae y se suma lo que falte, sin que
+   nadie tenga que importarlo a mano. Reglas: solo AÑADE; de lo que ya está, refresca la
+   descripción y el ejemplo únicamente si vinieron de aquí y nadie los tocó (catDesc, catEj);
+   no toca lo que gobierna un grupo de concordancia (eso lo elige el selector de género). Sin
+   red no pasa nada: queda lo de siempre y se intenta en la próxima apertura. */
+const RUTAS_CATALOGO = [
+  '../generador/variables_fap.json',
+  'https://diegodr76-f.github.io/fap-contratos/generador/variables_fap.json'
+];
+async function sincronizarCatalogo(){
+  let cat = null;
+  for(const url of RUTAS_CATALOGO){
+    try{ const r = await fetch(url, { cache:'no-store' }); if(r.ok){ cat = await r.json(); break; } }catch(e){ /* siguiente ruta */ }
+  }
+  if(!cat || !Array.isArray(cat.variables)) return null;
+  const n = fusionarCatalogo(cat.variables);
+  if(n.nuevas || n.refrescadas){ guardar(); if(tabActual === 'variables') renderContenido(); }
+  return n;
+}
+function fusionarCatalogo(lista){
+  const gob = tagsGobernados();
+  let nuevas = 0, refrescadas = 0;
+  lista.forEach(c => {
+    if(!c || !c.nombre || gob.has(c.nombre)) return;
+    const desc = c.descripcion || '', ej = c.ejemplo || '';
+    const v = buscarVar(c.nombre);
+    if(!v){
+      variablesRepo.push({ id: uid(), grupo: c.grupo || 'Catálogo', nombre: c.nombre, descripcion: desc, ejemplo: ej, tipo: c.tipo || 'texto', catDesc: desc, catEj: ej });
+      nuevas++; return;
+    }
+    let cambio = false;
+    if(v.catDesc !== undefined && v.descripcion === v.catDesc && desc !== v.catDesc){ v.descripcion = v.catDesc = desc; cambio = true; }
+    if(v.catEj !== undefined && v.ejemplo === v.catEj && ej !== v.catEj){ v.ejemplo = v.catEj = ej; cambio = true; }
+    if(cambio) refrescadas++;
+  });
+  return { nuevas, refrescadas };
+}
 async function cargarProveedores(){
   let sobre = null, faltaArchivo = false;
   for(const url of RUTAS_PROVEEDORES){
@@ -8830,6 +8868,7 @@ document.addEventListener('selectionchange', () => {
   renderContenido();
   cargarRegistro();
   cargarProveedores();
+  sincronizarCatalogo();
   pedirAlmacenamientoPersistente();
   // Tras el guardado diferido, que es el que libera localStorage: si no, se
   // mediría el espacio de antes de la limpieza y el aviso saldría con un

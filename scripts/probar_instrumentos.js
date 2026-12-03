@@ -853,6 +853,52 @@ function validarConPython(b64, nombre){
     ok(!errs.length, 'sin errores de JavaScript', errs.join(' | '));
   }
 
+  {
+    seccion('23. Al abrir, las variables del catálogo del repositorio se suman solas');
+    const CAT = JSON.parse(fs.readFileSync(path.join(RAIZ, 'generador', 'variables_fap.json'), 'utf8'));
+    let cat = JSON.parse(JSON.stringify(CAT));
+    const pedidas = [];
+    const { JSDOM, VirtualConsole } = require('jsdom');
+    const errs = []; const vc = new VirtualConsole(); vc.on('jsdomError', e => errs.push(e.message));
+    const dom = new JSDOM(HTML, { url: 'http://localhost/instrumentos/index.html', runScripts: 'dangerously', pretendToBeVisual: true, virtualConsole: vc,
+      beforeParse(w){
+        w.fetch = (url) => { pedidas.push(String(url));
+          return /variables_fap\.json$/.test(url) ? Promise.resolve({ ok: true, status: 200, json: async () => JSON.parse(JSON.stringify(cat)) }) : Promise.reject(new Error('sin red')); };
+        w.alert = () => {}; w.confirm = () => true;
+        w.addEventListener('error', e => errs.push(e.message));
+      } });
+    const w = dom.window, E = s => w.eval(s);
+    for(let i = 0; i < 50 && !E('typeof buscarVar === "function" && buscarVar("firmasVoto")'); i++) await espera(100);
+    ok(pedidas.some(u => /^\.\.\/generador\/variables_fap\.json$/.test(u)), 'al arrancar pide el catálogo del repositorio', pedidas.join(' | '));
+    const gob = E('[...tagsGobernados()]');
+    const libres = CAT.variables.filter(v => !gob.includes(v.nombre));
+    ok(libres.every(v => E(`!!buscarVar(${JSON.stringify(v.nombre)})`)), 'quedan todas las del catálogo, también las nuevas (firmasVoto, memoTipo…)',
+      libres.filter(v => !E(`!!buscarVar(${JSON.stringify(v.nombre)})`)).map(v => v.nombre).slice(0, 5).join(', '));
+    const g = CAT.variables.find(v => gob.includes(v.nombre));
+    ok(!g || E(`variablesRepo.filter(v=>v.nombre===${JSON.stringify(g.nombre)}).length`) <= 1, 'lo que gobierna un grupo de género no se duplica como variable suelta', g && g.nombre);
+    ok(JSON.parse(w.localStorage.getItem('fap_gen_variables_v2') || '[]').some(v => v.nombre === 'firmasVoto'), 'y se guarda');
+
+    // El catálogo cambia: se refresca lo que vino de él y nadie tocó; lo editado manda.
+    E(`buscarVar('memoTipo').descripcion = 'La escribí yo'`);
+    cat.variables.find(v => v.nombre === 'memoTipo').descripcion = 'Nueva redacción del catálogo';
+    cat.variables.find(v => v.nombre === 'firmasVoto').descripcion = 'Otra redacción';
+    cat.variables.push({ grupo: 'Prueba', nombre: 'variableRecienNacida', descripcion: 'x', ejemplo: '', tipo: 'texto' });
+    const n = await w.sincronizarCatalogo();
+    ok(n && n.nuevas === 1 && E(`!!buscarVar('variableRecienNacida')`), 'una variable que nace en el catálogo llega en la siguiente apertura', JSON.stringify(n));
+    ok(E(`buscarVar('firmasVoto').descripcion`) === 'Otra redacción', 'la descripción que nadie tocó se actualiza');
+    ok(E(`buscarVar('memoTipo').descripcion`) === 'La escribí yo', 'la que alguien editó aquí no se pisa');
+    const antes = E('variablesRepo.length');
+    await w.sincronizarCatalogo();
+    ok(E('variablesRepo.length') === antes, 'abrir otra vez no duplica nada');
+
+    // Sin red no pasa nada.
+    w.fetch = () => Promise.reject(new Error('sin red'));
+    ok(await w.sincronizarCatalogo() === null && E('variablesRepo.length') === antes, 'sin red queda lo que había');
+    const sw = fs.readFileSync(path.join(RAIZ, 'instrumentos', 'sw.js'), 'utf8');
+    ok(/variables_fap\\\.json/.test(sw), 'el service worker no congela el catálogo en su caché');
+    ok(!errs.length, 'sin errores de JavaScript', errs.join(' | '));
+  }
+
   ok(!errores.length, 'ningún error de JavaScript en todo el recorrido', errores.join(' | '));
   console.log(`\n${pruebas - fallos}/${pruebas} comprobaciones bien.`);
   process.exit(fallos ? 1 : 0);
