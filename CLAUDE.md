@@ -793,6 +793,18 @@ registro de calificaciones no pide la frase en ese modo; si no la hay guardada, 
 Sección 33 de `probar_clm.js`. La clave de Supabase en las páginas es la **pública**
 (`sb_publishable_…`): está hecha para eso; la llave secreta no va nunca en el repositorio.
 
+**Lo que el CLM guardaba en el navegador (`CLM.overlay`, `.solicitudes`, `.log`) va a la base** con
+el interruptor prendido: `seguimiento` (una fila por contrato, `datos` jsonb), `solicitudes` y `bitacora`
+(`supabase/07_…sql`). El resto del CLM no cambió: sigue llamando a `saveCLM()`, que en ese modo
+(`guardarEnBase()`) calcula qué cambió desde lo último que la base confirmó y lo sube a los 700 ms
+(`empujarSb()`). **Nada del estado va a `localStorage` salvo la cola de lo que aún no subió**
+(`fap_clm_cola`): sin señal se sube sola al volver, y si la pestaña se cierra, al abrir. Si no se pudo
+leer lo propio de la base (`SYNC.on` apagado), `saveCLM()` no guarda nada, para no pisarlo con un
+estado vacío. La copia vieja del navegador se sube una vez, sin pisar lo que la base ya tenga y solo
+de los contratos y solicitudes de esa persona (`migrarLocal()`), y se deja como respaldo. Quién puede
+escribir qué lo decide la base; `02_prueba_de_reglas.sql` ahora exige correr antes 01, 06 y 07.
+Sección 34 de `probar_clm.js`.
+
 ## Datos de contratos
 
 **Nunca publiques datos de contratos en claro.** El sitio es público y estático:

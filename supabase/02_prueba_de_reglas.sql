@@ -1,6 +1,6 @@
 -- CLM FAP · prueba de las reglas de acceso, con personas INVENTADAS
 --
--- Se pega entero en Supabase → SQL Editor → Run, después de 01_tablas_y_reglas.sql.
+-- Se pega entero en Supabase → SQL Editor → Run, después de 01, 06 y 07.
 -- Crea dos administradoras y una de la unidad operativa de mentira, intenta lo que no
 -- deben poder hacer, y al final lo DESHACE TODO (rollback): no deja ni una fila.
 -- Si una regla falla, se detiene con un error que dice cuál. Si llega al final, muestra
@@ -45,6 +45,10 @@ begin
   begin insert into public.contratos (nro, detalle, area, monto, proveedor, correo) values ('X','x','x',1,'x','x@x'); falla := false;
   exception when insufficient_privilege then falla := true; end;
   perform pg_temp.esperar('sin sesión no puede escribir', falla);
+  begin perform count(*) from public.seguimiento; falla := false; exception when insufficient_privilege then falla := true; end;
+  perform pg_temp.esperar('sin sesión no lee el seguimiento', falla);
+  begin perform count(*) from public.solicitudes; falla := false; exception when insufficient_privilege then falla := true; end;
+  perform pg_temp.esperar('ni las solicitudes', falla);
 
   -- ---- Ana (administradora)
   perform pg_temp.como('ana.prueba@ejemplo.invalid', 'authenticated');
@@ -92,7 +96,28 @@ begin
   exception when others then falla := true; end;
   perform pg_temp.esperar('Ana NO puede escribir en la bitácora a nombre de Rosa', falla);
   select count(*) into n from public.bitacora;
-  perform pg_temp.esperar('Ana NO puede leer la bitácora', n = 0);
+  perform pg_temp.esperar('Ana ve en la bitácora solo lo suyo', n = 1);
+
+  -- seguimiento: lo que la AC hace en un contrato
+  insert into public.seguimiento (contrato_nro, datos) values ('FIAS-FAP-2027-901', '{"terminado":true}');
+  perform pg_temp.esperar('Ana SÍ guarda el seguimiento de su contrato', true);
+  begin insert into public.seguimiento (contrato_nro, datos) values ('FIAS-FAP-2027-902', '{"terminado":true}'); falla := false;
+  exception when others then falla := true; end;
+  perform pg_temp.esperar('Ana NO guarda seguimiento en el contrato de Rosa', falla);
+  update public.seguimiento set datos = '{"terminado":false}' where contrato_nro = 'FIAS-FAP-2027-901';
+  get diagnostics n = row_count;
+  perform pg_temp.esperar('Ana SÍ actualiza el seguimiento de su contrato', n = 1);
+  delete from public.seguimiento where contrato_nro = 'FIAS-FAP-2027-901';
+  get diagnostics n = row_count;
+  perform pg_temp.esperar('Ana NO borra el seguimiento', n = 0);
+  select count(*) into n from public.seguimiento;
+  perform pg_temp.esperar('Ana ve solo el seguimiento de lo suyo', n = 1);
+
+  -- solicitudes: cada quien las suyas
+  insert into public.solicitudes (id, dueno, datos) values ('s-ana', 'ana.prueba@ejemplo.invalid', '{"objeto":"x"}');
+  begin insert into public.solicitudes (id, dueno, datos) values ('s-falsa', 'rosa.prueba@ejemplo.invalid', '{}'); falla := false;
+  exception when others then falla := true; end;
+  perform pg_temp.esperar('Ana NO abre una solicitud a nombre de Rosa', falla);
   select count(*) into n from public.personas;
   perform pg_temp.esperar('Ana ve solo su propia fila de personas', n = 1);
 
@@ -102,6 +127,10 @@ begin
   perform pg_temp.esperar('otra cuenta del FIAS entra y no ve ningún contrato', n = 0);
   select count(*) into n from public.obligaciones;
   perform pg_temp.esperar('ni ninguna obligación', n = 0);
+  select count(*) into n from public.seguimiento;
+  perform pg_temp.esperar('ni ningún seguimiento', n = 0);
+  select count(*) into n from public.solicitudes;
+  perform pg_temp.esperar('ni ninguna solicitud', n = 0);
 
   -- ---- unidad operativa
   perform pg_temp.como('uo.prueba@ejemplo.invalid', 'authenticated');
@@ -118,6 +147,13 @@ begin
   perform pg_temp.esperar('la UO SÍ puede escribir y corregir obligaciones', n = 1);
   select count(*) into n from public.bitacora;
   perform pg_temp.esperar('la UO SÍ lee la bitácora', n = 1);
+  select count(*) into n from public.seguimiento;
+  perform pg_temp.esperar('la UO ve el seguimiento de todos', n = 1);
+  select count(*) into n from public.solicitudes;
+  perform pg_temp.esperar('la UO ve las solicitudes de todos', n = 1);
+  update public.seguimiento set datos = '{"corregido":true}' where contrato_nro = 'FIAS-FAP-2027-902';
+  insert into public.seguimiento (contrato_nro, datos) values ('FIAS-FAP-2027-902', '{"corregido":true}') on conflict (contrato_nro) do update set datos = excluded.datos;
+  perform pg_temp.esperar('la UO SÍ puede escribir seguimiento en cualquier contrato', true);
   begin update public.bitacora set accion = 'borrada'; falla := false; exception when insufficient_privilege then falla := true; end;
   perform pg_temp.esperar('ni la UO puede editar la bitácora', falla);
   begin delete from public.bitacora; falla := false; exception when insufficient_privilege then falla := true; end;

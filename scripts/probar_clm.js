@@ -1550,21 +1550,38 @@ seccion('33 · La base nueva: se entra con Microsoft y la base decide qué contr
     {nro:'FIAS-FAP-2027-002',detalle:'Internet',area:'PN Cotopaxi',cat:'Internet',monto:500,monto_total:null,estado:'Cerrado',inicio:'2027-02-01',firma:'2027-01-20',fin:'2027-12-31',tipo:'Renovación',proveedor:'Net',plazo:null,adenda:'No',tipo_adenda:null,modificacion:null,firma_adenda:null,ac:'Ana  Perez',correo:'ana@fias.org.ec',link:null,fcierre:'2027-12-31',liquidado:450,saldo:50,carpeta:null,codigo_proceso:null},
     {nro:'FIAS-FAP-2027-003',detalle:'Limpieza',area:'RE Antisana',cat:'Mantenimiento',monto:800,monto_total:null,estado:'Activo',inicio:'2027-02-01',firma:'2027-01-20',fin:'2027-12-31',tipo:'Nuevo',proveedor:'Limpio',plazo:null,adenda:'No',tipo_adenda:null,modificacion:null,firma_adenda:null,ac:'Rosa Díaz',correo:'rosa@fias.org.ec',link:null,fcierre:null,liquidado:null,saldo:null,carpeta:null,codigo_proceso:null}];
   const personas={'uo@fias.org.ec':{rol:'uo',nombre:'Coordinación FAP'},'ana@fias.org.ec':{rol:'ac',nombre:'Ana'},'rosa@fias.org.ec':{rol:'ac',nombre:'Rosa'}};
-  const falso=(correo,anota)=>({createClient:()=>({
+  // La base de mentira: tablas en memoria, con lo que las reglas dejan ver a cada persona.
+  // `bd` se pasa por prueba para poder mirar qué se guardó y simular que la red falla.
+  const nuevaBd=()=>({seguimiento:[],solicitudes:[],bitacora:[],falla:false,llamadas:[]});
+  const falso=(correo,anota,bd)=>({createClient:()=>({
     auth:{getSession:async()=>({data:{session:correo?{user:{email:correo}}:null}}),
           signInWithOAuth:async o=>{anota.push(o);return {error:null};},signOut:async()=>{anota.push('salir');}},
-    from:t=>({select:()=>{
-      const yo=personas[correo];
-      const ver=t==='personas'?[]:filas.filter(f=>yo&&(yo.rol==='uo'||f.correo===correo));
-      const q=Promise.resolve({data:ver,error:null});
-      q.eq=(k,v)=>Promise.resolve({data:t==='personas'&&personas[v]?[personas[v]]:[],error:null});
-      return q;}})})});
+    from:t=>{
+      const yo=personas[correo],esUo=yo&&yo.rol==='uo';
+      const mias=nro=>esUo||filas.some(f=>f.nro===nro&&f.correo===correo);
+      const filtrar=()=>t==='personas'?[]:t==='contratos'?filas.filter(f=>yo&&(esUo||f.correo===correo))
+        :t==='seguimiento'?bd.seguimiento.filter(r=>mias(r.contrato_nro))
+        :t==='solicitudes'?bd.solicitudes.filter(r=>esUo||r.dueno===correo)
+        :bd.bitacora.filter(r=>esUo||r.quien===correo);
+      const lista=(rows)=>{const q=Promise.resolve({data:rows,error:null});q.order=()=>q;q.limit=()=>q;return q;};
+      const resp=()=>bd.falla?Promise.resolve({error:{message:'sin conexión'}}):Promise.resolve({error:null});
+      return {
+        select:()=>{const q=lista(filtrar());
+          q.eq=(k,v)=>Promise.resolve({data:t==='personas'&&personas[v]?[personas[v]]:[],error:null});return q;},
+        upsert:async(fila,op)=>{bd.llamadas.push(['upsert',t,fila]);if(bd.falla)return {error:{message:'sin conexión'}};
+          const key=op.onConflict,rows=bd[t],i=rows.findIndex(r=>r[key]===fila[key]);
+          if(t==='seguimiento'&&!mias(fila.contrato_nro))return {error:{message:'row-level security'}};
+          if(i>=0)rows[i]=fila;else rows.push(fila);return {error:null};},
+        insert:async(f)=>{bd.llamadas.push(['insert',t,f]);if(bd.falla)return {error:{message:'sin conexión'}};
+          bd[t].push(...(Array.isArray(f)?f:[f]));return {error:null};},
+        delete:()=>({eq:async(k,v)=>{bd.llamadas.push(['delete',t,v]);bd[t]=bd[t].filter(r=>r[k]!==v);return {error:null};}})};
+    }})});
   const abrir=async(correo,op)=>{
-    const anota=[];
-    const w=nuevoDom([],false,Object.assign({ls:{fap_fuente:'supabase'},antes:win=>{win.supabase=falso(correo,anota);}},op||{}));
+    const anota=[],bd=(op&&op.bd)||nuevaBd();
+    const w=nuevoDom([],false,Object.assign({ls:{fap_fuente:'supabase'},antes:win=>{win.supabase=falso(correo,anota,bd);}},op||{}));
     for(let i=0;i<100&&!w.document.querySelector('#enterMS,.navitem');i++)await pausa(10);
     await pausa(30);
-    w._anota=anota;return w;
+    w._anota=anota;w._bd=bd;return w;
   };
 
   const w0=await abrir(null);
@@ -1594,6 +1611,75 @@ seccion('33 · La base nueva: se entra con Microsoft y la base decide qué contr
 
   const we=await abrir('ana@fias.org.ec',{hash:'?fuente=excel'});
   ok(!we.eval('FUENTE_SB')&&we.localStorage.getItem('fap_fuente')===null,'«?fuente=excel» apaga el interruptor y vuelve al archivo de siempre');
+
+  // ---------------------------------------------------------------- 34 (usa la misma base de mentira)
+  console.log('\n34 · Lo del CLM se guarda en la base, no en los 5 MB del navegador');
+  const bd=nuevaBd();
+  const w=await abrir('ana@fias.org.ec',{bd});
+  const c=w.eval('CONTRACTS[0]');
+  ok(w.eval('SYNC.on')===true,'al entrar se cargó lo propio de la base (seguimiento, solicitudes, bitácora)');
+
+  // Una terminación y una nota: se guardan en la base, y el navegador no se llena.
+  w.ov(c).terminado=true; w.ov(c).causal='Vencimiento'; w.logAdd('📝','Nota: prueba',c.nro);
+  await pausa(1100);
+  const seg=bd.seguimiento.find(r=>r.contrato_nro===c.nro);
+  ok(seg&&seg.datos.terminado===true&&seg.datos.causal==='Vencimiento'&&seg.actualizado_por==='ana@fias.org.ec','la terminación llega a la tabla «seguimiento», con quién la guardó',JSON.stringify(seg));
+  ok(bd.bitacora.length===1&&bd.bitacora[0].quien==='ana@fias.org.ec'&&bd.bitacora[0].usuario==='Ana Pérez'&&bd.bitacora[0].contrato_nro===c.nro,'la nota llega a la bitácora con su correo y su nombre',JSON.stringify(bd.bitacora[0]));
+  ok(w.localStorage.getItem('fap_clm_v1')===null,'y NO se guardó el estado del CLM en el navegador');
+  ok(w.localStorage.getItem('fap_clm_cola')===null,'la cola de pendientes quedó vacía: todo subió');
+  const n0=bd.llamadas.length;
+  w.saveCLM(); await pausa(1100);
+  ok(bd.llamadas.length===n0,'guardar sin haber cambiado nada no vuelve a escribir en la base');
+  ok(!bd.seguimiento.some(r=>r.contrato_nro!==c.nro),'los contratos que solo se miraron no dejan filas vacías');
+
+  // Una solicitud nueva, y borrarla.
+  w.eval("CLM.solicitudes.unshift({id:'s1',owner:SES.user,ac:SES.user,objeto:'Combustible'});saveCLM()"); await pausa(1100);
+  ok(bd.solicitudes[0]&&bd.solicitudes[0].dueno==='ana@fias.org.ec'&&bd.solicitudes[0].datos.objeto==='Combustible','una solicitud nueva queda a nombre del correo de quien la abre');
+  w.eval("CLM.solicitudes=CLM.solicitudes.filter(x=>x.id!=='s1');saveCLM()"); await pausa(1100);
+  ok(bd.solicitudes.length===0,'borrarla en el CLM la borra en la base');
+
+  // Sin señal: queda en la cola del navegador y se sube sola al volver.
+  bd.falla=true; w.ov(c).nota='sin señal'; w.saveCLM(); await pausa(1100);
+  const cola=JSON.parse(w.localStorage.getItem('fap_clm_cola')||'null');
+  ok(cola&&cola.correo==='ana@fias.org.ec'&&cola.seg.length===1,'sin señal: lo pendiente queda en una cola chica del navegador',JSON.stringify(cola&&cola.seg.map(x=>x[0])));
+  ok(bd.seguimiento[0].datos.nota===undefined,'y la base no recibió nada a medias');
+  bd.falla=false; w.dispatchEvent(new w.Event('online')); await pausa(300);
+  ok(bd.seguimiento[0].datos.nota==='sin señal'&&w.localStorage.getItem('fap_clm_cola')===null,'al volver la señal se sube sola y la cola se vacía');
+
+  // Cerrar la pestaña con algo sin subir: al abrir de nuevo se sube.
+  const bd2=nuevaBd();
+  const cola2={correo:'ana@fias.org.ec',seg:[[c.nro,JSON.stringify({terminado:true,causal:'Mutuo acuerdo'})]],sol:[],borrar:[],log:[{ts:'2027-03-01T10:00:00.000Z',user:'Ana Pérez',icon:'🏁',txt:'Contrato terminado',ref:c.nro}]};
+  const w2=await abrir('ana@fias.org.ec',{bd:bd2,ls:{fap_fuente:'supabase',fap_clm_cola:JSON.stringify(cola2)}});
+  await pausa(1100);
+  ok(bd2.seguimiento[0]&&bd2.seguimiento[0].datos.causal==='Mutuo acuerdo'&&bd2.bitacora.length===1,'lo que quedó sin subir en una sesión anterior se sube al abrir');
+
+  // Lo que ya había en este navegador, de antes de la base nueva: se sube una vez, sin pisar.
+  const bd3=nuevaBd();
+  bd3.seguimiento.push({contrato_nro:'FIAS-FAP-2027-001',datos:{terminado:false,desde:'la base'}});
+  const viejo={overlay:{'FIAS-FAP-2027-001':{terminado:true},'FIAS-FAP-2027-002':{terminado:true,causal:'Antigua'},'FIAS-FAP-2027-003':{terminado:true}},
+    solicitudes:[{id:'v1',owner:'Ana Pérez',ac:'Ana Pérez',objeto:'Vieja'},{id:'v2',owner:'Otra Persona',ac:'Otra Persona',objeto:'Ajena'}],log:[]};
+  const w3=await abrir('ana@fias.org.ec',{bd:bd3,ls:{fap_fuente:'supabase',fap_clm_v1:JSON.stringify(viejo)}});
+  await pausa(1300);
+  const por=n=>bd3.seguimiento.find(r=>r.contrato_nro===n);
+  ok(por('FIAS-FAP-2027-001').datos.desde==='la base','lo que la base ya tenía NO se pisa con lo viejo del navegador');
+  ok(por('FIAS-FAP-2027-002')&&por('FIAS-FAP-2027-002').datos.causal==='Antigua','lo que solo estaba en el navegador, de un contrato suyo, se sube');
+  ok(!por('FIAS-FAP-2027-003'),'un contrato que no es suyo no se sube');
+  ok(bd3.solicitudes.length===1&&bd3.solicitudes[0].id==='v1','solo sube las solicitudes suyas, no las de otra persona');
+  ok(w3.localStorage.getItem('fap_clm_v1')!==null,'la copia vieja del navegador queda como respaldo');
+  const subidas=bd3.llamadas.length;
+  const w3b=await abrir('ana@fias.org.ec',{bd:bd3,ls:{fap_fuente:'supabase',fap_clm_v1:JSON.stringify(viejo),['fap_clm_migrado_ana@fias.org.ec']:'subido'}});
+  await pausa(600);
+  ok(bd3.llamadas.length===subidas,'y no se vuelve a subir en la siguiente visita');
+
+  // La UO guarda en cualquier contrato; una AC no en el de otra.
+  const wuo=await abrir('uo@fias.org.ec',{bd});
+  wuo.ov(wuo.eval('CONTRACTS[2]')).nota='de la UO'; wuo.saveCLM(); await pausa(1100);
+  ok(bd.seguimiento.some(r=>r.contrato_nro==='FIAS-FAP-2027-003'&&r.actualizado_por==='uo@fias.org.ec'),'la unidad operativa guarda seguimiento en cualquier contrato');
+
+  // Si no se pudo leer lo propio, no se guarda nada (para no pisarlo con un estado vacío).
+  const wf=await abrir('ana@fias.org.ec',{bd:Object.assign(nuevaBd(),{})});
+  wf.eval('SYNC.on=false'); const antes=wf._bd.llamadas.length;
+  ok(wf.saveCLM()===false&&wf._bd.llamadas.length===antes,'si no se pudo leer lo propio de la base, no se guarda nada');
 }
 
 console.log('\n'+(fallos?`✗ ${fallos} de ${pruebas} comprobaciones fallaron`:`✓ ${pruebas} comprobaciones, todo bien`));
