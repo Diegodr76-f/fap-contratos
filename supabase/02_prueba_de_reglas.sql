@@ -130,3 +130,7 @@ end
 $prueba$;
 
 rollback;   -- no queda nada de esta prueba
+
+-- Si llegó hasta aquí es que ninguna regla falló. Si falló alguna, arriba sale un error en rojo
+-- que dice cuál y esto no se ejecuta.
+select 'TODAS LAS REGLAS FUNCIONAN' as resultado;
