@@ -134,8 +134,11 @@ begin
 
   -- ---- unidad operativa
   perform pg_temp.como('uo.prueba@ejemplo.invalid', 'authenticated');
+  -- Se cuentan solo las filas de esta prueba: en la base real hay contratos de verdad.
+  select count(*) into n from public.contratos where nro in ('FIAS-FAP-2027-901','FIAS-FAP-2027-902');
+  perform pg_temp.esperar('la UO ve los 2 contratos de la prueba', n = 2);
   select count(*) into n from public.contratos;
-  perform pg_temp.esperar('la UO ve los 2 contratos', n = 2);
+  perform pg_temp.esperar('y además los demás: la UO ve más que solo los de la prueba o, si la base está vacía, exactamente 2', n >= 2);
   update public.contratos set monto = 1500 where nro = 'FIAS-FAP-2027-901';
   get diagnostics n = row_count;
   perform pg_temp.esperar('la UO SÍ puede corregir los datos de un contrato', n = 1);
@@ -145,11 +148,11 @@ begin
   update public.obligaciones set descripcion = 'Aprobar o devolver el informe' where contrato_nro = 'FIAS-FAP-2027-903';
   get diagnostics n = row_count;
   perform pg_temp.esperar('la UO SÍ puede escribir y corregir obligaciones', n = 1);
-  select count(*) into n from public.bitacora;
+  select count(*) into n from public.bitacora where quien like '%.prueba@ejemplo.invalid';
   perform pg_temp.esperar('la UO SÍ lee la bitácora', n = 1);
-  select count(*) into n from public.seguimiento;
+  select count(*) into n from public.seguimiento where contrato_nro like 'FIAS-FAP-2027-90_';
   perform pg_temp.esperar('la UO ve el seguimiento de todos', n = 1);
-  select count(*) into n from public.solicitudes;
+  select count(*) into n from public.solicitudes where dueno like '%.prueba@ejemplo.invalid';
   perform pg_temp.esperar('la UO ve las solicitudes de todos', n = 1);
   update public.seguimiento set datos = '{"corregido":true}' where contrato_nro = 'FIAS-FAP-2027-902';
   insert into public.seguimiento (contrato_nro, datos) values ('FIAS-FAP-2027-902', '{"corregido":true}') on conflict (contrato_nro) do update set datos = excluded.datos;
