@@ -532,6 +532,7 @@ async function bootSupabase(){
   const veces={};CONTRACTS.forEach(x=>{if(x.correo===correo&&x.ac)veces[x.ac]=(veces[x.ac]||0)+1;});
   const nombre=Object.keys(veces).sort((a,b)=>veces[b]-veces[a])[0]||yo.nombre||correo;
   setSes(yo.rol==="uo"?{rol:"uo",user:yo.nombre||correo,correo}:{rol:"ac",user:nombre,correo});
+  await cargarCLMsb();aplicarCola();await migrarLocal();
 }
 async function entrarMicrosoft(b){
   if(b){b.disabled=true;b.textContent="Abriendo Microsoft…";}
@@ -800,6 +801,10 @@ let CLM={overlay:{},solicitudes:[],log:[]};   // estado propio del CLM (localSto
    vive solo aquí. Si el navegador no deja guardar —modo privado, sin espacio— no
    puede fallar mudo: la AC seguiría trabajando y lo perdería al cerrar la pestaña. */
 function saveCLM(){
+  if(FUENTE_SB){   // en la base nueva nada va al navegador salvo la cola de lo que aún no subió
+    if(!SYNC.on){toast("No se pudo leer tu información de la base: por eso no se guarda nada ahora, para no pisarla. Recarga la página.",8000);return false;}
+    return guardarEnBase();
+  }
   try{localStorage.setItem("fap_clm_v1",JSON.stringify(CLM));saveCLM.fallo=false;return true;}
   catch(e){
     if(!saveCLM.fallo||Date.now()-(saveCLM.t||0)>8000){
@@ -809,9 +814,115 @@ function saveCLM(){
     saveCLM.fallo=true;return false;
   }
 }
-function loadCLM(){try{const r=localStorage.getItem("fap_clm_v1");if(r){const o=JSON.parse(r);CLM={overlay:o.overlay||{},solicitudes:o.solicitudes||[],log:o.log||[]};}}catch(e){}}
+function loadCLM(){if(FUENTE_SB)return;try{const r=localStorage.getItem("fap_clm_v1");if(r){const o=JSON.parse(r);CLM={overlay:o.overlay||{},solicitudes:o.solicitudes||[],log:o.log||[]};}}catch(e){}}
 function ov(c){return CLM.overlay[c.nro]||(CLM.overlay[c.nro]={});}
 function logAdd(icon,txt,ref){CLM.log.unshift({ts:new Date().toISOString(),user:SES?SES.user:"—",icon,txt,ref:ref||null});if(CLM.log.length>400)CLM.log.length=400;saveCLM();}
+
+/* ===== Lo del CLM, en la base y no en el navegador (solo con FUENTE_SB) =====
+   Tres cosas, que antes vivían en un solo navegador y en sus ~5 MB:
+     · seguimiento de cada contrato (terminación, calificación, envíos…) → tabla `seguimiento`
+     · solicitudes precontractuales                                       → tabla `solicitudes`
+     · bitácora                                                           → tabla `bitacora`
+   El resto del CLM no se entera: sigue leyendo y escribiendo CLM.overlay / .solicitudes / .log
+   y llamando a saveCLM(). Aquí se calcula qué cambió desde lo último que la base confirmó y se
+   sube, sin esperar (700 ms para juntar varios cambios). Si no hay señal, lo pendiente queda en
+   una cola chica del navegador (`fap_clm_cola`) y se sube solo al volver; así tampoco se pierde
+   al cerrar la pestaña. Las reglas de quién puede escribir qué las pone la base, no esta página.
+   shortcut: dos personas de la UO editando el mismo contrato a la vez, la última en guardar
+   gana (se guarda el seguimiento entero); cuando eso pase de verdad, comparar «actualizado». */
+const SYNC={on:false,vistos:{},sol:{},logTs:"",timer:null,enVuelo:false,avisoT:0};
+const COLA_LS="fap_clm_cola";
+function pendientesSync(){
+  const seg=[],sol=[],borrar=[],log=[];
+  Object.keys(CLM.overlay).forEach(nro=>{const j=JSON.stringify(CLM.overlay[nro]||{});if(j!=="{}"&&SYNC.vistos[nro]!==j)seg.push([nro,j]);});
+  CLM.solicitudes.forEach(x=>{if(!x.id)return;const j=JSON.stringify(x);if(SYNC.sol[x.id]!==j)sol.push([x.id,j]);});
+  Object.keys(SYNC.sol).forEach(id=>{if(!CLM.solicitudes.some(x=>x.id===id))borrar.push(id);});
+  CLM.log.forEach(e=>{if(e.ts>SYNC.logTs)log.push(e);});
+  return {seg,sol,borrar,log};
+}
+function guardarEnBase(){
+  const p=pendientesSync(),hay=p.seg.length||p.sol.length||p.borrar.length||p.log.length;
+  try{hay?localStorage.setItem(COLA_LS,JSON.stringify({correo:SES.correo,...p})):localStorage.removeItem(COLA_LS);}catch(e){}
+  if(hay)programarSync();
+  return true;
+}
+function programarSync(ms){clearTimeout(SYNC.timer);SYNC.timer=setTimeout(empujarSb,ms==null?700:ms);}
+async function empujarSb(){
+  if(!SYNC.on||!sb||!SES||!SES.correo||SYNC.enVuelo)return true;
+  const p=pendientesSync();
+  if(!p.seg.length&&!p.sol.length&&!p.borrar.length&&!p.log.length){try{localStorage.removeItem(COLA_LS);}catch(e){}return true;}
+  SYNC.enVuelo=true;
+  try{
+    const ahora=new Date().toISOString();
+    for(const [nro,j] of p.seg){
+      const r=await sb.from("seguimiento").upsert({contrato_nro:nro,datos:JSON.parse(j),actualizado:ahora,actualizado_por:SES.correo},{onConflict:"contrato_nro"});
+      if(r.error)throw r.error;SYNC.vistos[nro]=j;}
+    for(const [id,j] of p.sol){
+      const o=JSON.parse(j);if(!o.duenoCorreo)o.duenoCorreo=SES.correo;
+      const r=await sb.from("solicitudes").upsert({id,dueno:o.duenoCorreo,datos:o,actualizado:ahora},{onConflict:"id"});
+      if(r.error)throw r.error;SYNC.sol[id]=j;
+      const x=CLM.solicitudes.find(y=>y.id===id);if(x&&!x.duenoCorreo){x.duenoCorreo=o.duenoCorreo;SYNC.sol[id]=JSON.stringify(x);}}
+    for(const id of p.borrar){const r=await sb.from("solicitudes").delete().eq("id",id);if(r.error)throw r.error;delete SYNC.sol[id];}
+    if(p.log.length){
+      const r=await sb.from("bitacora").insert(p.log.map(e=>({cuando:e.ts,quien:SES.correo,usuario:e.user,icono:e.icon,accion:e.txt,contrato_nro:e.ref?String(e.ref):null})));
+      if(r.error)throw r.error;SYNC.logTs=p.log.reduce((m,e)=>e.ts>m?e.ts:m,SYNC.logTs);}
+    SYNC.enVuelo=false;
+    const resto=pendientesSync();
+    if(resto.seg.length||resto.sol.length||resto.borrar.length||resto.log.length)return empujarSb();   // algo cambió mientras subía
+    try{localStorage.removeItem(COLA_LS);}catch(e){}
+    return true;
+  }catch(e){
+    SYNC.enVuelo=false;
+    if(Date.now()-SYNC.avisoT>20000){SYNC.avisoT=Date.now();
+      toast("No se pudo guardar en la base ("+(e.message||"sin conexión")+"). Lo último queda en este navegador y se vuelve a intentar solo.",7000);}
+    programarSync(15000);
+    return false;
+  }
+}
+window.addEventListener("online",()=>{if(SYNC.on)empujarSb();});
+async function cargarCLMsb(){
+  const [sg,so,bi]=await Promise.all([
+    sb.from("seguimiento").select("contrato_nro,datos"),
+    sb.from("solicitudes").select("id,dueno,datos"),
+    sb.from("bitacora").select("cuando,quien,usuario,icono,accion,contrato_nro").order("cuando",{ascending:false}).limit(400)]);
+  const e=sg.error||so.error||bi.error;if(e)throw new Error(e.message);
+  CLM={overlay:{},solicitudes:[],log:[]};
+  (sg.data||[]).forEach(r=>{CLM.overlay[r.contrato_nro]=r.datos||{};});
+  (so.data||[]).forEach(r=>{CLM.solicitudes.push(Object.assign({},r.datos,{id:r.id,duenoCorreo:r.dueno}));});
+  CLM.log=(bi.data||[]).map(r=>({ts:r.cuando,user:r.usuario||r.quien,icon:r.icono||"•",txt:r.accion,ref:r.contrato_nro}));
+  SYNC.vistos={};Object.keys(CLM.overlay).forEach(n=>{SYNC.vistos[n]=JSON.stringify(CLM.overlay[n]);});
+  SYNC.sol={};CLM.solicitudes.forEach(x=>{SYNC.sol[x.id]=JSON.stringify(x);});
+  SYNC.logTs=CLM.log.reduce((m,x)=>x.ts>m?x.ts:m,"");
+  SYNC.on=true;
+}
+// Lo que quedó sin subir (sin señal, o la pestaña se cerró): primero eso, que es lo más nuevo.
+function aplicarCola(){
+  let c=null;try{c=JSON.parse(localStorage.getItem(COLA_LS)||"null");}catch(e){}
+  if(!c||c.correo!==SES.correo)return;
+  (c.seg||[]).forEach(([nro,j])=>{CLM.overlay[nro]=JSON.parse(j);});
+  (c.sol||[]).forEach(([id,j])=>{const o=JSON.parse(j),i=CLM.solicitudes.findIndex(x=>x.id===id);if(i>=0)CLM.solicitudes[i]=o;else CLM.solicitudes.unshift(o);});
+  (c.borrar||[]).forEach(id=>{CLM.solicitudes=CLM.solicitudes.filter(x=>x.id!==id);});
+  (c.log||[]).forEach(e=>{if(!CLM.log.some(x=>x.ts===e.ts&&x.txt===e.txt))CLM.log.unshift(e);});
+  guardarEnBase();
+}
+// Lo que esta persona ya tenía guardado en este navegador (de antes de la base nueva), una sola vez:
+// se sube lo que la base no tiene, sin pisar nada, y la copia del navegador queda como respaldo.
+async function migrarLocal(){
+  const flag="fap_clm_migrado_"+SES.correo;
+  try{if(localStorage.getItem(flag))return;}catch(e){return;}
+  let old=null;try{old=JSON.parse(localStorage.getItem("fap_clm_v1")||"null");}catch(e){}
+  if(!old){try{localStorage.setItem(flag,"sin nada");}catch(e){}return;}
+  const mios=new Set(CONTRACTS.map(c=>c.nro));let n=0;
+  Object.keys(old.overlay||{}).forEach(nro=>{
+    if(mios.has(nro)&&!CLM.overlay[nro]&&JSON.stringify(old.overlay[nro]||{})!=="{}"){CLM.overlay[nro]=old.overlay[nro];n++;}});
+  (old.solicitudes||[]).forEach(x=>{
+    if(x&&x.id&&!CLM.solicitudes.some(y=>y.id===x.id)&&(SES.rol==="uo"||x.owner===SES.user||x.ac===SES.user)){
+      CLM.solicitudes.unshift(Object.assign({},x,{duenoCorreo:SES.correo}));n++;}});
+  if(!n){try{localStorage.setItem(flag,"nada que subir");}catch(e){}return;}
+  guardarEnBase();
+  if(await empujarSb()){try{localStorage.setItem(flag,"subido "+new Date().toISOString());}catch(e){}
+    setTimeout(()=>toast("Subí a la base "+n+" cosa"+(n===1?"":"s")+" que tenías guardadas en este navegador. La copia de aquí queda como respaldo.",8000),900);}
+}
 
 /* estado vivo del contrato (con overlay del CLM) */
 function statusLive(c){

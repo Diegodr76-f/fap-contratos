@@ -141,9 +141,10 @@ create trigger obligaciones_solo_marcar before update on public.obligaciones
   for each row execute function public.solo_marcar_cumplida();
 
 -- La bitácora: cada quien escribe lo suyo, con su propio correo; nadie la edita ni la borra.
+-- Ve la UO todo y cada persona lo suyo.
 drop policy if exists bitacora_escribe on public.bitacora;
 create policy bitacora_escribe on public.bitacora for insert to authenticated
   with check (quien = public.mi_correo());
 drop policy if exists bitacora_ver on public.bitacora;
 create policy bitacora_ver on public.bitacora for select to authenticated
-  using (public.es_uo());
+  using (public.es_uo() or quien = public.mi_correo());   -- la UO ve toda; cada persona, lo suyo
