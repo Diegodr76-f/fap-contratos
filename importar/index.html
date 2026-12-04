@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Importar contratos · CLM FAP</title>
+<style>
+  /* Pasa los contratos del archivo cifrado de hoy (el que publica el robot) a Supabase.
+     Solo la unidad operativa: la base rechaza a cualquier otra cuenta, no esta página.
+     Usa la sesión de quien entra, no una llave maestra. Mientras el Excel sea la fuente,
+     importar de nuevo refresca lo de Supabase con lo del Excel. */
+  @font-face{font-family:'Titillium Web';font-weight:400;src:url(../instrumentos/fuentes/titillium-400.woff2) format('woff2')}
+  @font-face{font-family:'Titillium Web';font-weight:700;src:url(../instrumentos/fuentes/titillium-700.woff2) format('woff2')}
+  :root{--navy:#00249C;--ink:#0B153F;--bg:#F4F6FB;--line:#E3E6F0;--muted:#5F6576;--ok:#15703F;--okbg:#E7F6EE;--mal:#C0302F;--malbg:#FBE7E7;--amber:#8A5E06;--amberbg:#FCF3DD}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 'Titillium Web',system-ui,sans-serif}
+  main{max-width:820px;margin:0 auto;padding:28px max(16px,5vw)}
+  h1{font-size:30px;line-height:1.1;margin:0 0 6px}h2{font-size:18px;margin:0 0 8px}.sub{color:var(--muted);margin:0 0 18px}
+  .card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin-bottom:14px}
+  button{font:inherit;font-weight:700;border:0;border-radius:10px;padding:12px 20px;background:var(--navy);color:#fff;cursor:pointer;min-height:44px}
+  button.sec{background:#fff;color:var(--ink);border:1px solid var(--line)}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--navy);outline-offset:2px}
+  input[type=password]{font:inherit;padding:10px 12px;border:1px solid var(--line);border-radius:8px;width:100%;max-width:320px}
+  .fila{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 14px;padding:8px 0;border-bottom:1px solid var(--line)}
+  .fila:last-child{border-bottom:0}.fila small{display:block;color:var(--muted);overflow-wrap:anywhere}
+  .b{font-weight:700;white-space:nowrap;align-self:start;border-radius:99px;padding:2px 12px;font-size:14px}
+  .b.si{background:var(--okbg);color:var(--ok)}.b.no{background:var(--malbg);color:var(--mal)}.b.av{background:var(--amberbg);color:var(--amber)}
+  .err{color:var(--mal);font-weight:700}.muted{color:var(--muted)}
+  textarea{width:100%;min-height:140px;font:13px/1.45 ui-monospace,Menlo,Consolas,monospace;border:1px solid var(--line);border-radius:8px;padding:10px}
+  .acc{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:12px}
+</style>
+</head>
+<body>
+<main>
+  <h1>Importar contratos a Supabase</h1>
+  <p class="sub">Pasa los contratos del archivo de hoy a la base. Solo la unidad operativa puede.</p>
+  <div class="card" id="sesion">Cargando…</div>
+  <div class="card" id="paso2" hidden></div>
+  <div class="card" id="paso3" hidden></div>
+  <div class="card" id="paso4" hidden></div>
+</main>
+<script src="../clm/vendor/supabase.js"></script>
+<script>
+{
+const SUPABASE_URL='https://ydbjbrxfejcvtlhcslza.supabase.co';
+const SUPABASE_PUBLISHABLE_KEY='sb_publishable_V4aHNDinxcKd66h1DbjJjg_rZvjznGJ';
+const ARCHIVO='../crm/contratos_export.json', LS_FRASE='fap_data_key', DOMINIO='@fias.org.ec';
+const $=id=>document.getElementById(id);
+const db=supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY,{auth:{flowType:'pkce',detectSessionInUrl:true,persistSession:true}});
+let contratos=[], yo=null;
+
+function el(tag,props,...hijos){const e=document.createElement(tag);Object.assign(e,props||{});e.append(...hijos);return e;}
+function limpiar(c){c.textContent='';return c;}
+function fila(c,titulo,detalle,clase,etiqueta){
+  const a=el('div',null,titulo);if(detalle){a.append(el('small',{textContent:detalle}));}
+  c.append(el('div',{className:'fila'},a,el('span',{className:'b '+clase,textContent:etiqueta})));
+}
+
+/* ---- el mismo descifrado que usa el CLM (AES-256-GCM, clave por PBKDF2) ---- */
+async function descifrar(env,frase){
+  const b=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+  const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(frase),'PBKDF2',false,['deriveKey']);
+  const key=await crypto.subtle.deriveKey({name:'PBKDF2',salt:b(env.salt),iterations:env.iter||250000,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['decrypt']);
+  return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:b(env.iv)},key,b(env.ct))));
+}
+const fecha=v=>/^\d{4}-\d{2}-\d{2}$/.test(String(v||''))?String(v):null;
+const num=v=>{const n=Number(v);return v===null||v===undefined||v===''||isNaN(n)?null:Math.round(n*100)/100;};
+const txt=v=>{const t=String(v??'').trim();return t||null;};
+
+/* una fila del archivo → una fila de la tabla `contratos` */
+function aFila(c){
+  const tipo=txt(c.tipo);
+  return {
+    nro:String(c.nro).trim(), detalle:txt(c.detalle)||'(sin detalle)', area:txt(c.area)||'(sin área)', cat:txt(c.cat),
+    monto:num(c.monto)??0, monto_total:num(c.montoTotal),
+    inicio:fecha(c.inicio), firma:fecha(c.firma), fin:fecha(c.fin),
+    tipo:['Nuevo','Renovación'].includes(tipo)?tipo:null,
+    proveedor:txt(c.proveedor)||'(sin proveedor)', ac:txt(c.ac), correo:String(c.correo||'').trim().toLowerCase(),
+    carpeta:txt(c.carpeta), codigo_proceso:txt(c.codigoProceso), link:txt(c.link),
+    estado:c.cerrado?'Cerrado':'Activo', plazo:txt(c.plazo),
+    adenda:txt(c.adenda), tipo_adenda:txt(c.tipoAdenda), modificacion:txt(c.modificacion), firma_adenda:fecha(c.firmaAdenda),
+    fcierre:fecha(c.fcierre), liquidado:num(c.liquidado), saldo:num(c.saldo)
+  };
+}
+const anioDe=nro=>{const m=String(nro).match(/(\d{4})\D+\d+\s*$/);return m?m[1]:'sin año';};
+
+/* ---- paso 1: sesión ---- */
+async function entrar(){
+  const {error}=await db.auth.signInWithOAuth({provider:'azure',options:{scopes:'email',redirectTo:location.origin+location.pathname}});
+  if(error)$('sesion').textContent='No se pudo iniciar: '+error.message;
+}
+async function init(){
+  const {data:{session}}=await db.auth.getSession(), c=limpiar($('sesion'));
+  if(!session){c.append(el('p',{textContent:'Entra con tu cuenta Microsoft del FIAS.'}),el('button',{textContent:'Entrar con Microsoft',onclick:entrar}));return;}
+  const email=(session.user.email||'').toLowerCase();
+  const r=await db.from('personas').select('email,rol').eq('email',email);
+  yo=r.data&&r.data[0];
+  c.append(el('p',{textContent:'Entraste como '+email+(yo?' · rol '+yo.rol:'')}),
+    el('button',{className:'sec',textContent:'Salir',onclick:async()=>{await db.auth.signOut();location.replace(location.pathname);}}));
+  if(!yo||yo.rol!=='uo'){c.append(el('p',{className:'err',textContent:'Solo la unidad operativa puede importar. La base lo rechazaría de todas formas.'}));return;}
+  paso2();
+}
+
+/* ---- paso 2: leer el archivo de hoy ---- */
+function paso2(){
+  const c=limpiar($('paso2'));c.hidden=false;
+  c.append(el('h2',{textContent:'1 · Leer los contratos de hoy'}));
+  const frase=el('input',{type:'password',placeholder:'Frase de acceso (la misma del CLM)',autocomplete:'off'});
+  try{frase.value=localStorage.getItem(LS_FRASE)||'';}catch(e){}
+  const msg=el('p',{className:'muted'});
+  const b=el('button',{textContent:'Leer el archivo',onclick:async()=>{
+    b.disabled=true;msg.className='muted';msg.textContent='Leyendo…';
+    try{
+      const r=await fetch(ARCHIVO+'?v='+Date.now());if(!r.ok)throw new Error('no se pudo bajar el archivo (HTTP '+r.status+')');
+      const env=await r.json();
+      const lista=env&&env.fap_enc?await descifrar(env,frase.value.trim()).catch(()=>{throw new Error('la frase no abre el archivo')}):env;
+      if(!Array.isArray(lista)||!lista.length)throw new Error('el archivo no trae contratos');
+      try{localStorage.setItem(LS_FRASE,frase.value.trim());}catch(e){}
+      contratos=lista;revisar(env.generado);msg.textContent='';
+    }catch(e){msg.className='err';msg.textContent='No se pudo: '+e.message+'.';}
+    b.disabled=false;
+  }});
+  c.append(frase,el('div',{className:'acc'},b),msg);
+}
+
+/* ---- paso 3: revisar antes de subir ---- */
+function revisar(generado){
+  const c=limpiar($('paso3'));c.hidden=false;
+  c.append(el('h2',{textContent:'2 · Revisar antes de subir'}));
+  const porAnio={};contratos.forEach(x=>{const a=anioDe(x.nro);porAnio[a]=(porAnio[a]||0)+1;});
+  fila(c,'Contratos en el archivo: '+contratos.length,Object.entries(porAnio).sort().map(([a,n])=>a+': '+n).join(' · ')+(generado?' · publicado '+generado.replace('T',' ').slice(0,16)+' UTC':''),'si',String(contratos.length));
+  const repetidos=contratos.length-new Set(contratos.map(x=>String(x.nro).trim())).size;
+  if(repetidos)fila(c,'Números repetidos en el archivo',repetidos+' (se sube el último de cada uno)','av','revisar');
+  const filas=contratos.map(aFila);
+  const sinFecha=filas.filter(f=>!f.fin).length, sinTipo=filas.filter(f=>!f.tipo).length;
+  if(sinFecha)fila(c,'Contratos sin fecha de finalización',sinFecha+'. Se suben igual; no darán alerta de vencimiento.','av','revisar');
+  if(sinTipo)fila(c,'Contratos sin tipo «Nuevo» o «Renovación»',String(sinTipo),'av','revisar');
+
+  // Quién es cada administradora: el correo del contrato es lo que decide qué ve.
+  const porCorreo=new Map();
+  filas.forEach(f=>{const k=f.correo;if(!porCorreo.has(k))porCorreo.set(k,{ac:new Set(),n:0});const p=porCorreo.get(k);if(f.ac)p.ac.add(f.ac);p.n++;});
+  const fuera=[...porCorreo.keys()].filter(k=>!k.endsWith(DOMINIO));
+  fila(c,'Correos de administradoras distintos: '+porCorreo.size,'Cada uno es una cuenta que tendrá que existir en Microsoft.','si',String(porCorreo.size));
+  if(fuera.length)fila(c,'Correos que NO son del FIAS: '+fuera.length,fuera.map(k=>k+' ('+porCorreo.get(k).n+' contrato(s))').join(' · ')+'. Esas personas no podrían entrar con su cuenta del FIAS: corrige el correo en el Excel.','no','corregir');
+  const nombres=new Map();filas.forEach(f=>{if(f.ac){if(!nombres.has(f.ac))nombres.set(f.ac,new Set());nombres.get(f.ac).add(f.correo);}});
+  const dobles=[...nombres].filter(([,s])=>s.size>1);
+  if(dobles.length)fila(c,'Una misma persona con más de un correo',dobles.map(([n,s])=>n+': '+[...s].join(' / ')).join(' · '),'av','revisar');
+  window.__filas=filas;window.__porCorreo=porCorreo;
+
+  c.append(el('div',{className:'acc'},el('button',{textContent:'Subir '+new Set(filas.map(f=>f.nro)).size+' contratos a Supabase',onclick:subir}),
+    el('span',{className:'muted',textContent:'Si ya existen, se actualizan con lo del archivo.'})));
+}
+
+/* ---- paso 4: subir ---- */
+async function subir(ev){
+  const b=ev.currentTarget;b.disabled=true;
+  const c=limpiar($('paso4'));c.hidden=false;c.append(el('h2',{textContent:'3 · Subida'}));
+  const unicos=[...new Map(window.__filas.map(f=>[f.nro,f])).values()];
+  const estado=el('p',{className:'muted',textContent:'Subiendo…'});c.append(estado);
+  let subidos=0;const fallas=[];
+  for(let i=0;i<unicos.length;i+=50){
+    const lote=unicos.slice(i,i+50);
+    const r=await db.from('contratos').upsert(lote,{onConflict:'nro'});
+    if(!r.error){subidos+=lote.length;}
+    else for(const f of lote){   // para saber cuál falló, sin adivinar: de a uno
+      const u=await db.from('contratos').upsert(f,{onConflict:'nro'});
+      if(u.error)fallas.push(f.nro+': '+u.error.message);else subidos++;
+    }
+    estado.textContent='Subiendo… '+Math.min(i+50,unicos.length)+' de '+unicos.length;
+  }
+  estado.remove();
+  fila(c,'Contratos subidos: '+subidos+' de '+unicos.length,null,subidos===unicos.length?'si':'av',String(subidos));
+  if(fallas.length)fila(c,'No se pudieron subir '+fallas.length,fallas.join(' · '),'no','fallaron');
+  const v=await db.from('contratos').select('nro,anio');
+  if(!v.error){const por={};v.data.forEach(x=>{por[x.anio]=(por[x.anio]||0)+1;});
+    fila(c,'En la base ahora: '+v.data.length+' contratos',Object.entries(por).sort().map(([a,n])=>a+': '+n).join(' · '),'si','verificado');}
+  await personasSql(c);
+  b.disabled=false;
+}
+
+/* ---- el texto para dar de alta a las administradoras ---- */
+async function personasSql(c){
+  const ya=await db.from('personas').select('email');
+  const existentes=new Set((ya.data||[]).map(x=>x.email));
+  const nuevas=[...window.__porCorreo].filter(([k])=>k&&!existentes.has(k)&&k.endsWith(DOMINIO));
+  const q=s=>"'"+String(s).replace(/'/g,"''")+"'";
+  c.append(el('h2',{textContent:'4 · Dar de alta a las administradoras',style:'margin-top:14px'}));
+  if(!nuevas.length){c.append(el('p',{className:'muted',textContent:'No hay administradoras nuevas por agregar.'}));return;}
+  const sql="insert into public.personas (email, rol, nombre) values\n"+nuevas.map(([k,p])=>'  ('+q(k)+", 'ac', "+q([...p.ac][0]||'')+')').join(',\n')+"\non conflict (email) do nothing;";
+  c.append(el('p',{className:'muted',textContent:nuevas.length+' correos del FIAS que todavía no están en la lista. Copia este texto, pégalo en Supabase → SQL Editor y aprieta Run. «do nothing» deja intactos a quienes ya están (la unidad operativa no se toca).'}));
+  const t=el('textarea',{value:sql,readOnly:true});c.append(t);
+  const m=el('span',{className:'muted'});
+  c.append(el('div',{className:'acc'},el('button',{textContent:'Copiar el texto',onclick:async()=>{
+    try{await navigator.clipboard.writeText(sql);m.textContent='✓ Copiado';}catch(e){t.select();m.textContent='Selecciónalo y copia con Ctrl+C.';}}}),m));
+}
+
+init();
+}
+</script>
+</body>
+</html>
