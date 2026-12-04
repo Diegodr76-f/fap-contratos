@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Prueba de acceso · CLM FAP</title>
+<style>
+  /* Prueba del inicio de sesión con Microsoft y de las reglas de Supabase. No es una
+     pantalla del CLM: dice quién entró y qué le deja ver la base. Se retira cuando el CLM
+     nuevo tenga su propia entrada. La clave de abajo es la pública (publishable): está
+     hecha para ir en una página; lo que protege los datos son las reglas de la base. */
+  @font-face{font-family:'Titillium Web';font-weight:400;src:url(../instrumentos/fuentes/titillium-400.woff2) format('woff2')}
+  @font-face{font-family:'Titillium Web';font-weight:700;src:url(../instrumentos/fuentes/titillium-700.woff2) format('woff2')}
+  :root{--navy:#00249C;--ink:#0B153F;--bg:#F4F6FB;--line:#E3E6F0;--muted:#5F6576;--ok:#15703F;--okbg:#E7F6EE;--mal:#C0302F;--malbg:#FBE7E7}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 'Titillium Web',system-ui,sans-serif}
+  main{max-width:760px;margin:0 auto;padding:28px max(16px,5vw)}
+  h1{font-size:30px;line-height:1.1;margin:0 0 6px}.sub{color:var(--muted);margin:0 0 18px}
+  .card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin-bottom:14px}
+  button{font:inherit;font-weight:700;border:0;border-radius:10px;padding:12px 20px;background:var(--navy);color:#fff;cursor:pointer;min-height:44px}
+  button.sec{background:#fff;color:var(--ink);border:1px solid var(--line)}
+  button:focus-visible{outline:2px solid var(--navy);outline-offset:2px}
+  .fila{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 14px;padding:9px 0;border-bottom:1px solid var(--line)}
+  .fila:last-child{border-bottom:0}
+  .fila small{display:block;color:var(--muted)}
+  .si,.no{font-weight:700;white-space:nowrap;align-self:start;border-radius:99px;padding:2px 12px;font-size:14px}
+  .si{background:var(--okbg);color:var(--ok)}.no{background:var(--malbg);color:var(--mal)}
+  .err{color:var(--mal);font-weight:700}
+  code{overflow-wrap:anywhere}
+</style>
+</head>
+<body>
+<main>
+  <h1>Prueba de acceso</h1>
+  <p class="sub">Entra con tu cuenta Microsoft del FIAS y mira qué te deja ver la base.</p>
+  <div class="card" id="estado">Cargando…</div>
+  <div class="card" id="pruebas" hidden></div>
+</main>
+<script src="../clm/vendor/supabase.js"></script>
+<script>
+{
+const SUPABASE_URL='https://ydbjbrxfejcvtlhcslza.supabase.co';
+const SUPABASE_PUBLISHABLE_KEY='sb_publishable_V4aHNDinxcKd66h1DbjJjg_rZvjznGJ';
+const $=id=>document.getElementById(id);
+const db=supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY,{auth:{flowType:'pkce',detectSessionInUrl:true,persistSession:true}});
+const texto=(el,t)=>{el.textContent=t;};
+function fila(contenedor,titulo,detalle,bien,etiqueta){
+  const f=document.createElement('div');f.className='fila';
+  const a=document.createElement('div');a.append(titulo);
+  if(detalle){const s=document.createElement('small');s.textContent=detalle;a.append(s);}
+  const b=document.createElement('span');b.className=bien?'si':'no';b.textContent=etiqueta||(bien?'bien':'revisar');
+  f.append(a,b);contenedor.append(f);
+}
+function boton(t,fn,sec){const b=document.createElement('button');b.textContent=t;if(sec)b.className='sec';b.onclick=fn;return b;}
+
+async function entrar(){
+  const {error}=await db.auth.signInWithOAuth({provider:'azure',options:{scopes:'email',redirectTo:location.origin+location.pathname}});
+  if(error){texto($('estado'),'No se pudo iniciar: '+error.message);$('estado').className='card err';}
+}
+async function salir(){await db.auth.signOut();location.replace(location.pathname);}
+
+async function probar(session){
+  const email=(session.user.email||'').toLowerCase();
+  const est=$('estado');est.className='card';est.textContent='';
+  const p=document.createElement('p');p.style.margin='0 0 10px';
+  p.append('Entraste como ');const c=document.createElement('code');c.textContent=email||'(Microsoft no entregó un correo)';p.append(c);
+  est.append(p);est.append(boton('Salir',salir,true));
+  const box=$('pruebas');box.hidden=false;box.textContent='';
+  const h=document.createElement('h2');h.textContent='Lo que la base te deja hacer';h.style.cssText='font-size:18px;margin:0 0 6px';box.append(h);
+
+  if(!email){fila(box,'Microsoft no entregó tu correo','Falta la notificación opcional «email» en Entra (Configuración de tokens).',false,'falta');return;}
+  const yo=await db.from('personas').select('email,rol,nombre');
+  if(yo.error){fila(box,'Leer tu rol',yo.error.message,false);}
+  else if(!yo.data.length){fila(box,'Tu rol','No estás en la lista de personas: entras, pero no ves nada. Es lo correcto para una cuenta que no es de la unidad operativa ni administradora.',true,'sin rol');}
+  else fila(box,'Tu rol: '+yo.data.find(x=>x.email===email)?.rol,'Correo reconocido por la base: coincide con el de tu cuenta Microsoft.',true,yo.data.find(x=>x.email===email)?.rol||'?');
+
+  const con=await db.from('contratos').select('nro,detalle,correo').order('nro');
+  if(con.error)fila(box,'Contratos que ves',con.error.message,false);
+  else{
+    const lista=con.data.map(x=>x.nro).join(', ')||'(ninguno)';
+    fila(box,'Contratos que ves: '+con.data.length,lista,true,String(con.data.length));
+    const ajenos=con.data.filter(x=>x.correo!==email);
+    const esUo=(yo.data||[]).some(x=>x.email===email&&x.rol==='uo');
+    if(!esUo)fila(box,'Contratos de otras personas entre los que ves: '+ajenos.length,ajenos.length?ajenos.map(x=>x.nro).join(', '):'Ninguno. Así debe ser para una administradora.',!ajenos.length,ajenos.length?'FUGA':'ninguno');
+  }
+  const ob=await db.from('obligaciones').select('id,contrato_nro,cumplida');
+  if(!ob.error)fila(box,'Obligaciones que ves: '+ob.data.length,[...new Set(ob.data.map(x=>x.contrato_nro))].join(', '),true,String(ob.data.length));
+
+  // Lo que NO debe poder hacer una administradora: cambiar el monto de su contrato.
+  const mio=(con.data||[]).find(x=>x.correo===email);
+  if(mio){
+    const up=await db.from('contratos').update({monto:1}).eq('nro',mio.nro).select();
+    const cambio=!up.error&&up.data&&up.data.length>0;
+    fila(box,'Intentar cambiar el monto de '+mio.nro,cambio?'¡LO CAMBIÓ! Hay que revisar las reglas ahora.':'La base lo rechazó, como debe ser para una administradora.',!cambio,cambio?'PELIGRO':'bloqueado');
+    const ins=await db.from('contratos').insert({nro:'FIAS-FAP-PRUEBA-999',detalle:'x',area:'x',monto:1,proveedor:'x',correo:email}).select();
+    fila(box,'Intentar registrar un contrato',!ins.error?'¡LO REGISTRÓ! Hay que revisar las reglas ahora.':'La base lo rechazó, como debe ser.',!!ins.error,!ins.error?'PELIGRO':'bloqueado');
+    if(!ins.error)await db.from('contratos').delete().eq('nro','FIAS-FAP-PRUEBA-999');
+  }
+  const ob1=(ob.data||[]).find(x=>!x.cumplida);
+  if(ob1){
+    const m=await db.from('obligaciones').update({cumplida:true}).eq('id',ob1.id).select();
+    const bien=!m.error&&m.data&&m.data.length===1;
+    fila(box,'Marcar una obligación tuya como cumplida',bien?'Se pudo. Se desmarca enseguida para dejarla como estaba.':(m.error?m.error.message:'La base no lo permitió.'),bien,bien?'se pudo':'no se pudo');
+    if(bien)await db.from('obligaciones').update({cumplida:false}).eq('id',ob1.id);
+  }
+}
+
+(async()=>{
+  const {data:{session},error}=await db.auth.getSession();
+  const est=$('estado');
+  if(error){texto(est,'Error: '+error.message);est.className='card err';return;}
+  if(session){probar(session);return;}
+  est.textContent='';
+  const p=document.createElement('p');p.style.margin='0 0 12px';p.textContent='Todavía no has entrado.';
+  est.append(p,boton('Entrar con Microsoft',entrar));
+})();
+}
+</script>
+</body>
+</html>
