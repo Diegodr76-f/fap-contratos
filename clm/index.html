@@ -492,6 +492,66 @@
 // (subida de documentos a revisión de la Unidad Operativa).
 var FLOW_DOCS_URL = 'https://default5e23e4af237d4d97bf6edca8080157.87.environment.api.powerplatform.com:443/powerautomate/automations/direct/cu/08/workflows/d9ab249ef28a41c69d9bb7a5ee32a00e/triggers/manual/paths/invoke?api-version=1&sp=%2Ftriggers%2Fmanual%2Frun&sv=1.0&sig=fhmL_aMEe5PETXXKDZuiYMg47xFWoa0RygIxFWFzCwI';
 var DATA_URL = '../crm/contratos_export.json';
+
+/* ================= FUENTE: SUPABASE =================
+   Interruptor mientras se prueba: «?fuente=supabase» lo prende en este navegador y
+   «?fuente=excel» lo apaga. Sin él, el CLM sigue con el archivo cifrado del robot.
+   En Supabase se entra con la cuenta Microsoft del FIAS, y lo que llega lo decide la
+   base con sus reglas (supabase/01_tablas_y_reglas.sql), no esta página: a cada
+   administradora solo le entrega sus contratos. La clave es la pública (publishable). */
+const SB_URL='https://ydbjbrxfejcvtlhcslza.supabase.co', SB_KEY='sb_publishable_V4aHNDinxcKd66h1DbjJjg_rZvjznGJ';
+const FUENTE_SB=(()=>{const q=location.search;try{
+  if(/[?&]fuente=supabase\b/.test(q))localStorage.setItem("fap_fuente","supabase");
+  if(/[?&]fuente=excel\b/.test(q))localStorage.removeItem("fap_fuente");
+  return localStorage.getItem("fap_fuente")==="supabase";}catch(e){return /[?&]fuente=supabase\b/.test(q);}})();
+let sb=null;
+async function clienteSb(){
+  if(!window.supabase)await new Promise((ok,mal)=>{const t=document.createElement("script");t.src="vendor/supabase.js";
+    t.onload=ok;t.onerror=()=>mal(new Error("no cargó el conector de la base"));document.head.appendChild(t);});
+  return sb||(sb=window.supabase.createClient(SB_URL,SB_KEY,{auth:{flowType:"pkce",detectSessionInUrl:true,persistSession:true}}));
+}
+// Una fila de la tabla `contratos`, en la forma del archivo del robot: todo lo demás del CLM no cambia.
+function deSupabase(r){const n=v=>v==null?null:Number(v);return {nro:r.nro,detalle:r.detalle||"",area:r.area||"",cat:r.cat||"",
+  monto:Number(r.monto)||0,montoTotal:n(r.monto_total),cerrado:r.estado==="Cerrado",inicio:r.inicio,firma:r.firma,fin:r.fin,
+  tipo:r.tipo||"",proveedor:r.proveedor||"",plazo:r.plazo,adenda:r.adenda||"",tipoAdenda:r.tipo_adenda,modificacion:r.modificacion,
+  firmaAdenda:r.firma_adenda,ac:r.ac||"",correo:r.correo||"",link:r.link,fcierre:r.fcierre,liquidado:n(r.liquidado),saldo:n(r.saldo),
+  carpeta:r.carpeta,codigoProceso:r.codigo_proceso};}
+async function bootSupabase(){
+  const db=await clienteSb();
+  const {data:{session}}=await db.auth.getSession();
+  if(/[?&]code=/.test(location.search))history.replaceState(null,"",location.pathname+location.hash);   // la vuelta de Microsoft
+  if(!session){setSes(null);dataSource={label:"Base nueva · sin sesión",live:true};return;}
+  const correo=String(session.user.email||"").toLowerCase();
+  const [p,c]=await Promise.all([db.from("personas").select("rol,nombre").eq("email",correo),db.from("contratos").select("*")]);
+  if(c.error)throw new Error(c.error.message);
+  CONTRACTS=(c.data||[]).map(deSupabase);
+  dataSource={label:`Base nueva · ${CONTRACTS.length} contratos`,live:true};
+  const yo=p.data&&p.data[0];
+  if(!yo){setSes({rol:"ac",user:correo,correo,sinRol:true});return;}
+  // El nombre con que la AC figura en sus contratos (el más repetido): lo usan la bitácora y las calificaciones.
+  const veces={};CONTRACTS.forEach(x=>{if(x.correo===correo&&x.ac)veces[x.ac]=(veces[x.ac]||0)+1;});
+  const nombre=Object.keys(veces).sort((a,b)=>veces[b]-veces[a])[0]||yo.nombre||correo;
+  setSes(yo.rol==="uo"?{rol:"uo",user:yo.nombre||correo,correo}:{rol:"ac",user:nombre,correo});
+}
+async function entrarMicrosoft(b){
+  if(b){b.disabled=true;b.textContent="Abriendo Microsoft…";}
+  try{const {error}=await (await clienteSb()).auth.signInWithOAuth({provider:"azure",options:{scopes:"email",redirectTo:location.origin+location.pathname}});
+    if(error)throw error;}
+  catch(e){toast("No se pudo abrir Microsoft: "+(e.message||e));if(b){b.disabled=false;b.textContent="Entrar con Microsoft";}}
+}
+function renderLoginMS(){
+  $("#app").innerHTML=`
+  <div class="login-shell">
+    <div class="login-card up">
+      <div class="login-brand"><div class="logo">FAP</div><div><div class="t">CLM · FAP</div><div class="s">Fondo de Áreas Protegidas</div></div></div>
+      <h1>Entra con tu cuenta del FIAS</h1>
+      <p class="lead">La misma con la que abres tu correo. Cada administradora ve sus contratos; la unidad operativa, todos.</p>
+      <button class="btn block" id="enterMS">Entrar con Microsoft</button>
+      <div class="note" style="margin-top:14px">Estás en la base nueva. Para volver al CLM de siempre: <a href="?fuente=excel">usar el archivo de siempre</a>.</div>
+    </div>
+  </div>`;
+  $("#enterMS").onclick=e=>entrarMicrosoft(e.currentTarget);
+}
 var TPL_PATH = '../crm/plantillas/';
 
 /* ================= CIFRADO DE DATOS (WebCrypto) =================
@@ -785,7 +845,7 @@ function misContratos(){   // los de esta sesión, de todos los años
   if(!SES)return [];
   if(SES.rol==="uo")return CONTRACTS;
   if(SES.rol==="area")return CONTRACTS.filter(c=>c.area===SES.user);
-  return CONTRACTS.filter(c=>c.ac===SES.user);
+  return CONTRACTS.filter(c=>SES.correo?c.correo===SES.correo:c.ac===SES.user);
 }
 /* Cada año es un apartado, como las hojas «2026», «2027» del Excel maestro (el robot
    las lee todas). El año sale del número (FIAS-FAP-2027-001) o, si no lo trae, de la
@@ -930,7 +990,7 @@ function render(){
   </div>`;
   app.querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>go(b.dataset.go));
   app.querySelectorAll("[data-anio]").forEach(b=>b.onclick=()=>{ST.anio=+b.dataset.anio;render();});
-  $("#logout").onclick=()=>{setSes(null);location.hash="";render();};
+  $("#logout").onclick=async()=>{if(FUENTE_SB&&sb)await sb.auth.signOut().catch(()=>{});setSes(null);location.hash="";render();};
   // En el celular el menú es una fila que se desliza: la sección abierta se trae
   // a la vista, para que no quede escondida al fondo de la fila.
   const side=$("aside.side",app),on=$(".navitem.on",app);
@@ -1000,6 +1060,7 @@ const ULTIMO_LS="fap_clm_ultimo";
 function leerUltimo(){try{const o=JSON.parse(localStorage.getItem(ULTIMO_LS)||"null");return o&&o.rol&&o.user?o:null;}catch(e){return null;}}
 function guardarUltimo(v){try{localStorage.setItem(ULTIMO_LS,JSON.stringify(v));}catch(e){}}
 function renderLogin(){
+  if(FUENTE_SB){renderLoginMS();return;}
   const acs=[...new Set(CONTRACTS.map(c=>c.ac).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
   const areas=[...new Set(CONTRACTS.map(c=>c.area).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
   // Solo se preselecciona si esa persona sigue en la base: si no, la lista manda.
@@ -1153,6 +1214,7 @@ async function abrirRegistro(pedido){
   try{
     const r=await pedido;
     if(r.estado!=="ok"){REG={estado:r.estado,porNro:{},generado:null};return;}
+    if(FUENTE_SB&&fapIsEnc(r.env)&&!fapLeerClave()){REG={estado:"falla",porNro:{},generado:null};return;}
     const data=await fapMaybe(r.env);
     if(!Array.isArray(data))throw new Error("formato");
     REG={estado:"ok",porNro:indexaRegistro(data),generado:(r.env&&!Array.isArray(r.env)&&r.env.generado)||null};
@@ -2450,7 +2512,7 @@ const CSV_CALIF_ENC=["Nro. Contrato","Nombre Proveedor","Área Protegida","Categ
    correo (plan/FLUJO_CALIFICACIONES.md). Si no hay señal queda pendiente en este
    navegador y se reintenta cada vez que se abre el CLM: no se pierde. */
 var FLOW_CALIF_URL = 'https://default5e23e4af237d4d97bf6edca8080157.87.environment.api.powerplatform.com:443/powerautomate/automations/direct/cu/26/workflows/73fbb2f6558b4ae7986ff3c47fe92906/triggers/manual/paths/invoke?api-version=1&sp=%2Ftriggers%2Fmanual%2Frun&sv=1.0&sig=KQlUxhFYqW0ACb4KseA60bkEkB1s1-FqKsMLX48h0AU';   // el flujo que agrega la fila al Registro (como FLOW_DOCS_URL, lleva su firma)
-function puedeCalificar(c){return !!(SES&&SES.rol==="ac"&&c.ac&&c.ac===SES.user);}
+function puedeCalificar(c){return !!(SES&&SES.rol==="ac"&&(SES.correo?c.correo===SES.correo:(c.ac&&c.ac===SES.user)));}
 function quienCalifica(c){return `La califica ${c.ac?c.ac+", ":""}la AC del contrato, desde su entrada.`;}
 // Lo que viaja al flujo: una fila del Registro. Los nombres de las columnas de la
 // tabla están en CSV_CALIF_ENC; el flujo pone cada campo en la suya. Un aporte que
@@ -3371,37 +3433,43 @@ function vFrame(src,notice){
 loadCLM();
 async function boot(){
   const pedido=pedirRegistro();   // en paralelo con la base: no la espera ni la frena
-  try{
-    // Con señal mala el fetch puede quedarse colgado minutos sin fallar. A los 20 s
-    // se abandona y se entra con la copia embebida, diciéndolo en la píldora.
-    // El reloj corre solo durante la descarga: no mientras se escribe la frase.
-    const ctl=window.AbortController?new AbortController():null;
-    const reloj=setTimeout(()=>{if(ctl)ctl.abort();},20000);
-    let env;
+  if(FUENTE_SB){
+    try{await bootSupabase();}
+    catch(e){setSes(null);dataSource={label:"Base nueva · no se pudo leer",live:false};setTimeout(()=>toast("No se pudo leer la base: "+(e.message||e)),400);}
+  }else{
     try{
-      // «no-cache», no «no-store»: se pregunta siempre si hay base nueva, pero si el
-      // robot no publicó otra desde la última vez llega un 304 y no se bajan 160 KB.
-      const r=await fetch(DATA_URL,{cache:"no-cache",signal:ctl?ctl.signal:undefined});
-      if(!r.ok)throw new Error("HTTP "+r.status);
-      env=await r.json();
-    }finally{clearTimeout(reloj);}
-    const generado=(env&&!Array.isArray(env)&&env.generado)||null;   // lo escribe el robot, fuera del cifrado
-    const data=await fapMaybe(env);
-    if(Array.isArray(data)&&data.length){
-      CONTRACTS=data;
-      dataSource={label:`Base viva · ${data.length} contratos`,live:true,edad:edadBase(generado)};
-    }
-  }catch(e){}
-  if(!CONTRACTS.length){
-    try{
-      const seed=await fapMaybe(JSON.parse(document.getElementById("seed-data").textContent));
-      if(Array.isArray(seed)&&seed.length){
-        CONTRACTS=seed;
-        dataSource={label:`Copia embebida · ${seed.length} contratos`,live:false};
+      // Con señal mala el fetch puede quedarse colgado minutos sin fallar. A los 20 s
+      // se abandona y se entra con la copia embebida, diciéndolo en la píldora.
+      // El reloj corre solo durante la descarga: no mientras se escribe la frase.
+      const ctl=window.AbortController?new AbortController():null;
+      const reloj=setTimeout(()=>{if(ctl)ctl.abort();},20000);
+      let env;
+      try{
+        // «no-cache», no «no-store»: se pregunta siempre si hay base nueva, pero si el
+        // robot no publicó otra desde la última vez llega un 304 y no se bajan 160 KB.
+        const r=await fetch(DATA_URL,{cache:"no-cache",signal:ctl?ctl.signal:undefined});
+        if(!r.ok)throw new Error("HTTP "+r.status);
+        env=await r.json();
+      }finally{clearTimeout(reloj);}
+      const generado=(env&&!Array.isArray(env)&&env.generado)||null;   // lo escribe el robot, fuera del cifrado
+      const data=await fapMaybe(env);
+      if(Array.isArray(data)&&data.length){
+        CONTRACTS=data;
+        dataSource={label:`Base viva · ${data.length} contratos`,live:true,edad:edadBase(generado)};
       }
-    }catch(e2){}
+    }catch(e){}
+    if(!CONTRACTS.length){
+      try{
+        const seed=await fapMaybe(JSON.parse(document.getElementById("seed-data").textContent));
+        if(Array.isArray(seed)&&seed.length){
+          CONTRACTS=seed;
+          dataSource={label:`Copia embebida · ${seed.length} contratos`,live:false};
+        }
+      }catch(e2){}
+    }
   }
-  if(!CONTRACTS.length)dataSource={label:"Sin datos disponibles",live:false};
+  if(!CONTRACTS.length&&!FUENTE_SB)dataSource={label:"Sin datos disponibles",live:false};
+  if(SES&&SES.sinRol)setTimeout(()=>toast("Tu cuenta entró, pero no está en la lista de administradoras: no tiene contratos asignados."),600);
   canonAreas(CONTRACTS);   // unifica las variantes de escritura del área protegida
   // El registro de calificaciones se espera un momento, no más: con señal floja la
   // primera pantalla no puede quedarse esperando un archivo secundario. Si llega

@@ -794,6 +794,24 @@ Excel a mano, lee las hojas igual que el robot.
 Lo prueban la sección 6 de `probar_robot.py` y la 32 de `probar_clm.js`. El plan completo de 2027
 (registrar subiendo el PDF, base de datos, quién ve qué) está en `plan/PLAN_CLM_2027.md`.
 
+## La base nueva: Supabase (en prueba)
+
+Los contratos están también en Supabase (`supabase/`: tablas, reglas, su prueba con personas
+inventadas, y `importar/` para pasarlos desde el archivo del robot). **Quién ve qué lo deciden
+las reglas de la base, no las páginas**: la UO (3 correos en `personas`) ve y corrige todo; una
+administradora ve solo los contratos cuyo `correo` es el de su cuenta Microsoft y solo marca
+cumplidas sus obligaciones; sin sesión, nada. Cualquier cambio a `01_tablas_y_reglas.sql` se
+prueba corriendo `02_prueba_de_reglas.sql`, que tiene que terminar en «TODAS LAS REGLAS FUNCIONAN».
+
+El CLM lee de Supabase **solo con el interruptor** (`FUENTE_SB`): `?fuente=supabase` lo prende en
+ese navegador y `?fuente=excel` lo apaga. Prendido, se entra con Microsoft (`renderLoginMS()`,
+`bootSupabase()`), `deSupabase()` devuelve cada fila con los nombres del archivo del robot —el
+resto del CLM no cambia— y la AC se reconoce por `SES.correo`, no por el nombre (en el Excel un
+mismo nombre se escribe de varias formas): lo usan `misContratos()` y `puedeCalificar()`. El
+registro de calificaciones no pide la frase en ese modo; si no la hay guardada, se pausa.
+Sección 33 de `probar_clm.js`. La clave de Supabase en las páginas es la **pública**
+(`sb_publishable_…`): está hecha para eso; la llave secreta no va nunca en el repositorio.
+
 ## Datos de contratos
 
 **Nunca publiques datos de contratos en claro.** El sitio es público y estático:
