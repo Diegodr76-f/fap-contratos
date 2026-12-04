@@ -93,6 +93,7 @@ function nuevoDom(lista,ses,op){
         return Promise.resolve({ok:true,json:()=>Promise.resolve(JSON.parse(datos))});
       };
       win.scrollTo=()=>{}; win.alert=()=>{};
+      if(op.antes)op.antes(win);   // para poner, p. ej., un Supabase de mentira
       win._confirmas=0; win._responde=op.confirma===undefined?true:op.confirma;
       win.confirm=()=>{ win._confirmas++; return win._responde; };
     }});
@@ -1537,6 +1538,62 @@ seccion('32 · Cada año es un apartado, como las hojas del Excel');
   // Una AC ve solo los años en los que tiene contratos.
   const wa=await listo(nuevoDom(lista,{rol:'ac',user:'Rosa Díaz'}));
   ok(!wa.document.querySelector('.anios') && wa.myContracts().length===1,'una AC con contratos de un solo año no ve pestañas',wa.myContracts().length);
+}
+
+// ---------------------------------------------------------------- 33
+seccion('33 · La base nueva: se entra con Microsoft y la base decide qué contratos llegan');
+{
+  // Un Supabase de mentira que imita las reglas de supabase/01_tablas_y_reglas.sql:
+  // la UO recibe todo, una AC solo lo suyo, una cuenta sin rol nada.
+  const filas=[
+    {nro:'FIAS-FAP-2027-001',detalle:'Combustible',area:'PN Cotopaxi',cat:'Combustible',monto:1000,monto_total:1200,estado:'Activo',inicio:'2027-02-01',firma:'2027-01-20',fin:'2027-12-31',tipo:'Nuevo',proveedor:'Servitec',plazo:'334',adenda:'Sí',tipo_adenda:'Aumento del valor de contrato',modificacion:null,firma_adenda:null,ac:'Ana Pérez',correo:'ana@fias.org.ec',link:null,fcierre:null,liquidado:null,saldo:null,carpeta:'9',codigo_proceso:'PNC-2027-001'},
+    {nro:'FIAS-FAP-2027-002',detalle:'Internet',area:'PN Cotopaxi',cat:'Internet',monto:500,monto_total:null,estado:'Cerrado',inicio:'2027-02-01',firma:'2027-01-20',fin:'2027-12-31',tipo:'Renovación',proveedor:'Net',plazo:null,adenda:'No',tipo_adenda:null,modificacion:null,firma_adenda:null,ac:'Ana  Perez',correo:'ana@fias.org.ec',link:null,fcierre:'2027-12-31',liquidado:450,saldo:50,carpeta:null,codigo_proceso:null},
+    {nro:'FIAS-FAP-2027-003',detalle:'Limpieza',area:'RE Antisana',cat:'Mantenimiento',monto:800,monto_total:null,estado:'Activo',inicio:'2027-02-01',firma:'2027-01-20',fin:'2027-12-31',tipo:'Nuevo',proveedor:'Limpio',plazo:null,adenda:'No',tipo_adenda:null,modificacion:null,firma_adenda:null,ac:'Rosa Díaz',correo:'rosa@fias.org.ec',link:null,fcierre:null,liquidado:null,saldo:null,carpeta:null,codigo_proceso:null}];
+  const personas={'uo@fias.org.ec':{rol:'uo',nombre:'Coordinación FAP'},'ana@fias.org.ec':{rol:'ac',nombre:'Ana'},'rosa@fias.org.ec':{rol:'ac',nombre:'Rosa'}};
+  const falso=(correo,anota)=>({createClient:()=>({
+    auth:{getSession:async()=>({data:{session:correo?{user:{email:correo}}:null}}),
+          signInWithOAuth:async o=>{anota.push(o);return {error:null};},signOut:async()=>{anota.push('salir');}},
+    from:t=>({select:()=>{
+      const yo=personas[correo];
+      const ver=t==='personas'?[]:filas.filter(f=>yo&&(yo.rol==='uo'||f.correo===correo));
+      const q=Promise.resolve({data:ver,error:null});
+      q.eq=(k,v)=>Promise.resolve({data:t==='personas'&&personas[v]?[personas[v]]:[],error:null});
+      return q;}})})});
+  const abrir=async(correo,op)=>{
+    const anota=[];
+    const w=nuevoDom([],false,Object.assign({ls:{fap_fuente:'supabase'},antes:win=>{win.supabase=falso(correo,anota);}},op||{}));
+    for(let i=0;i<100&&!w.document.querySelector('#enterMS,.navitem');i++)await pausa(10);
+    await pausa(30);
+    w._anota=anota;return w;
+  };
+
+  const w0=await abrir(null);
+  ok(!!w0.document.querySelector('#enterMS') && !w0.document.querySelector('#selac'),'sin sesión: «Entrar con Microsoft», y ya no la lista para elegir a mano quién se es');
+  ok(!w0.document.querySelector('form input[type=password]'),'y no pide la frase compartida');
+  w0.document.querySelector('#enterMS').click(); await pausa(20);
+  ok(w0._anota[0]&&w0._anota[0].provider==='azure'&&w0._anota[0].options.scopes==='email','el botón va a Microsoft pidiendo el correo',JSON.stringify(w0._anota[0]));
+
+  const wa=await abrir('ana@fias.org.ec',{registro:{fap_enc:1,salt:'',iv:'',ct:''}});
+  const ses=wa.eval('SES');
+  ok(ses.rol==='ac'&&ses.correo==='ana@fias.org.ec'&&ses.user==='Ana Pérez','una AC entra con su correo y el nombre con que figura en sus contratos',JSON.stringify(ses));
+  ok(wa.myContracts().length===2&&wa.myContracts().every(c=>c.correo==='ana@fias.org.ec'),'ve sus 2 contratos y ninguno de otra',wa.myContracts().length);
+  ok(wa.puedeCalificar(wa.eval('CONTRACTS[1]')),'un contrato suyo con el nombre escrito distinto («Ana  Perez») sigue siendo suyo: se reconoce por el correo');
+  const c1=wa.eval('CONTRACTS[0]'),c2=wa.eval('CONTRACTS[1]');
+  ok(c1.montoTotal===1200&&c1.codigoProceso==='PNC-2027-001'&&c1.carpeta==='9'&&c1.tipoAdenda==='Aumento del valor de contrato','las columnas de la base vuelven con los nombres que usa el CLM');
+  ok(c2.cerrado===true&&c2.liquidado===450&&c2.saldo===50,'«Cerrado» y la liquidación llegan bien');
+  ok(wa.eval('REG.estado')==='falla'&&!wa.document.querySelector('form input[type=password]'),'el registro de calificaciones no pide la frase: se pausa, como cuando no se puede leer');
+  ok(/Base nueva · 2 contratos/.test(wa.document.body.textContent),'la píldora dice que es la base nueva');
+
+  const wu=await abrir('uo@fias.org.ec');
+  ok(wu.eval('SES').rol==='uo'&&wu.myContracts().length===3,'la unidad operativa ve los 3',wu.myContracts().length);
+  wu.document.getElementById('logout').click(); await pausa(30);
+  ok(wu._anota.includes('salir')&&!!wu.document.querySelector('#enterMS'),'«Salir» cierra la sesión de Microsoft y vuelve a la entrada');
+
+  const wx=await abrir('nadie@fias.org.ec');
+  ok(wx.eval('SES').sinRol&&wx.myContracts().length===0,'una cuenta del FIAS sin rol entra y no ve nada');
+
+  const we=await abrir('ana@fias.org.ec',{hash:'?fuente=excel'});
+  ok(!we.eval('FUENTE_SB')&&we.localStorage.getItem('fap_fuente')===null,'«?fuente=excel» apaga el interruptor y vuelve al archivo de siempre');
 }
 
 console.log('\n'+(fallos?`✗ ${fallos} de ${pruebas} comprobaciones fallaron`:`✓ ${pruebas} comprobaciones, todo bien`));
