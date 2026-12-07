@@ -31,6 +31,10 @@ jobs:
           # Opcional. Otra frase, solo para el Generador de Instrumentos: sin ella
           # los datos de los proveedores (RUC, cédula) ni se leen.
           PROVEEDORES_KEY: ${{ secrets.PROVEEDORES_KEY }}
+          # Opcional. La copia a Supabase (la base nueva): sin la llave, no se intenta.
+          # La llave secreta salta las reglas de la base: solo vive aquí, en los secretos.
+          SUPABASE_URL: https://ydbjbrxfejcvtlhcslza.supabase.co
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
         run: python scripts/actualizar_datos.py
 
       - name: Publicar cambios (solo si hay datos nuevos)
@@ -44,3 +48,12 @@ jobs:
           [ -f instrumentos/proveedores_export.json ] && git add instrumentos/proveedores_export.json || true
           git diff --cached --quiet || git commit -m "Actualización automática de contratos"
           git push
+
+      # Va después de publicar: si Supabase falló, el CLM de siempre ya se actualizó;
+      # este paso solo queda en rojo para que GitHub avise por correo.
+      - name: Avisar si la copia a Supabase falló
+        run: |
+          if [ -f "$RUNNER_TEMP/supabase_fallo" ]; then
+            echo "La copia a Supabase falló (el archivo de siempre sí se publicó). Mira el AVISO del paso del robot."
+            exit 1
+          fi

@@ -110,11 +110,24 @@ class Silencioso(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a):
         pass
 
+class SupabaseFalso(http.server.BaseHTTPRequestHandler):
+    """Hace de Supabase: anota lo que le llega y responde lo que se le pida."""
+    recibido, responde = [], (201, b"")
+    def do_POST(self):
+        cuerpo = self.rfile.read(int(self.headers.get("Content-Length") or 0))
+        SupabaseFalso.recibido.append((self.path, dict(self.headers), json.loads(cuerpo or b"null")))
+        codigo, texto = SupabaseFalso.responde
+        self.send_response(codigo); self.send_header("Content-Type", "application/json"); self.end_headers()
+        self.wfile.write(texto)
+    def log_message(self, *a):
+        pass
+
 ULTIMA = {}   # lo que dejó la última corrida que no cabe en la tupla: la ruta de los proveedores
 
-def correr(wb, tmp, frase_prov=None):
+def correr(wb, tmp, frase_prov=None, supa=None):
     """Corre el robot contra ese Excel. Devuelve (salida, contratos, registro o None).
-    Con frase_prov, como si existiera el secreto PROVEEDORES_KEY."""
+    Con frase_prov, como si existiera el secreto PROVEEDORES_KEY. Con supa=(url, llave),
+    como si existieran los secretos de Supabase."""
     servir = os.path.join(tmp, "servir"); trabajo = os.path.join(tmp, "trabajo")
     for d in (servir, trabajo):
         shutil.rmtree(d, ignore_errors=True); os.makedirs(d)
@@ -130,6 +143,11 @@ def correr(wb, tmp, frase_prov=None):
         env.update({"DATA_KEY": CLAVE, "EXCEL_URL": f"http://127.0.0.1:{srv.server_address[1]}/maestro.xlsx",
                     "NO_PROXY": "127.0.0.1,localhost", "no_proxy": "127.0.0.1,localhost"})
         env.pop("PROVEEDORES_KEY", None)
+        for k in ("SUPABASE_URL", "SUPABASE_SECRET_KEY"):
+            env.pop(k, None)
+        env["RUNNER_TEMP"] = trabajo
+        if supa:
+            env["SUPABASE_URL"], env["SUPABASE_SECRET_KEY"] = supa
         if frase_prov is not None:
             env["PROVEEDORES_KEY"] = frase_prov
         p = subprocess.run([sys.executable, ROBOT], cwd=trabajo, env=env, capture_output=True, text=True, timeout=120)
@@ -141,6 +159,7 @@ def correr(wb, tmp, frase_prov=None):
         return salida, None, None
     contratos, _ = descifrar(os.path.join(trabajo, "crm", "contratos_export.json"))
     ULTIMA["proveedores"] = os.path.join(trabajo, "instrumentos", "proveedores_export.json")
+    ULTIMA["marca_supabase"] = os.path.exists(os.path.join(trabajo, "supabase_fallo"))
     reg = os.path.join(trabajo, "crm", "calificaciones_export.json")
     return salida, contratos, (descifrar(reg)[0] if os.path.exists(reg) else None)
 
@@ -361,6 +380,48 @@ try:
     wb = libro(); wb["2026"].title = "Contratos"
     salida, con, _ = correr(wb, tmp)
     ok(con is None and "ninguna hoja con nombre de año" in salida, "sin ninguna hoja de año no se publica nada")
+
+    # ------------------------------------------------------------ 7
+    seccion("7 · La copia a Supabase: solo con la llave, sin datos en el registro y sin frenar lo de siempre")
+    sb = http.server.ThreadingHTTPServer(("127.0.0.1", 0), SupabaseFalso)
+    threading.Thread(target=sb.serve_forever, daemon=True).start()
+    url = f"http://127.0.0.1:{sb.server_address[1]}"
+    try:
+        SupabaseFalso.recibido.clear(); SupabaseFalso.responde = (201, b"")
+        wb = libro(); wb["2026"]["S3"] = "Ana@FIAS.org.ec "
+        salida, con, _ = correr(wb, tmp, supa=(url, "sb_secret_de_prueba"))
+        ok(len(SupabaseFalso.recibido) == 1, "con la llave, una sola llamada a Supabase con todos los contratos", len(SupabaseFalso.recibido))
+        ruta, cab, filas = SupabaseFalso.recibido[0] if SupabaseFalso.recibido else ("", {}, [])
+        ok(ruta == "/rest/v1/contratos?on_conflict=nro" and "merge-duplicates" in cab.get("Prefer", ""),
+           "actualiza por número de contrato (no duplica)", ruta)
+        ok(cab.get("apikey") == "sb_secret_de_prueba" and "Authorization" not in cab, "la llave va en «apikey»")
+        ok(len(filas) == 12 and filas[0]["correo"] == "ana@fias.org.ec", "los 12, con el correo en minúsculas y sin espacios",
+           filas[0]["correo"] if filas else None)
+        COLUMNAS = {"nro", "detalle", "area", "cat", "monto", "monto_total", "inicio", "firma", "fin", "tipo", "proveedor", "ac",
+                    "correo", "carpeta", "codigo_proceso", "link", "estado", "plazo", "adenda", "tipo_adenda", "modificacion",
+                    "firma_adenda", "fcierre", "liquidado", "saldo"}
+        ok(all(set(f) == COLUMNAS for f in filas), "solo columnas de la tabla «contratos» (no toca seguimiento ni bitácora)",
+           sorted(set().union(*map(set, filas)) ^ COLUMNAS) if filas else None)
+        ok(filas and filas[0]["plazo"] == "360" and filas[0]["carpeta"] == "41" and filas[0]["estado"] == "Activo",
+           "el plazo y la carpeta como texto limpio («360», no «360.0»), y el estado", filas and (filas[0]["plazo"], filas[0]["carpeta"]))
+        ok(con is not None and len(con) == 12, "y el archivo de siempre se publica igual")
+        ok("Supabase: 12 contratos copiados" in salida and "Servicio 1" not in salida, "el registro dice cuántos, nunca cuáles")
+        ok(not ULTIMA["marca_supabase"], "sin marca de falla")
+
+        SupabaseFalso.recibido.clear()
+        SupabaseFalso.responde = (400, json.dumps({"code": "23514", "message": "Failing row contains (FIAS-FAP-2026-001, Servicio 1)"}).encode())
+        salida, con, _ = correr(libro(), tmp, supa=(url, "sb_secret_de_prueba"))
+        ok(con is not None and len(con) == 12, "si Supabase falla, el archivo de siempre se publica igual")
+        ok("no se pudo copiar a Supabase (HTTP 400, código 23514)" in salida, "y se avisa con el estado y el código", salida.strip().splitlines()[-1:])
+        ok("Servicio 1" not in salida and "FIAS-FAP-2026-001" not in salida and "Failing row" not in salida,
+           "sin copiar el mensaje de Supabase, que trae la fila entera")
+        ok(ULTIMA["marca_supabase"], "y deja la marca para que el paso final del workflow quede en rojo")
+
+        SupabaseFalso.recibido.clear()
+        salida, con, _ = correr(libro(), tmp)
+        ok(not SupabaseFalso.recibido and "Supabase" not in salida, "sin la llave, ni se intenta y nada cambia")
+    finally:
+        sb.shutdown()
 finally:
     shutil.rmtree(tmp, ignore_errors=True)
 
