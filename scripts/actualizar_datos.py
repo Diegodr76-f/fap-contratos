@@ -537,3 +537,55 @@ if proveedores is not None:
     print(f"    Proveedores: {len(proveedores)} publicados, "
           f"{sum(1 for p in proveedores if p.get('identificacion'))} con cédula o RUC "
           "(cifrados con su propia frase; solo los lee el Generador de Instrumentos).")
+
+# ---------------------------------------------------------------------------
+# Copia a Supabase (la base nueva). Solo si están los dos secretos; sin ellos el
+# robot hace exactamente lo de siempre. Va al final, cuando los archivos ya están
+# escritos: si Supabase falla, el CLM de siempre se actualiza igual.
+#
+# Solo actualiza la tabla `contratos` (lo que viene del Excel). Lo que hacen las
+# administradoras en el CLM vive en otras tablas (seguimiento, solicitudes,
+# bitacora) y esto no lo toca. Tampoco borra: un contrato que desaparece del
+# Excel se queda en la base (mejor eso que borrar por error).
+# shortcut: el Excel manda sobre la base; cuando se corrijan contratos en la base
+# (y no en el Excel), esta copia tiene que dejar de pisarlos.
+#
+# La llave secreta salta las reglas de la base: vive solo en los secretos de
+# GitHub y nunca se imprime. Del error de Supabase se imprime solo el estado HTTP y
+# el código, nunca el mensaje: el de una restricción incumplida trae la fila entera.
+# ---------------------------------------------------------------------------
+def a_supabase(c):
+    tipo = str(c["tipo"] or "").strip()
+    return dict(
+        nro=c["nro"], detalle=texto(c["detalle"]) or "(sin detalle)", area=texto(c["area"]) or "(sin área)",
+        cat=texto(c["cat"]), monto=c["monto"] or 0, monto_total=c["montoTotal"],
+        inicio=c["inicio"], firma=c["firma"], fin=c["fin"],
+        tipo=tipo if tipo in ("Nuevo", "Renovación") else None,
+        proveedor=c["proveedor"] or "(sin proveedor)", ac=c["ac"] or None, correo=c["correo"].lower(),
+        carpeta=c["carpeta"], codigo_proceso=c["codigoProceso"], link=c["link"],
+        estado="Cerrado" if c["cerrado"] else "Activo", plazo=texto(c["plazo"]),
+        adenda=texto(c["adenda"]), tipo_adenda=c["tipoAdenda"], modificacion=c["modificacion"],
+        firma_adenda=c["firmaAdenda"], fcierre=c["fcierre"], liquidado=c["liquidado"], saldo=c["saldo"])
+
+SB_URL = os.environ.get("SUPABASE_URL", "").strip().rstrip("/")
+SB_KEY = os.environ.get("SUPABASE_SECRET_KEY", "").strip()
+if SB_URL and SB_KEY:
+    estado, codigo = None, None
+    try:
+        rs = requests.post(f"{SB_URL}/rest/v1/contratos?on_conflict=nro", json=[a_supabase(c) for c in out], timeout=60,
+                           headers={"apikey": SB_KEY, "Prefer": "resolution=merge-duplicates,return=minimal"})
+        estado = rs.status_code
+        if estado >= 300:
+            try:
+                codigo = (rs.json() or {}).get("code")
+            except ValueError:
+                pass
+    except requests.RequestException as e:
+        codigo = type(e).__name__
+    if estado is not None and estado < 300:
+        print(f"    Supabase: {len(out)} contratos copiados a la base nueva.")
+    else:
+        print(f"AVISO: no se pudo copiar a Supabase (HTTP {estado}, código {codigo}). El archivo de siempre sí se publicó.")
+        # Una marca para que el paso final del workflow quede en rojo y GitHub avise.
+        with open(os.path.join(os.environ.get("RUNNER_TEMP") or "/tmp", "supabase_fallo"), "w") as f:
+            f.write(str(estado))

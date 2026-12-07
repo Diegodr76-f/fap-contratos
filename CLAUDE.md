@@ -824,6 +824,15 @@ de los contratos y solicitudes de esa persona (`migrarLocal()`), y se deja como 
 escribir qué lo decide la base; `02_prueba_de_reglas.sql` ahora exige correr antes 01, 06 y 07.
 Sección 34 de `probar_clm.js`.
 
+**El robot copia los contratos del Excel a Supabase** cada mañana, después de publicar el archivo de
+siempre, si existe el secreto `SUPABASE_SECRET_KEY` (sin él no lo intenta). Solo toca la tabla
+`contratos` —nunca seguimiento, solicitudes ni bitácora—, actualiza por número sin duplicar y no borra.
+Si falla, el archivo de siempre ya se publicó y el último paso del workflow queda en rojo para que
+GitHub avise. Del error se imprime solo el estado HTTP y el código: el mensaje de una restricción
+incumplida trae la fila entera, y el registro del robot es público. Mientras el Excel sea la fuente,
+manda sobre la base: corregir un contrato en Supabase no sirve, el robot lo pisa al día siguiente.
+Sección 7 de `probar_robot.py`.
+
 ## Datos de contratos
 
 **Nunca publiques datos de contratos en claro.** El sitio es público y estático:
