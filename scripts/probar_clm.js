@@ -525,18 +525,22 @@ seccion('19 · No todo lo que vence se renueva');
   ok(/servicio puntual/.test(filaTaller) && !/renovación|proceso nuevo/.test(filaTaller),
      'su alerta de vencimiento no habla de renovar ni de proceso nuevo',filaTaller);
 
-  // La misma regla en los dos sitios donde vive: se prueban con los mismos casos.
+  // La misma regla en los tres sitios donde vive: se prueban las tres con los mismos casos.
   const casos=[['2026-01-01','2026-12-31','Mantenimiento'],['2026-06-16','2026-12-31','Internet'],['2026-04-01','2027-03-31','Internet'],
     ['2026-03-01','2026-05-31','Arrendamiento'],['2026-12-02','2026-12-04','Servicios logísticos'],['2026-12-01','2026-12-31','Combustible'],
     ['2026-08-28','2027-01-25','Consultoría'],['2026-08-03','2027-01-15','Adquisición de equipos de campo'],['2026-10-08','2027-01-31','Combustible']];
   const enCLM=casos.map(([i,f,c])=>w19b.esRecurrente({inicio:i,fin:f,cat:c}));
+  const REN=fs.readFileSync(path.join(RAIZ,'renovaciones','index.html'),'utf8');
+  const fuenteRen=REN.slice(REN.indexOf('var DIAS_PUNTUAL'),REN.indexOf('function esRenovable'));
+  const esRecRen=new Function(fuenteRen+';return esRecurrente;')();
+  const enRen=casos.map(([i,f,c])=>esRecRen({inicio:i,fin:f,cat:c}));
   const py=require('child_process').execFileSync('python3',['-c',
     'import sys,json,datetime;sys.path.insert(0,"scripts");from plan_renovaciones import es_recurrente as e;d=datetime.date.fromisoformat;'
     +'print(json.dumps([e(c,d(i),d(f)) for i,f,c in json.loads(sys.argv[1])]))',JSON.stringify(casos)],{cwd:RAIZ}).toString();
   const enPlan=JSON.parse(py);
-  ok(JSON.stringify(enCLM)===JSON.stringify(enPlan),
-     'el CLM y el plan clasifican igual los mismos casos',[enCLM,enPlan].map(x=>x.map(Number).join('')).join(' · '));
-  ok(!/RECURRENTES\s*=\s*\[|NO_RECURRENTES/.test(HTML+fs.readFileSync(path.join(RAIZ,'scripts','plan_renovaciones.py'),'utf8')),
+  ok(JSON.stringify(enCLM)===JSON.stringify(enRen) && JSON.stringify(enCLM)===JSON.stringify(enPlan),
+     'el CLM, la consulta de renovaciones y el plan clasifican igual los mismos casos',[enCLM,enRen,enPlan].map(x=>x.map(Number).join('')).join(' · '));
+  ok(!/RECURRENTES\s*=\s*\[|NO_RECURRENTES/.test(HTML+REN+fs.readFileSync(path.join(RAIZ,'scripts','plan_renovaciones.py'),'utf8')),
      'y ninguno conserva una lista de categorías');
 
   // El caso normal — Nuevo y recurrente — sigue igual que en la sección 18.
