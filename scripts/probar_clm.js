@@ -77,7 +77,9 @@ function nuevoDom(lista,ses,op){
   const dom=new JSDOM(HTML,{url:'http://localhost/clm/index.html'+(op.hash||''),runScripts:'dangerously',
     beforeParse(win){
       if(sesion) win.sessionStorage.setItem('fap_clm_ses',JSON.stringify(sesion));
-      Object.keys(op.ls||{}).forEach(k=>win.localStorage.setItem(k,op.ls[k]));
+      // El CLM nuevo (Supabase) es lo normal; las pruebas de siempre corren en el modo «excel», que es el salvavidas.
+      const ls=Object.assign({fap_fuente:'excel'},op.ls||{});
+      Object.keys(ls).forEach(k=>win.localStorage.setItem(k,ls[k]));
       // El registro de calificaciones: op.registro (una lista) si se da; si no, 404,
       // que es lo que hay mientras el Excel no tenga la hoja. op.registro==='falla'
       // simula la red caída.
@@ -1578,7 +1580,8 @@ seccion('33 · La base nueva: se entra con Microsoft y la base decide qué contr
     }})});
   const abrir=async(correo,op)=>{
     const anota=[],bd=(op&&op.bd)||nuevaBd();
-    const w=nuevoDom([],false,Object.assign({ls:{fap_fuente:'supabase'},antes:win=>{win.supabase=falso(correo,anota,bd);}},op||{}));
+    const resto=Object.assign({},op||{});delete resto.antes;
+    const w=nuevoDom([],false,Object.assign({ls:{fap_fuente:'supabase'},antes:win=>{if(!(op&&op.auto))win.sessionStorage.setItem('fap_ms_sinauto','1');if(op&&op.antes)op.antes(win);win.supabase=falso(correo,anota,bd);}},resto));
     for(let i=0;i<100&&!w.document.querySelector('#enterMS,.navitem');i++)await pausa(10);
     await pausa(30);
     w._anota=anota;w._bd=bd;return w;
@@ -1610,7 +1613,45 @@ seccion('33 · La base nueva: se entra con Microsoft y la base decide qué contr
   ok(wx.eval('SES').sinRol&&wx.myContracts().length===0,'una cuenta del FIAS sin rol entra y no ve nada');
 
   const we=await abrir('ana@fias.org.ec',{hash:'?fuente=excel'});
-  ok(!we.eval('FUENTE_SB')&&we.localStorage.getItem('fap_fuente')===null,'«?fuente=excel» apaga el interruptor y vuelve al archivo de siempre');
+  ok(!we.eval('FUENTE_SB')&&we.localStorage.getItem('fap_fuente')==='excel','«?fuente=excel» es el salvavidas: vuelve al archivo de siempre');
+
+  // ---------------------------------------------------------------- 33b
+  console.log('\n33b · Entrar una vez: el CLM abre Microsoft solo, sin insistir, y avisa si una cuenta no ve contratos');
+  {
+    const normal=new (require('jsdom').JSDOM)(HTML,{url:'http://localhost/clm/index.html',runScripts:'dangerously',
+      beforeParse(win){win.fetch=()=>Promise.reject(new Error('sin red'));win.supabase=falso(null,[],nuevaBd());win.scrollTo=()=>{};}}).window;
+    ok(normal.eval('FUENTE_SB')===true,'sin ningún añadido en la dirección, la base nueva es lo normal');
+
+    const wAuto=await abrir(null,{auto:true});
+    ok(wAuto._anota[0]&&wAuto._anota[0].provider==='azure'&&!wAuto.document.querySelector('#enterMS'),'sin sesión abre Microsoft solo, sin botón',JSON.stringify(wAuto._anota[0]));
+    ok(/Entrando con tu cuenta del FIAS/.test(wAuto.document.querySelector('.login-card h1').textContent),'y lo dice');
+
+    const wSin=await abrir(null,{auto:true,antes:win=>{win.sessionStorage.setItem('fap_ms_intento',String(Date.now()-5000));}});
+    ok(!wSin._anota.length&&!!wSin.document.querySelector('#enterMS'),'si acaba de intentarlo y volvió sin sesión, no insiste: muestra el botón (nada de bucles)');
+
+    const wSal=await abrir('ana@fias.org.ec',{auto:true});
+    wSal.document.getElementById('logout').click(); await pausa(40);
+    ok(wSal.sessionStorage.getItem('fap_ms_sinauto')==='1'&&!!wSal.document.querySelector('#enterMS'),'tras «Salir» no vuelve a entrar solo');
+
+    // La red de seguridad
+const vista=w=>(w.document.querySelector('#app')||w.document.body).textContent.replace(/<script[\s\S]*?<\/script>/g,'');
+    const bdS=nuevaBd();
+    const wx2=await abrir('nadie@fias.org.ec',{bd:bdS}); await pausa(60);
+    ok(!!wx2.document.querySelector('#salirSA')&&/nadie@fias\.org\.ec/.test(vista(wx2)),'una cuenta que no está en la lista ve una pantalla clara con su correo, no una vacía');
+    ok(!!wx2.document.querySelector('a[href="?fuente=excel"]'),'con salida al CLM de siempre mientras tanto');
+    ok(bdS.bitacora.length===1&&bdS.bitacora[0].quien==='nadie@fias.org.ec'&&/no está en la lista/.test(bdS.bitacora[0].accion),'y queda en la bitácora, con su correo exacto, para que la unidad operativa lo corrija',JSON.stringify(bdS.bitacora[0]));
+    wx2.eval('render()'); await pausa(40);
+    ok(bdS.bitacora.length===1,'sin repetir el aviso cada vez que se repinta');
+
+    personas['sinc@fias.org.ec']={rol:'ac',nombre:'Sin Contratos'};
+    const bdC=nuevaBd();
+    const wc=await abrir('sinc@fias.org.ec',{bd:bdC}); await pausa(60);
+    ok(!!wc.document.querySelector('#salirSA')&&/ningún contrato tiene este correo/.test(vista(wc))&&bdC.bitacora.length===1,'una AC que está en la lista pero cuyo correo no está en ningún contrato: lo dice, y queda registrado');
+    const wOk=await abrir('ana@fias.org.ec',{bd:nuevaBd()});
+    ok(!wOk.document.querySelector('#salirSA')&&!!wOk.document.querySelector('.navitem'),'y una AC con contratos entra normal');
+    const wUo=await abrir('uo@fias.org.ec',{bd:nuevaBd()});
+    ok(!wUo.document.querySelector('#salirSA')&&!!wUo.document.querySelector('.navitem'),'la unidad operativa también');
+  }
 
   // ---------------------------------------------------------------- 34 (usa la misma base de mentira)
   console.log('\n34 · Lo del CLM se guarda en la base, no en los 5 MB del navegador');
