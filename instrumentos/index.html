@@ -1245,13 +1245,52 @@ function paqueteConsolidacionConcordancias(){
         dellaAP:['del','de la'],
         allaAP: ['al','a la']
       } }
+  ].concat(gruposNumero());
+}
+/* Singular y plural, con el mismo motor que el género: una elección gobierna
+   todas las palabras que cambian. Son los tags de «Concordancia derivada» del
+   catálogo, con las palabras de concordancias() de La Mágica. El plazo no se
+   pregunta (segun): sale del número escrito en {plazo}. Lo que se adquiere junta
+   número y bien/servicio porque {delBienDelServicio} depende de los dos: dos
+   preguntas aparte podrían dar «cumple» junto a «de los bienes». */
+function gruposNumero(){
+  return [
+    { nombre:'plazoDias', etiqueta:'Plazo: día o días', segun:'plazo',
+      opciones:['Un día','Varios días'],
+      tags:{
+        diaDias:                ['día','días'],
+        contadoContados:        ['contado','contados'],
+        diaContadoDiasContados: ['día contado','días contados']
+      } },
+    { nombre:'objetoNumero', etiqueta:'Lo que se adquiere o contrata',
+      opciones:['Un bien','Varios bienes','Un servicio','Varios servicios'],
+      tags:{
+        elLosProducto:      ['el producto','los productos','el producto','los productos'],
+        ElLosProducto:      ['El producto','Los productos','El producto','Los productos'],
+        delDeLosBien:       ['del bien','de los bienes','del bien','de los bienes'],
+        describeDescriben:  ['describe','describen','describe','describen'],
+        cumpleCumplen:      ['cumple','cumplen','cumple','cumplen'],
+        delBienDelServicio: ['del bien','de los bienes','del servicio','de los servicios'],
+        adquisicionContratacion: ['adquisición','adquisición','contratación','contratación'],
+        adquisicioncontrato:     ['adquirir','adquirir','contratar','contratar'],
+        adquisicionBienContratacionServicio: ['adquisición del bien','adquisición de los bienes','contratación del servicio','contratación de los servicios'],
+        finalizadoEntregado: ['se ha entregado el bien','se han entregado los bienes','finalizado el servicio','finalizados los servicios']
+      } }
   ];
+}
+/* El grupo sale solo de un campo de la plantilla (segun) en vez de preguntarse. */
+function seDeriva(g, vars){ return !!g.segun && vars.includes(g.segun); }
+/* 1 → la primera opción (singular); cualquier otro número → la segunda. */
+function indiceSegun(g, datos, vars){
+  if(!seDeriva(g, vars)) return null;
+  const t = String(datos[g.segun] == null ? '' : datos[g.segun]).trim(), n = aNumero(t);
+  return t && isFinite(n) ? (n === 1 ? 0 : 1) : null;
 }
 /* Aplica el paquete: crea los grupos que falten y agrega SOLO los tags que aún
    no están en su grupo (no toca los ya definidos). Devuelve un resumen. */
-function consolidarConcordanciasAuto(){
+function consolidarConcordanciasAuto(defs){
   let creados = 0, ampliados = 0, tagsNuevos = 0;
-  paqueteConsolidacionConcordancias().forEach(def => {
+  (defs || paqueteConsolidacionConcordancias()).forEach(def => {
     // Primero por nombre exacto; si no hay, por si ya existe un grupo (creado
     // a mano, o al indexar un Word, con otro nombre) que gobierna alguno de
     // estos mismos tags. Sin este segundo intento, un grupo ya existente
@@ -1267,6 +1306,7 @@ function consolidarConcordanciasAuto(){
       creados++; esNuevo = true;
     }
     if(g.opciones.length !== def.opciones.length) return;   // el grupo cambió de forma; no forzamos
+    if(def.segun && !g.segun) g.segun = def.segun;
     let huboAmpliacion = false;
     Object.keys(def.tags).forEach(t => {
       if(!g.tags[t]){ g.tags[t] = def.tags[t].slice(); tagsNuevos++; huboAmpliacion = true; }
@@ -1461,7 +1501,7 @@ function aplicarConcordancia(nombre, idx){
 /* Asegura que los grupos aplicables tengan un valor (opción por defecto) para
    que el documento nunca salga con el tag en blanco. */
 function asegurarConcordancias(vars){
-  concordanciasDe(vars).forEach(g => aplicarConcordancia(g.nombre, indiceConc(g.nombre)));
+  concordanciasDe(vars).forEach(g => { const k = indiceSegun(g, datosForm, vars); aplicarConcordancia(g.nombre, k != null ? k : indiceConc(g.nombre)); });
 }
 /* Completa en un objeto de datos los tags gobernados que estén vacíos, con la
    opción elegida (o la primera). Lo usa el lote, donde no está el formulario. */
@@ -1471,7 +1511,8 @@ function conConcordancias(datos, vars){
   const propias = datos._conc || {};
   delete datos._conc;
   concordanciasDe(vars).forEach(g => {
-    const idx = propias[g.nombre] != null && propias[g.nombre] !== '' ? +propias[g.nombre] : indiceConc(g.nombre);
+    const k = indiceSegun(g, datos, vars);   // el plazo de esta fila, si lo trae
+    const idx = k != null ? k : propias[g.nombre] != null && propias[g.nombre] !== '' ? +propias[g.nombre] : indiceConc(g.nombre);
     Object.keys(g.tags||{}).forEach(t => {
       if(!String(datos[t]||'').trim()) datos[t] = (g.tags[t]||[])[idx] || '';
     });
@@ -1711,6 +1752,8 @@ async function cargar(){
   // Añade del/de la, al/a la a los grupos sembrados en bibliotecas anteriores.
   let enriquecido = false;
   if(!store.get('fap_gen_conc_enriquecido')){ enriquecido = enriquecerConcordancias(); store.set('fap_gen_conc_enriquecido','1'); }
+  // Singular y plural: una vez, como el resto de grupos; quien borre uno, así se queda.
+  if(!store.get('fap_gen_conc_numero')){ consolidarConcordanciasAuto(gruposNumero()); store.set('fap_gen_conc_numero','1'); }
   // Campos obligatorios: en una biblioteca anterior ninguna variable trae la
   // marca. Se siembra el mínimo defensible una sola vez y de ahí en adelante
   // manda lo que el usuario decida en la pestaña Variables.
@@ -3039,10 +3082,10 @@ function renderGenerar(c, p){
   const pct = est.editables.length ? Math.round(est.llenos/est.editables.length*100) : 100;
   const tieneNumero = vars.some(v => /numero|nro$/i.test(v));
 
-  const selectoresConc = concs.map(g => {
+  const selectoresConc = concs.filter(g => !seDeriva(g, vars)).map(g => {
     const idx = indiceConc(g.nombre);
     const gobernadas = Object.keys(g.tags||{}).filter(t => vars.includes(t));
-    return `<div class="campo"><label for="conc_${esc(g.nombre)}">⚥ ${esc(g.etiqueta)}</label>
+    return `<div class="campo"><label for="conc_${esc(g.nombre)}">${esc(g.etiqueta)}</label>
       <select id="conc_${esc(g.nombre)}" onchange="aplicarConcordanciaUI('${esc(g.nombre)}', this.selectedIndex)">
         ${(g.opciones||[]).map((o,i)=>`<option value="${i}" ${i===idx?'selected':''}>${esc(o)}</option>`).join('')}
       </select>
@@ -3078,8 +3121,13 @@ function renderGenerar(c, p){
     const tagFijo = fijos[v] ? ' <span class="tag-auto">fijo</span>' : '';
     const nota = reg && reg.descripcion && !mismoTexto(reg.descripcion, etiqueta(v)) ? `<div class="nota">${esc(reg.descripcion)}</div>` : '';
     const warn = esIdVar(v) ? `<div class="warn-txt" id="w_${v}">${avisoIdentificacion(datosForm[v])}</div>` : '';
+    // El campo del que sale un grupo de número dice qué ajusta: no hay que elegirlo aparte.
+    const sigue = concs.filter(g => g.segun === v).map(g => {
+      const t = Object.keys(g.tags || {}).find(x => vars.includes(x)) || '';
+      return `<div class="nota">Con 1, el documento dice «${esc(g.tags[t][0])}»; con más, «${esc(g.tags[t][1])}».</div>`;
+    }).join('');
     const ast = esRequerido(v) ? '<span class="oblig-ast" title="Obligatorio: sin este dato no se genera el documento">*</span>' : '';
-    return `<div class="campo"><label for="f_${v}">${esc(etiqueta(v))}${ast} <span class="tag-var">{{${esc(v)}}}</span>${tagFijo}${btnLargo}</label><input type="${tipo}"${extra}${ph} id="f_${v}" value="${esc(datosForm[v]||'')}" oninput="actualizarCampo('${v}', this.value)"${pegar}>${nota}${warn}</div>`;
+    return `<div class="campo"><label for="f_${v}">${esc(etiqueta(v))}${ast} <span class="tag-var">{{${esc(v)}}}</span>${tagFijo}${btnLargo}</label><input type="${tipo}"${extra}${ph} id="f_${v}" value="${esc(datosForm[v]||'')}" oninput="actualizarCampo('${v}', this.value)"${pegar}>${nota}${sigue}${warn}</div>`;
   }).join('');
 
   // La vista previa de Word tarda en rehacerse. Si se repinta la misma
@@ -3105,7 +3153,7 @@ function renderGenerar(c, p){
           <div class="barra"><div id="prog-barra" style="width:${pct}%"></div></div>
           ${est.editables.some(esRequerido) ? '<div class="nota" style="margin-top:6px">Los campos con <span class="oblig-ast">*</span> son obligatorios: sin ellos no se genera el Word. Se definen en la pestaña <b>Variables</b>.</div>' : ''}
         </div>
-        ${selectoresConc ? `<div class="card card-conc"><h3 style="margin:0 0 8px">Concordancia (género / tipo de parte)</h3>${selectoresConc}</div>` : ''}
+        ${selectoresConc ? `<div class="card card-conc"><h3 style="margin:0 0 8px">Concordancia (género y número)</h3>${selectoresConc}</div>` : ''}
         <div class="card">
           ${campos || (selectoresConc ? '' : '<p style="font-size:13px;color:var(--gris)">Esta plantilla no tiene variables. Puedes agregarlas en «Editar plantilla» con la sintaxis {{nombre_variable}}.</p>')}
         </div>
@@ -3187,6 +3235,7 @@ function actualizarCampo(v, val){
     const w = document.getElementById('w_' + v);
     if(w) w.textContent = avisoIdentificacion(val);
   }
+  concordanciasDe(vars).forEach(g => { const k = g.segun === v ? indiceSegun(g, datosForm, vars) : null; if(k != null) aplicarConcordancia(g.nombre, k); });
   // Un campo marcado como "falta" deja de estarlo en cuanto se escribe en él.
   if(camposFaltantes.has(v) && String(val||'').trim()){
     camposFaltantes.delete(v);
@@ -4109,7 +4158,7 @@ function pasarDatos(f, p){
   concordanciasDe(vars).forEach(g => {
     const i = conc[g.nombre];
     if(i != null && i >= 0 && i < (g.opciones || []).length) aplicarConcordancia(g.nombre, +i);
-    else sinGenero.push(g.etiqueta || g.nombre);
+    else if(!seDeriva(g, vars)) sinGenero.push(g.etiqueta || g.nombre);
   });
   aplicarFijos(vars, datosForm);
   completarDerivadas(vars, datosForm);
@@ -4257,11 +4306,11 @@ function renderLote(c, p){
   const vars = varsDe(p);
   const gobern = tagsGobernados();
   const columnas = vars.filter(v => !esLetras(v) && !gobern.has(v) && !derivadaDe(v, vars));
-  const concsLote = concordanciasDe(vars);
+  const concsLote = concordanciasDe(vars).filter(g => !seDeriva(g, vars));   // el plazo sale del de cada fila
 
   const tablaLote = loteFilas.length ? `
     <div class="tabla-scroll"><table class="lote-tabla"><thead><tr>
-      <th>#</th>${concsLote.map(g => `<th title="Género o tipo de persona de este documento">⚥ ${esc(g.etiqueta)}</th>`).join('')}${columnas.map(v => `<th>${esc(etiqueta(v))}${esRequerido(v)?' *':''}</th>`).join('')}<th></th>
+      <th>#</th>${concsLote.map(g => `<th title="Se elige para este documento">${esc(g.etiqueta)}</th>`).join('')}${columnas.map(v => `<th>${esc(etiqueta(v))}${esRequerido(v)?' *':''}</th>`).join('')}<th></th>
     </tr></thead><tbody>
       ${loteFilas.map((fila,i) => `<tr>
         <td style="color:var(--gris);padding-top:7px">${i+1}</td>
@@ -4306,7 +4355,7 @@ function renderLote(c, p){
     <div class="lote-sec">
       <div class="paso-tit"><span class="num">3</span> Revisar y corregir (${loteFilas.length} documento${loteFilas.length===1?'':'s'})</div>
       <div style="font-size:12px;color:var(--gris);margin-bottom:8px">Las celdas amarillas están vacías y saldrán como «__________» en el Word; las <b style="color:var(--peligro)">rojas son obligatorias</b> e impiden generar el lote. Los montos en letras${vars.some(v => derivadaDe(v, vars)) ? ', las fechas largas y el monto total (original + aumento)' : ' y las fechas largas'} se escriben solos al generar.</div>
-      ${concsLote.length ? `<div class="nota" style="margin-bottom:8px">⚥ Concordancia: salvo que lo cambies en la columna de cada documento, saldrán con ${concsLote.map(g => `<b>${esc(g.etiqueta)}</b> = «${esc((g.opciones||[])[indiceConc(g.nombre)]||'')}»`).join(' · ')} (se elige en la pestaña Generar). Al pegar desde Excel puedes traer una columna con el nombre del grupo (p. ej. «${esc(concsLote[0].nombre)}») y «femenino», «masculino» o «empresa».</div>` : ''}
+      ${concsLote.length ? `<div class="nota" style="margin-bottom:8px">⚥ Concordancia: salvo que lo cambies en la columna de cada documento, saldrán con ${concsLote.map(g => `<b>${esc(g.etiqueta)}</b> = «${esc((g.opciones||[])[indiceConc(g.nombre)]||'')}»`).join(' · ')} (se elige en la pestaña Generar). Al pegar desde Excel puedes traer una columna con el nombre del grupo (p. ej. «${esc(concsLote[0].nombre)}») y el texto de la opción: «femenino», «empresa», «varios bienes»…</div>` : ''}
       ${tablaLote}
     </div>
     <div class="lote-sec" style="display:flex;gap:8px;flex-wrap:wrap">

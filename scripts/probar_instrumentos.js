@@ -932,6 +932,81 @@ function validarConPython(b64, nombre){
     ok(caida.E('registroSinSesion') === false && caida.E('registroEstado') === 'error', 'si la base no responde queda el camino de siempre (archivo)', caida.E('registroEstado'));
   }
 
+  {
+    seccion('25. Singular y plural: una elección, como el género, y el plazo sale solo');
+    const a = abrir();
+    for(let i = 0; i < 50 && !a.w.eval('plantillas.length'); i++) await espera(100);
+    await espera(300);
+    const w = a.w, E = s => w.eval(s);
+    const grupo = n => E(`concordancias.find(g => g.nombre === '${n}') || null`);
+    ok(!!grupo('plazoDias') && grupo('plazoDias').segun === 'plazo' && !!grupo('objetoNumero'), 'una instalación nueva trae los dos grupos de número');
+
+    // Las mismas palabras que La Mágica, que las deriva sola (concordancias()).
+    const GEN = fs.readFileSync(path.join(RAIZ, 'generador', 'index.html'), 'utf8');
+    const distintas = []; let vistas = 0;
+    for(const [, tag, cond, si, no] of GEN.matchAll(/^\s+(\w+):\s+(varios|unDia)\?'([^']+)':'([^']+)',/gm)){
+      const [uno, varios] = (cond === 'varios' ? grupo('objetoNumero') : grupo('plazoDias')).tags[tag];
+      const [s, p] = cond === 'unDia' ? [si, no] : [no, si];   // unDia ? singular : plural; varios ? plural : singular
+      vistas++;
+      if(uno !== s || varios !== p) distintas.push(`${tag}: ${uno}/${varios} ≠ ${s}/${p}`);
+    }
+    ok(vistas >= 8, 'se encontraron las palabras de número de La Mágica', vistas);
+    ok(!distintas.length, 'las palabras son las de La Mágica', distintas.join(' | '));
+
+    E(`plantillas.unshift({ id:'pnum', nombre:'Prueba número', categoria:'Contratos', tipo:'html', actualizado:hoy(),
+      cuerpo:'<p>{{elLaContratista}} entregará {{elLosProducto}} en {{plazo}} {{diaContadoDiasContados}}; {{ElLosProducto}} {{cumpleCumplen}} lo que {{describeDescriben}} la orden ({{delBienDelServicio}}).</p>' })`);
+    w.seleccionar('pnum');
+    const doc = w.document;
+    const campos = [...doc.querySelectorAll('#contenido [id^="f_"]')].map(x => x.id.slice(2));
+    ok(campos.join() === 'plazo', 'ninguna palabra de número se teclea: el único campo es el plazo', campos.join());
+    ok(!!doc.getElementById('conc_objetoNumero') && !doc.getElementById('conc_plazoDias'), 'lo que se adquiere se elige en un selector; el plazo no se pregunta');
+    ok(/Concordancia \(género y número\)/.test(doc.querySelector('.card-conc').textContent), 'en la misma tarjeta que el género');
+    ok(/Con 1, el documento dice «día contado»; con más, «días contados»/.test(doc.getElementById('f_plazo').closest('.campo').textContent), 'y el campo del plazo dice qué ajusta');
+
+    w.actualizarCampo('plazo', '1');
+    ok(E('datosForm.diaContadoDiasContados') === 'día contado', 'plazo 1 → «día contado»', E('datosForm.diaContadoDiasContados'));
+    w.actualizarCampo('plazo', '30');
+    ok(E('datosForm.diaContadoDiasContados') === 'días contados', 'plazo 30 → «días contados»', E('datosForm.diaContadoDiasContados'));
+    w.aplicarConcordanciaUI('objetoNumero', 3);
+    ok(E('datosForm.cumpleCumplen') === 'cumplen' && E('datosForm.delBienDelServicio') === 'de los servicios' && E('datosForm.ElLosProducto') === 'Los productos',
+      'una elección ajusta todas: «Varios servicios» → cumplen, de los servicios, Los productos', JSON.stringify(E('datosForm')));
+
+    // El lote: cada fila con su plazo, y sin columna para elegirlo.
+    const vars = E(`varsDe(plActual())`);
+    ok(E(`conConcordancias({ plazo:'1' }, ${JSON.stringify(vars)}).diaContadoDiasContados`) === 'día contado'
+      && E(`conConcordancias({ plazo:'15' }, ${JSON.stringify(vars)}).diaContadoDiasContados`) === 'días contados', 'en el lote, cada fila sale de su propio plazo');
+    E(`tabActual = 'lote'; loteFilas = [{ plazo:'1' }]; renderContenido()`);
+    const ths = [...doc.querySelectorAll('.lote-tabla th')].map(x => x.textContent);
+    ok(ths.some(t => /Lo que se adquiere/.test(t)) && !ths.some(t => /día o días/.test(t)), 'en la tabla del lote se elige lo que se adquiere, no el plazo', ths.join(' | '));
+    E(`loteFilas = []; tabActual = 'generar'`);
+
+    // Un Word de verdad: el acta de entrega de La Mágica, que trae cuatro de estas palabras.
+    const b64 = fs.readFileSync(path.join(RAIZ, 'generador', 'plantillas', '12_Acta_entrega_area_protegida.docx')).toString('base64');
+    E(`plantillas.unshift({ id:'pacta', nombre:'Acta de entrega', categoria:'Actas', tipo:'docx', archivoB64:${JSON.stringify(b64)}, actualizado:hoy() })`);
+    w.seleccionar('pacta');
+    w.aplicarConcordanciaUI('objetoNumero', 0);
+    const datos = w.datosDocx(E('plantillas[0]'), E('datosForm'));
+    const zip = new PizZip(Buffer.from(b64, 'base64'));
+    const dt = new Docxtemplater(zip, { paragraphLoop: true, linebreaks: true, nullGetter: () => '⟦FALTA⟧' });
+    dt.render(datos);
+    const texto = dt.getZip().file('word/document.xml').asText().replace(/<[^>]+>/g, '');
+    ok(/El producto/.test(texto) && /\bcumple\b/.test(texto) && /\bdescribe\b/.test(texto) && /del bien/.test(texto) && !/cumplen|describen/.test(texto),
+      'el Word sale en singular con «Un bien»', (texto.match(/.{30}(cumple|describe).{30}/) || [''])[0]);
+    const camposActa = [...doc.querySelectorAll('#contenido [id^="f_"]')].map(x => x.id.slice(2));
+    ok(['ElLosProducto','cumpleCumplen','describeDescriben','delDeLosBien'].every(t => E(`varsDe(plantillas[0])`).includes(t) && !camposActa.includes(t)), 'y sus cuatro palabras de número ya no son campos', camposActa.join());
+
+    // Al abrir otra vez no se duplica nada, y un grupo borrado no vuelve.
+    const n = E('concordancias.length');
+    E(`concordancias = concordancias.filter(g => g.nombre !== 'objetoNumero'); guardar()`);
+    const ls = {}; for(let i = 0; i < w.localStorage.length; i++){ const k = w.localStorage.key(i); ls[k] = w.localStorage.getItem(k); }
+    const { JSDOM } = require('jsdom');
+    const dom2 = new JSDOM(HTML, { url: 'http://localhost/instrumentos/index.html', runScripts: 'dangerously', pretendToBeVisual: true,
+      beforeParse(w2){ Object.entries(ls).forEach(([k, v]) => w2.localStorage.setItem(k, v)); w2.fetch = () => Promise.reject(new Error('sin red')); w2.alert = () => {}; w2.confirm = () => true; } });
+    for(let i = 0; i < 50 && !dom2.window.eval('plantillas.length'); i++) await espera(100);
+    ok(dom2.window.eval('concordancias.length') === n - 1 && !dom2.window.eval(`concordancias.some(g => g.nombre === 'objetoNumero')`), 'al abrir otra vez no se duplica, y lo que se borró no vuelve', dom2.window.eval('concordancias.length'));
+    ok(!a.errores.length, 'sin errores de JavaScript', a.errores.join(' | '));
+  }
+
   ok(!errores.length, 'ningún error de JavaScript en todo el recorrido', errores.join(' | '));
   console.log(`\n${pruebas - fallos}/${pruebas} comprobaciones bien.`);
   process.exit(fallos ? 1 : 0);
