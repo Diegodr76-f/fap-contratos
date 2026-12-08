@@ -93,6 +93,10 @@ grant select, insert, update, delete on public.obligaciones to authenticated;
 grant select, insert on public.bitacora to authenticated;
 grant usage on all sequences in schema public to authenticated;
 
+-- El robot de GitHub (llave secreta, rol service_role) copia los contratos del Excel cada mañana:
+-- salta las reglas, pero la tabla igual le tiene que dar permiso. Solo esa tabla, y sin borrar.
+grant select, insert, update on public.contratos to service_role;
+
 -- ---------------------------------------------------------------- reglas
 
 drop policy if exists personas_ver on public.personas;
