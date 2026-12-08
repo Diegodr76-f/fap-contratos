@@ -1216,7 +1216,7 @@
       "id": "pmtu7w0eas78r2",
       "grupo": "Concordancia derivada",
       "nombre": "adquisicionBienContratacionServicio",
-      "descripcion": "Concordancia que no se elige: se deriva de bien o servicio ya capturado.",
+      "descripcion": "Concordancia que no se elige: se deriva de bien o servicio y número de ítems ya capturado.",
       "ejemplo": "",
       "tipo": "texto"
     },
@@ -1312,7 +1312,7 @@
       "id": "pmtu7w0eae40zm",
       "grupo": "Concordancia derivada",
       "nombre": "finalizadoEntregado",
-      "descripcion": "Concordancia que no se elige: se deriva de bien o servicio ya capturado.",
+      "descripcion": "Concordancia que no se elige: se deriva de bien o servicio y número de ítems ya capturado.",
       "ejemplo": "",
       "tipo": "texto"
     },

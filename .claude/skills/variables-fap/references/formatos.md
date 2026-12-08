@@ -81,6 +81,11 @@ distintas del mismo acto y no caben en una sola fecha.
 Hay variables `letras` que no son montos —un plazo, por ejemplo—. Ahí no se escribe «dólares»
 ni «/100»: son la cantidad en palabras y nada más.
 
+`{plazoenletras}` sale de `{plazo}` (`origen` en el catálogo), en minúscula y con «un» delante de
+«días»: `quince`, `un`, `veintiún`. Va solo, con la cifra y la concordancia escritas aparte:
+`{plazoenletras} ({plazo}) {diaDias}` → «quince (15) días», «un (1) día». Lo calculan
+`plazoEnLetras()` en La Mágica y `formatoLetras()` en el Generador de Instrumentos.
+
 ---
 
 ## Si tocas una de las funciones

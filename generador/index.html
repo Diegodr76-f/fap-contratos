@@ -488,6 +488,8 @@ function _decU(n){var u=['','uno','dos','tres','cuatro','cinco','seis','siete','
 function _cent(n){var c=['','ciento','doscientos','trescientos','cuatrocientos','quinientos','seiscientos','setecientos','ochocientos','novecientos'];var h=Math.floor(n/100),r=n%100,s='';if(h===1&&r===0)s='cien';else if(h>0)s=c[h];if(r>0){if(s)s+=' ';s+=_decU(r);}return s;}
 function _miles(n){if(n<1000)return _cent(n);var m=Math.floor(n/1000),r=n%1000;var s=m===1?'mil':_cent(m)+' mil';if(r>0)s+=' '+_cent(r);return s;}
 function _convInt(n){if(n===0)return 'cero';if(n<0)return 'menos '+_convInt(-n);if(n<1000000)return _miles(n);var mi=Math.floor(n/1000000),r=n%1000000;var s=mi===1?'un millón':_miles(mi)+' millones';if(r>0)s+=' '+_miles(r);return s;}
+/* El plazo, en mitad de la frase y delante de «días»: «quince (15) días», «un (1) día». */
+function plazoEnLetras(n){n=num(n);return n>0&&n===Math.trunc(n)?_convInt(n).replace(/veintiuno$/,'veintiún').replace(/uno$/,'un'):'';}
 function montoEnLetras(monto){monto=num(monto);if(!(monto>0))return '';var ent=Math.trunc(monto),cts=Math.round((monto-ent)*100);var l=_convInt(ent);l=l.charAt(0).toUpperCase()+l.slice(1);return money(monto)+' ('+l+' con '+pad2(cts)+'/100 dólares de los Estados Unidos de América) incluidos impuestos';}
 
 //===================== DERIVADOS =====================
@@ -991,9 +993,9 @@ function concordancias(gProv){
     adquisicionContratacion:             esBien?'adquisición':'contratación',
     // La forma verbal: «el bien o servicio por adquirir / por contratar».
     adquisicioncontrato:                 esBien?'adquirir':'contratar',
-    adquisicionBienContratacionServicio: esBien?'adquisición del bien':'contratación del servicio',
+    adquisicionBienContratacionServicio: esBien?(varios?'adquisición de los bienes':'adquisición del bien'):(varios?'contratación de los servicios':'contratación del servicio'),
     delBienDelServicio:  esBien?(varios?'de los bienes':'del bien'):(varios?'de los servicios':'del servicio'),
-    finalizadoEntregado: esBien?'se han entregado los bienes':'finalizado el servicio',
+    finalizadoEntregado: esBien?(varios?'se han entregado los bienes':'se ha entregado el bien'):(varios?'finalizados los servicios':'finalizado el servicio'),
     actaInforme: d.tipoProceso==='Comparación de precios'?'acta de adjudicación':'informe de justificación'
   };
 }
@@ -1040,6 +1042,7 @@ function buildTemplateData(extra){
     fechaRecepOferta:adj&&adj.fof?fechaLarga(adj.fof):'',
     presencialVirtual:d.presencialVirtual||'',
     plazo:String(diasEjecucion()||d.plazo||''),
+    plazoenletras:plazoEnLetras(diasEjecucion()||d.plazo),
     causal:d.causal||'', causalTexto:cau?cau.full:'',
     partida:L.code, lineaNombre:L.name, fuente:d.fuente||'', formaPago:d.formaPago||'',
     condicionesEspecificas:d.condicionesEspecificas||'',

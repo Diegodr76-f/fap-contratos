@@ -353,6 +353,9 @@ seccion('17 · Concordancia: el género se resuelve solo');
   ok(t.diaContadoDiasContados==='días contados','plazo de 20 → «días contados»: '+t.diaContadoDiasContados);
   ok(t.adquisicionContratacion==='adquisición','bien → «adquisición»: '+t.adquisicionContratacion);
   ok(t.adquisicioncontrato==='adquirir','y en forma verbal, bien → «por adquirir»: '+t.adquisicioncontrato);
+  ok(t.adquisicionBienContratacionServicio==='adquisición del bien' && t.finalizadoEntregado==='se ha entregado el bien','un solo ítem → «adquisición del bien», «se ha entregado el bien»: '+t.finalizadoEntregado);
+  ok(t.plazoenletras==='veinte','el plazo sale también en letras, sin escribirlo: '+t.plazoenletras);
+  ok(w3.plazoEnLetras(21)==='veintiún' && w3.plazoEnLetras(31)==='treinta y un' && w3.plazoEnLetras(15)==='quince' && w3.plazoEnLetras('')==='','en minúscula y con «un» delante de «días»: veintiún, treinta y un');
   // y el mismo expediente, cambiando solo lo que se elige
   w3.ST.cfg.acGenero='M'; w3.D().provs[0].genero='F'; w3.D().plazo='1';
   w3.D().items.push({desc:'Gasolina',unidad:'Galón',cantidad:'50',punit:'10'});
@@ -361,8 +364,11 @@ seccion('17 · Concordancia: el género se resuelve solo');
   ok(t2.proveedorTrato==='Señora','proveedora mujer → «Señora»');
   ok(t2.diaContadoDiasContados==='día contado','plazo de 1 → «día contado»');
   ok(t2.elLosProducto==='los productos','dos ítems → «los productos»');
+  ok(t2.adquisicionBienContratacionServicio==='adquisición de los bienes' && t2.finalizadoEntregado==='se han entregado los bienes','y «adquisición de los bienes», «se han entregado los bienes»');
+  ok(t2.plazoenletras==='un','plazo de 1 → «un (1) día»: '+t2.plazoenletras);
   w3.D().bienServicio='Servicio';
   ok(w3.buildTemplateData().adquisicioncontrato==='contratar','servicio → «por contratar»');
+  ok(w3.buildTemplateData().finalizadoEntregado==='finalizados los servicios' && w3.buildTemplateData().adquisicionBienContratacionServicio==='contratación de los servicios','dos servicios → «finalizados los servicios»');
   ok(t2.ellaadministradorAP==='la administradora','la jefa no cambió al cambiar la AC: son personas distintas');
   // el género del área se propone desde su nombre
   ok(w3.generoAreaInferido('Reserva Ecológica Cotacachi Cayapas')==='F','«Reserva…» se propone femenino');

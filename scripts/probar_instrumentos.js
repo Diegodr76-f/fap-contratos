@@ -877,6 +877,7 @@ function validarConPython(b64, nombre){
     const g = CAT.variables.find(v => gob.includes(v.nombre));
     ok(!g || E(`variablesRepo.filter(v=>v.nombre===${JSON.stringify(g.nombre)}).length`) <= 1, 'lo que gobierna un grupo de género no se duplica como variable suelta', g && g.nombre);
     ok(JSON.parse(w.localStorage.getItem('fap_gen_variables_v2') || '[]').some(v => v.nombre === 'firmasVoto'), 'y se guarda');
+    ok(E(`buscarVar('plazoenletras').origen`) === 'plazo' && E(`origenDe('plazoenletras')`) === 'plazo', 'un campo en letras trae del catálogo de dónde se calcula («plazoenletras» ← «plazo»)', E(`buscarVar('plazoenletras').origen`));
 
     // El catálogo cambia: se refresca lo que vino de él y nadie tocó; lo editado manda.
     E(`buscarVar('memoTipo').descripcion = 'La escribí yo'`);
@@ -930,6 +931,96 @@ function validarConPython(b64, nombre){
     ok(await sin.w.desbloquearRegistro() === false && sin.oauth.length === 1 && sin.oauth[0].provider === 'azure' && /instrumentos/.test(sin.oauth[0].options.redirectTo), 'pulsarlo abre Microsoft y vuelve aquí', JSON.stringify(sin.oauth));
     const caida = await abrirSb('caida');
     ok(caida.E('registroSinSesion') === false && caida.E('registroEstado') === 'error', 'si la base no responde queda el camino de siempre (archivo)', caida.E('registroEstado'));
+  }
+
+  {
+    seccion('25. Singular y plural: una elección, como el género, y el plazo sale solo');
+    const a = abrir();
+    for(let i = 0; i < 50 && !a.w.eval('plantillas.length'); i++) await espera(100);
+    await espera(300);
+    const w = a.w, E = s => w.eval(s);
+    const grupo = n => E(`concordancias.find(g => g.nombre === '${n}') || null`);
+    ok(!!grupo('plazoDias') && grupo('plazoDias').segun === 'plazo' && !!grupo('objetoNumero'), 'una instalación nueva trae los dos grupos de número');
+
+    // Las mismas palabras que La Mágica, que las deriva sola (concordancias()).
+    const GEN = fs.readFileSync(path.join(RAIZ, 'generador', 'index.html'), 'utf8');
+    // Lo que La Mágica imprime en cada caso, en el orden de las opciones de aquí.
+    const esperado = {};
+    for(const [, t, c, si, no] of GEN.matchAll(/^\s+(\w+):\s+(varios|unDia)\?'([^']+)':'([^']+)',/gm))
+      esperado[t] = c === 'unDia' ? [si, no] : [no, si, no, si];   // unDia ? singular : plural; varios ? plural : singular
+    for(const [, t, bv, b1, sv, s1] of GEN.matchAll(/^\s+(\w+):\s+esBien\?\(varios\?'([^']+)':'([^']+)'\):\(varios\?'([^']+)':'([^']+)'\),/gm))
+      esperado[t] = [b1, bv, s1, sv];
+    for(const [, t, b, sv] of GEN.matchAll(/^\s+(\w+):\s+esBien\?'([^']+)':'([^']+)',/gm)) esperado[t] = [b, b, sv, sv];
+    const distintas = [], propios = { ...grupo('plazoDias').tags, ...grupo('objetoNumero').tags };
+    Object.entries(propios).forEach(([t, v]) => {
+      const e = esperado[t] && esperado[t].slice(0, v.length);
+      if(!e || e.join('|') !== v.join('|')) distintas.push(`${t}: ${v.join('/')} ≠ ${e ? e.join('/') : 'no está en La Mágica'}`);
+    });
+    ok(Object.keys(propios).length === 13, 'los dos grupos cubren las 13 palabras de número del catálogo', Object.keys(propios).length);
+    ok(!distintas.length, 'cada palabra, en cada opción, es la que imprime La Mágica', distintas.join(' | '));
+
+    E(`plantillas.unshift({ id:'pnum', nombre:'Prueba número', categoria:'Contratos', tipo:'html', actualizado:hoy(),
+      cuerpo:'<p>{{elLaContratista}} entregará {{elLosProducto}} en {{plazo}} {{diaContadoDiasContados}}; {{ElLosProducto}} {{cumpleCumplen}} lo que {{describeDescriben}} la orden ({{delBienDelServicio}}).</p>' })`);
+    w.seleccionar('pnum');
+    const doc = w.document;
+    const campos = [...doc.querySelectorAll('#contenido [id^="f_"]')].map(x => x.id.slice(2));
+    ok(campos.join() === 'plazo', 'ninguna palabra de número se teclea: el único campo es el plazo', campos.join());
+    ok(!!doc.getElementById('conc_objetoNumero') && !doc.getElementById('conc_plazoDias'), 'lo que se adquiere se elige en un selector; el plazo no se pregunta');
+    ok(/Concordancia \(género y número\)/.test(doc.querySelector('.card-conc').textContent), 'en la misma tarjeta que el género');
+    ok(/Con 1, el documento dice «día contado»; con más, «días contados»/.test(doc.getElementById('f_plazo').closest('.campo').textContent), 'y el campo del plazo dice qué ajusta');
+
+    w.actualizarCampo('plazo', '1');
+    ok(E('datosForm.diaContadoDiasContados') === 'día contado', 'plazo 1 → «día contado»', E('datosForm.diaContadoDiasContados'));
+    w.actualizarCampo('plazo', '30');
+    ok(E('datosForm.diaContadoDiasContados') === 'días contados', 'plazo 30 → «días contados»', E('datosForm.diaContadoDiasContados'));
+
+    // El plazo en letras sale del número, como en el catálogo («plazoenletras» ← «plazo»).
+    E(`plantillas.unshift({ id:'pletras', nombre:'Plazo en letras', categoria:'Contratos', tipo:'html', actualizado:hoy(), cuerpo:'<p>En {{plazoenletras}} ({{plazo}}) {{diaDias}}.</p>' })`);
+    E(`if(!buscarVar('plazoenletras')) variablesRepo.push({ id:uid(), grupo:'Proceso', nombre:'plazoenletras', tipo:'letras', origen:'plazo', descripcion:'', ejemplo:'' })`);
+    w.seleccionar('pletras');
+    const enLetras = n => { w.actualizarCampo('plazo', n); return E('document.getElementById("preview").textContent').replace(/^.*?En /s, 'En ').trim(); };
+    ok(enLetras('15') === 'En quince (15) días.', 'plazo 15 → «quince (15) días», sin escribir las letras', enLetras('15'));
+    ok(enLetras('1') === 'En un (1) día.' && enLetras('21') === 'En veintiún (21) días.', 'y en minúscula, con «un»: «un (1) día», «veintiún (21) días»', enLetras('21'));
+    ok(doc.getElementById('f_plazoenletras').readOnly, 'el campo en letras no se escribe: se llena solo');
+    w.seleccionar('pnum');
+    w.aplicarConcordanciaUI('objetoNumero', 3);
+    ok(E('datosForm.cumpleCumplen') === 'cumplen' && E('datosForm.delBienDelServicio') === 'de los servicios' && E('datosForm.ElLosProducto') === 'Los productos',
+      'una elección ajusta todas: «Varios servicios» → cumplen, de los servicios, Los productos', JSON.stringify(E('datosForm')));
+
+    // El lote: cada fila con su plazo, y sin columna para elegirlo.
+    const vars = E(`varsDe(plActual())`);
+    ok(E(`conConcordancias({ plazo:'1' }, ${JSON.stringify(vars)}).diaContadoDiasContados`) === 'día contado'
+      && E(`conConcordancias({ plazo:'15' }, ${JSON.stringify(vars)}).diaContadoDiasContados`) === 'días contados', 'en el lote, cada fila sale de su propio plazo');
+    E(`tabActual = 'lote'; loteFilas = [{ plazo:'1' }]; renderContenido()`);
+    const ths = [...doc.querySelectorAll('.lote-tabla th')].map(x => x.textContent);
+    ok(ths.some(t => /Lo que se adquiere/.test(t)) && !ths.some(t => /día o días/.test(t)), 'en la tabla del lote se elige lo que se adquiere, no el plazo', ths.join(' | '));
+    E(`loteFilas = []; tabActual = 'generar'`);
+
+    // Un Word de verdad: el acta de entrega de La Mágica, que trae cuatro de estas palabras.
+    const b64 = fs.readFileSync(path.join(RAIZ, 'generador', 'plantillas', '12_Acta_entrega_area_protegida.docx')).toString('base64');
+    E(`plantillas.unshift({ id:'pacta', nombre:'Acta de entrega', categoria:'Actas', tipo:'docx', archivoB64:${JSON.stringify(b64)}, actualizado:hoy() })`);
+    w.seleccionar('pacta');
+    w.aplicarConcordanciaUI('objetoNumero', 0);
+    const datos = w.datosDocx(E('plantillas[0]'), E('datosForm'));
+    const zip = new PizZip(Buffer.from(b64, 'base64'));
+    const dt = new Docxtemplater(zip, { paragraphLoop: true, linebreaks: true, nullGetter: () => '⟦FALTA⟧' });
+    dt.render(datos);
+    const texto = dt.getZip().file('word/document.xml').asText().replace(/<[^>]+>/g, '');
+    ok(/El producto/.test(texto) && /\bcumple\b/.test(texto) && /\bdescribe\b/.test(texto) && /del bien/.test(texto) && !/cumplen|describen/.test(texto),
+      'el Word sale en singular con «Un bien»', (texto.match(/.{30}(cumple|describe).{30}/) || [''])[0]);
+    const camposActa = [...doc.querySelectorAll('#contenido [id^="f_"]')].map(x => x.id.slice(2));
+    ok(['ElLosProducto','cumpleCumplen','describeDescriben','delDeLosBien'].every(t => E(`varsDe(plantillas[0])`).includes(t) && !camposActa.includes(t)), 'y sus cuatro palabras de número ya no son campos', camposActa.join());
+
+    // Al abrir otra vez no se duplica nada, y un grupo borrado no vuelve.
+    const n = E('concordancias.length');
+    E(`concordancias = concordancias.filter(g => g.nombre !== 'objetoNumero'); guardar()`);
+    const ls = {}; for(let i = 0; i < w.localStorage.length; i++){ const k = w.localStorage.key(i); ls[k] = w.localStorage.getItem(k); }
+    const { JSDOM } = require('jsdom');
+    const dom2 = new JSDOM(HTML, { url: 'http://localhost/instrumentos/index.html', runScripts: 'dangerously', pretendToBeVisual: true,
+      beforeParse(w2){ Object.entries(ls).forEach(([k, v]) => w2.localStorage.setItem(k, v)); w2.fetch = () => Promise.reject(new Error('sin red')); w2.alert = () => {}; w2.confirm = () => true; } });
+    for(let i = 0; i < 50 && !dom2.window.eval('plantillas.length'); i++) await espera(100);
+    ok(dom2.window.eval('concordancias.length') === n - 1 && !dom2.window.eval(`concordancias.some(g => g.nombre === 'objetoNumero')`), 'al abrir otra vez no se duplica, y lo que se borró no vuelve', dom2.window.eval('concordancias.length'));
+    ok(!a.errores.length, 'sin errores de JavaScript', a.errores.join(' | '));
   }
 
   ok(!errores.length, 'ningún error de JavaScript en todo el recorrido', errores.join(' | '));
