@@ -733,7 +733,7 @@ function trunc(s,n){s=String(s==null?"":s);return s.length>n?s.slice(0,n-1).trim
 function cleanNro(n){return String(n).replace(/[^0-9A-Za-z]+/g,"_").replace(/^_|_$/g,"");}
 function isConsultoria(c){const s=(norm(c.cat)+" "+norm(c.tipo)+" "+norm(c.detalle));return /consultor|servicio.*profesional|profesional/.test(s);}
 /* Qué contratos se pueden renovar: la misma regla del plan de renovaciones 2027
-   (scripts/plan_renovaciones.py, renovaciones/index.html — no la reinventes aquí).
+   (scripts/plan_renovaciones.py — no la reinventes aquí).
    El FIAS permite renovar UNA SOLA VEZ, así que un contrato que ya es una
    renovación (tipo !== "Nuevo") agotó su cupo: va por proceso administrativo
    nuevo. Y solo se renueva un servicio RECURRENTE. c.tipo es "tipo de contrato"
@@ -750,7 +750,7 @@ function isConsultoria(c){const s=(norm(c.cat)+" "+norm(c.tipo)+" "+norm(c.detal
    La naturaleza sí se mira en un caso: una consultoría o una adquisición es un
    producto que se entrega, no un servicio que continúa, aunque termine en enero
    (FIAS-FAP-2026-165: consultoría que vence el 25 de enero).
-   La misma regla está en renovaciones/index.html y scripts/plan_renovaciones.py;
+   La misma regla está en scripts/plan_renovaciones.py;
    probar_clm.js comprueba que digan lo mismo. */
 const DIAS_PUNTUAL=30, DIAS_ANIO=360;
 function porNaturalezaPuntual(c){return /consultor|adquisici/.test(plano(c&&c.cat));}

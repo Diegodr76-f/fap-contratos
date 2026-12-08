@@ -441,7 +441,7 @@ ok(buzon().id==='sol:s77' && /#precarga=sol%3As77$/.test(srcMagica()),'con el mi
 seccion('19 · No todo lo que vence se renueva');
 {
   // El plan de renovaciones 2027 ya lo dice (plan/PLAN_RENOVACIONES_2027.md,
-  // scripts/plan_renovaciones.py, renovaciones/index.html): solo se renueva
+  // scripts/plan_renovaciones.py): solo se renueva
   // un servicio recurrente cuyo «tipo de contrato» todavía sea «Nuevo». Una
   // consultoría, una adquisición de equipos o un contrato que ya es una
   // renovación (el FIAS permite renovar una sola vez) van por proceso nuevo,

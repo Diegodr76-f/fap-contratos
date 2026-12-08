@@ -386,7 +386,7 @@ hechas para eso que conviene reutilizar en vez de rehacer:
   le gana a la media query (así quedaban dos columnas de 150 px en el teléfono).
 - **Que un contrato venza no lo hace renovable.** `esRenovable(c)` (junto a
   `isConsultoria`) es la única fuente: `c.tipo==="Nuevo"` y `esRecurrente(c)`
-  — la misma regla de `scripts/plan_renovaciones.py` y `renovaciones/index.html`, no
+  — la misma regla de `scripts/plan_renovaciones.py`, no
   la reinventes. El FIAS renueva una sola vez: un contrato con `tipo!=="Nuevo"`
   ya gastó la suya. Cualquier botón o alerta que hable de vencimiento y renovación
   pasa por `esRenovable()`, no solo por `statusLive()`; la frase de las alertas sale
@@ -401,9 +401,8 @@ hechas para eso que conviene reutilizar en vez de rehacer:
   un solo caso: una **consultoría o una adquisición** nunca es recurrente, aunque
   termine en enero (la 165 vence el 25 de enero). Con las fechas de 2026 da el mismo
   reparto que la consulta: 44 renovables, 86 por proceso nuevo, 3 puntuales. La
-  regla está en tres sitios (CLM, `renovaciones/index.html`,
-  `plan_renovaciones.py`) y la sección 19 de `probar_clm.js` les pasa los mismos
-  casos a las tres.
+  regla está en el CLM y en `plan_renovaciones.py`, y la sección 19 de
+  `probar_clm.js` vigila la del CLM.
 
 - **La tabla del listado tiene que caber, y «Abrir» no puede esconderse.** Llegó a
   nueve columnas: con las fechas y el estado sin partirse, en una pantalla de 1366 la
@@ -590,7 +589,7 @@ abre ese proceso con lo que el CLM tiene delante; el buzón va con
 
 ### Las respuestas de la consulta no pasan por el robot
 
-Lo que cada AC respondió en septiembre (`renovaciones/index.html`, el Excel
+Lo que cada AC respondió en septiembre (la consulta de renovaciones, hoy retirada; el Excel
 «Respuestas renovación») es una foto fija: no cambia. Lo que cambia es el Excel
 maestro, y eso es lo único que lee el robot. Por eso el CLM no usa las respuestas:
 qué se renueva y qué va por proceso nuevo sale de la hoja `2026` (tipo y fechas), y
