@@ -1,0 +1,12 @@
+{
+  // Cloudflare publica esta carpeta tal cual: no hay nada que compilar.
+  // Lo que no se debe publicar está en .assetsignore.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "fap-contratos",
+  "compatibility_date": "2026-12-03",
+  "observability": { "enabled": true },
+  "assets": { "directory": "." },
+  // Una dirección pública por cada versión (preview) es otra puerta abierta: se apaga.
+  "workers_dev": true,
+  "preview_urls": false
+}

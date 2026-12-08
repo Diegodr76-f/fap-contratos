@@ -1,0 +1,16 @@
+# Lo que Cloudflare NO publica: código de pruebas, documentos del plan, SQL de la base,
+# configuración del repositorio. Ninguna página lo pide (se comprobó con grep).
+scripts
+plan
+supabase
+.claude
+.github
+.git
+node_modules
+*.md
+package.json
+package-lock.json
+wrangler.jsonc
+.assetsignore
+.gitignore
+__pycache__
