@@ -2119,7 +2119,47 @@ async function bajarSobreRegistro(){
 }
 let registroSobre = null;       // el JSON cifrado tal como se publicó, para no volver a bajarlo al desbloquear
 let registroGenerado = null;    // cuándo lo escribió el robot (va fuera del cifrado)
+/* La base nueva (Supabase): con la sesión de Microsoft del CLM —mismo sitio, misma sesión— el
+   registro sale de la tabla `contratos` y no hay frase que escribir. Sin sesión se pide entrar;
+   si la base no responde (sin red, el conector no cargó) queda el camino de siempre, el archivo. */
+const SB_URL = 'https://ydbjbrxfejcvtlhcslza.supabase.co', SB_KEY = 'sb_publishable_V4aHNDinxcKd66h1DbjJjg_rZvjznGJ';
+let sbCliente = null, registroSinSesion = false;
+async function clienteSb(){
+  if(!window.supabase) await new Promise((ok, mal) => { const t = document.createElement('script'); t.src = 'vendor/supabase.js';
+    t.onload = ok; t.onerror = () => mal(new Error('no cargó el conector de la base')); document.head.appendChild(t); });
+  return sbCliente || (sbCliente = window.supabase.createClient(SB_URL, SB_KEY, { auth:{ flowType:'pkce', detectSessionInUrl:true, persistSession:true } }));
+}
+// Una fila de `contratos` con los nombres del archivo del robot (los mismos de MAPA_REGISTRO).
+function deSupabase(r){ const n = v => v == null ? null : Number(v);
+  return { nro:r.nro, detalle:r.detalle || '', area:r.area || '', cat:r.cat || '', monto:Number(r.monto) || 0, montoTotal:n(r.monto_total),
+    cerrado:r.estado === 'Cerrado', inicio:r.inicio, firma:r.firma, fin:r.fin, tipo:r.tipo || '', proveedor:r.proveedor || '', plazo:r.plazo,
+    adenda:r.adenda || '', tipoAdenda:r.tipo_adenda, modificacion:r.modificacion, firmaAdenda:r.firma_adenda, ac:r.ac || '', correo:r.correo || '',
+    link:r.link, fcierre:r.fcierre, liquidado:n(r.liquidado), saldo:n(r.saldo), carpeta:r.carpeta, codigoProceso:r.codigo_proceso }; }
+async function entrarMicrosoft(){
+  try{ const { error } = await (await clienteSb()).auth.signInWithOAuth({ provider:'azure', options:{ scopes:'email', redirectTo:location.origin + location.pathname } });
+    if(error) throw error;
+  }catch(e){ avisar('No se pudo abrir Microsoft: ' + (e.message || e), 'err'); }
+}
+/* true = el registro quedó cargado; false = sin sesión; null = la base no respondió. */
+async function cargarRegistroSb(){
+  try{
+    // Sin red el conector puede quedarse esperando: a los 8 s se sigue con el archivo.
+    const db = await Promise.race([clienteSb(), new Promise((_, no) => setTimeout(() => no(new Error('sin respuesta')), 8000))]);
+    const { data:{ session } } = await db.auth.getSession();
+    if(/[?&]code=/.test(location.search)) history.replaceState(null, '', location.pathname + location.hash);
+    if(!session) return false;
+    const c = await db.from('contratos').select('*');
+    if(c.error) return null;
+    registro = (c.data || []).map(deSupabase); registroGenerado = null; registroSobre = null; registroSinSesion = false; registroEstado = 'ok';
+    pintarChipRegistro(); if(tabActual==='lote') renderContenido();
+    return true;
+  }catch(e){ return null; }
+}
 async function cargarRegistro(){
+  const sb = await cargarRegistroSb();
+  if(sb === true) return;
+  if(sb === false){ registroSinSesion = true; registroSobre = null; registroEstado = 'protegido'; pintarChipRegistro(); return; }
+  registroSinSesion = false;
   const sobre = await bajarSobreRegistro();
   if(!sobre){ registroEstado = 'error'; pintarChipRegistro(); return; }
   registroGenerado = (sobre && !Array.isArray(sobre) && sobre.generado) || null;
@@ -2137,6 +2177,7 @@ async function cargarRegistro(){
    escribe una vez en cualquiera de las dos herramientas y abre las dos. */
 function fapGuardarClave(p){ try{ localStorage.setItem(FAP_KEY_LS, p); return true; }catch(e){ return false; } }
 async function desbloquearRegistro(){
+  if(registroSinSesion){ await entrarMicrosoft(); return false; }
   if(!registroSobre){ await cargarRegistro(); if(registroEstado === 'ok') return true; if(!registroSobre) return false; }
   let aviso = '';
   for(;;){
@@ -2320,8 +2361,8 @@ function pintarChipRegistro(){
     b.title = `Registro de contratos cargado${e ? ' (' + e.txt + ')' : ''}. Clic para recargar.`;
   }
   else if(registroEstado==='protegido'){
-    b.textContent = '📇 Registro: protegido · desbloquear'; b.classList.add('reg-pend');
-    b.title = 'El registro de contratos se publica cifrado. Pulsa y escribe la frase de acceso (la misma del CLM): queda guardada y abre las dos herramientas.';
+    b.textContent = registroSinSesion ? '📇 Registro: entrar con Microsoft' : '📇 Registro: protegido · desbloquear'; b.classList.add('reg-pend');
+    b.title = registroSinSesion ? 'Pulsa para entrar con tu cuenta del FIAS: es la misma sesión del CLM.' : 'El registro de contratos se publica cifrado. Pulsa y escribe la frase de acceso (la misma del CLM): queda guardada y abre las dos herramientas.';
   }
   else if(registroEstado==='error'){
     b.textContent = '📇 Registro: sin conexión · reintentar'; b.classList.add('reg-pend');
@@ -4251,7 +4292,7 @@ function renderLote(c, p){
               <button class="btn sec mini" onclick="marcarVisibles(true)">Marcar todos</button>
               <button class="btn sec mini" onclick="marcarVisibles(false)">Desmarcar</button>
             </div>` : registroEstado==='protegido'
-              ? `<div style="font-size:12.5px;color:var(--gris)">El registro está protegido con la frase de acceso del CLM.<div style="margin-top:8px"><button class="btn mini" onclick="desbloquearRegistro()">🔓 Desbloquear el registro</button></div></div>`
+              ? `<div style="font-size:12.5px;color:var(--gris)">${registroSinSesion ? 'El registro es de quien entra con su cuenta del FIAS.' : 'El registro está protegido con la frase de acceso del CLM.'}<div style="margin-top:8px"><button class="btn mini" onclick="desbloquearRegistro()">${registroSinSesion ? '🔓 Entrar con Microsoft' : '🔓 Desbloquear el registro'}</button></div></div>`
               : `<div style="font-size:12.5px;color:var(--gris)">El registro no está disponible. Usa el botón «Registro» de la cabecera para reintentar o para cargar el archivo contratos_export.json, o pega los datos desde Excel aquí a la derecha. →</div>`}
         </div>
         <div>
