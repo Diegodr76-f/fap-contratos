@@ -785,7 +785,16 @@ mismas palabras de `concordancias()` de La Mágica —la prueba las compara—:
   del plazo dice qué ajusta. Sin `{plazo}` en la plantilla, se elige como cualquier grupo.
 
 Se añaden una vez (`fap_gen_conc_numero`), como el resto de grupos: quien borre uno, así se queda.
-Sección 25 de `probar_instrumentos.js`.
+Sección 25 de `probar_instrumentos.js`, que compara cada palabra, en cada opción, con La Mágica. Al
+hacerlo salió que La Mágica imprimía «adquisición del bien» y «se han entregado los bienes» fuera cual
+fuera el número de ítems: hoy esas dos también siguen a `varios`.
+
+**El plazo en letras no se escribe.** `{plazoenletras}` sale de `{plazo}` en las dos herramientas
+(`plazoEnLetras()` en La Mágica, `formatoLetras()` aquí): «quince», en minúscula y con «un» delante de
+«días». En Instrumentos el campo quedaba automático y vacío porque la sincronización del catálogo no
+copiaba el `origen` de la variable; ahora lo copia si la variable no tiene uno. Ninguna plantilla de La
+Mágica lo usa todavía: va en el Word como `{plazoenletras} ({plazo}) {diaDias}`. Formato, en
+`formatos.md` de la skill.
 
 ## El CRM ya no existe como pantalla
 

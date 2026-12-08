@@ -927,7 +927,9 @@ function numeroALetras(num){
    días» salía como «Ciento cincuenta con 00/100 dólares de los Estados
    Unidos de América», que es absurdo. */
 function formatoLetras(origenVar, val){
-  return esDinero(origenVar) ? numeroALetras(val) : numeroATexto(val);
+  if(esDinero(origenVar)) return numeroALetras(val);
+  // Un plazo va en mitad de la frase y delante de «días»: «quince (15) días», «un (1) día».
+  return numeroATexto(val).toLowerCase().replace(/veintiuno$/, 'veintiún').replace(/uno$/, 'un');
 }
 /* Crece el textarea de «monto en letras» según su contenido, en vez de recortarlo */
 function ajustarAlturaLetras(el){
@@ -2274,7 +2276,8 @@ function ponerProvExcel(lista){
 /* El catálogo de variables (generador/variables_fap.json) es el vocabulario de todas las
    herramientas, y cambia en el repositorio: al abrir se trae y se suma lo que falte, sin que
    nadie tenga que importarlo a mano. Reglas: solo AÑADE; de lo que ya está, refresca la
-   descripción y el ejemplo únicamente si vinieron de aquí y nadie los tocó (catDesc, catEj);
+   descripción y el ejemplo únicamente si vinieron de aquí y nadie los tocó (catDesc, catEj), y el
+   origen de un campo en letras si no tiene uno;
    no toca lo que gobierna un grupo de concordancia (eso lo elige el selector de género). Sin
    red no pasa nada: queda lo de siempre y se intenta en la próxima apertura. */
 const RUTAS_CATALOGO = [
@@ -2299,10 +2302,12 @@ function fusionarCatalogo(lista){
     const desc = c.descripcion || '', ej = c.ejemplo || '';
     const v = buscarVar(c.nombre);
     if(!v){
-      variablesRepo.push({ id: uid(), grupo: c.grupo || 'Catálogo', nombre: c.nombre, descripcion: desc, ejemplo: ej, tipo: c.tipo || 'texto', catDesc: desc, catEj: ej });
+      variablesRepo.push({ id: uid(), grupo: c.grupo || 'Catálogo', nombre: c.nombre, descripcion: desc, ejemplo: ej, tipo: c.tipo || 'texto', catDesc: desc, catEj: ej, ...(c.origen ? { origen: c.origen } : {}) });
       nuevas++; return;
     }
     let cambio = false;
+    // De dónde se calcula («plazoenletras» ← «plazo»): sin él el campo quedaba automático y vacío.
+    if(c.origen && !v.origen){ v.origen = c.origen; cambio = true; }
     if(v.catDesc !== undefined && v.descripcion === v.catDesc && desc !== v.catDesc){ v.descripcion = v.catDesc = desc; cambio = true; }
     if(v.catEj !== undefined && v.ejemplo === v.catEj && ej !== v.catEj){ v.ejemplo = v.catEj = ej; cambio = true; }
     if(cambio) refrescadas++;
@@ -2806,7 +2811,7 @@ const ETIQUETAS = {
   area:'Área protegida', siglas:'Siglas del área', proveedor:'Proveedor', proveedorRuc:'RUC del proveedor', contratoNro:'N.º de contrato',
   representante_fias:'Representante del FIAS', tipo_proceso:'Tipo de proceso', fechaActa:'Fecha del acta', fechaContrato:'Fecha del contrato',
   fechaFin:'Fecha de fin', fechaAdenda:'Fecha de la adenda', fechaInicioContrato:'Fecha de inicio del contrato', fechaRecepcion:'Fecha de recepción',
-  montoTotal:'Monto total', montoTotalLetras:'Monto total en letras', montoOriginal:'Monto original', montoAumento:'Monto del aumento',
+  montoTotal:'Monto total', montoTotalLetras:'Monto total en letras', plazoenletras:'Plazo en letras', montoOriginal:'Monto original', montoAumento:'Monto del aumento',
   total:'Total pagado', lineaNombre:'Nombre de la línea presupuestaria', partida:'Partida presupuestaria', fechaReprog:'Fecha reprogramada'
 };
 const PALABRAS_ETIQUETA = { ruc:'RUC', cedula:'cédula', nro:'N.º', ac:'AC', ap:'AP', fias:'FIAS', fap:'FAP', mae:'MAE', iva:'IVA', usd:'USD',

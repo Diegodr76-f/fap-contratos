@@ -877,6 +877,7 @@ function validarConPython(b64, nombre){
     const g = CAT.variables.find(v => gob.includes(v.nombre));
     ok(!g || E(`variablesRepo.filter(v=>v.nombre===${JSON.stringify(g.nombre)}).length`) <= 1, 'lo que gobierna un grupo de género no se duplica como variable suelta', g && g.nombre);
     ok(JSON.parse(w.localStorage.getItem('fap_gen_variables_v2') || '[]').some(v => v.nombre === 'firmasVoto'), 'y se guarda');
+    ok(E(`buscarVar('plazoenletras').origen`) === 'plazo' && E(`origenDe('plazoenletras')`) === 'plazo', 'un campo en letras trae del catálogo de dónde se calcula («plazoenletras» ← «plazo»)', E(`buscarVar('plazoenletras').origen`));
 
     // El catálogo cambia: se refresca lo que vino de él y nadie tocó; lo editado manda.
     E(`buscarVar('memoTipo').descripcion = 'La escribí yo'`);
@@ -943,15 +944,20 @@ function validarConPython(b64, nombre){
 
     // Las mismas palabras que La Mágica, que las deriva sola (concordancias()).
     const GEN = fs.readFileSync(path.join(RAIZ, 'generador', 'index.html'), 'utf8');
-    const distintas = []; let vistas = 0;
-    for(const [, tag, cond, si, no] of GEN.matchAll(/^\s+(\w+):\s+(varios|unDia)\?'([^']+)':'([^']+)',/gm)){
-      const [uno, varios] = (cond === 'varios' ? grupo('objetoNumero') : grupo('plazoDias')).tags[tag];
-      const [s, p] = cond === 'unDia' ? [si, no] : [no, si];   // unDia ? singular : plural; varios ? plural : singular
-      vistas++;
-      if(uno !== s || varios !== p) distintas.push(`${tag}: ${uno}/${varios} ≠ ${s}/${p}`);
-    }
-    ok(vistas >= 8, 'se encontraron las palabras de número de La Mágica', vistas);
-    ok(!distintas.length, 'las palabras son las de La Mágica', distintas.join(' | '));
+    // Lo que La Mágica imprime en cada caso, en el orden de las opciones de aquí.
+    const esperado = {};
+    for(const [, t, c, si, no] of GEN.matchAll(/^\s+(\w+):\s+(varios|unDia)\?'([^']+)':'([^']+)',/gm))
+      esperado[t] = c === 'unDia' ? [si, no] : [no, si, no, si];   // unDia ? singular : plural; varios ? plural : singular
+    for(const [, t, bv, b1, sv, s1] of GEN.matchAll(/^\s+(\w+):\s+esBien\?\(varios\?'([^']+)':'([^']+)'\):\(varios\?'([^']+)':'([^']+)'\),/gm))
+      esperado[t] = [b1, bv, s1, sv];
+    for(const [, t, b, sv] of GEN.matchAll(/^\s+(\w+):\s+esBien\?'([^']+)':'([^']+)',/gm)) esperado[t] = [b, b, sv, sv];
+    const distintas = [], propios = { ...grupo('plazoDias').tags, ...grupo('objetoNumero').tags };
+    Object.entries(propios).forEach(([t, v]) => {
+      const e = esperado[t] && esperado[t].slice(0, v.length);
+      if(!e || e.join('|') !== v.join('|')) distintas.push(`${t}: ${v.join('/')} ≠ ${e ? e.join('/') : 'no está en La Mágica'}`);
+    });
+    ok(Object.keys(propios).length === 13, 'los dos grupos cubren las 13 palabras de número del catálogo', Object.keys(propios).length);
+    ok(!distintas.length, 'cada palabra, en cada opción, es la que imprime La Mágica', distintas.join(' | '));
 
     E(`plantillas.unshift({ id:'pnum', nombre:'Prueba número', categoria:'Contratos', tipo:'html', actualizado:hoy(),
       cuerpo:'<p>{{elLaContratista}} entregará {{elLosProducto}} en {{plazo}} {{diaContadoDiasContados}}; {{ElLosProducto}} {{cumpleCumplen}} lo que {{describeDescriben}} la orden ({{delBienDelServicio}}).</p>' })`);
@@ -967,6 +973,16 @@ function validarConPython(b64, nombre){
     ok(E('datosForm.diaContadoDiasContados') === 'día contado', 'plazo 1 → «día contado»', E('datosForm.diaContadoDiasContados'));
     w.actualizarCampo('plazo', '30');
     ok(E('datosForm.diaContadoDiasContados') === 'días contados', 'plazo 30 → «días contados»', E('datosForm.diaContadoDiasContados'));
+
+    // El plazo en letras sale del número, como en el catálogo («plazoenletras» ← «plazo»).
+    E(`plantillas.unshift({ id:'pletras', nombre:'Plazo en letras', categoria:'Contratos', tipo:'html', actualizado:hoy(), cuerpo:'<p>En {{plazoenletras}} ({{plazo}}) {{diaDias}}.</p>' })`);
+    E(`if(!buscarVar('plazoenletras')) variablesRepo.push({ id:uid(), grupo:'Proceso', nombre:'plazoenletras', tipo:'letras', origen:'plazo', descripcion:'', ejemplo:'' })`);
+    w.seleccionar('pletras');
+    const enLetras = n => { w.actualizarCampo('plazo', n); return E('document.getElementById("preview").textContent').replace(/^.*?En /s, 'En ').trim(); };
+    ok(enLetras('15') === 'En quince (15) días.', 'plazo 15 → «quince (15) días», sin escribir las letras', enLetras('15'));
+    ok(enLetras('1') === 'En un (1) día.' && enLetras('21') === 'En veintiún (21) días.', 'y en minúscula, con «un»: «un (1) día», «veintiún (21) días»', enLetras('21'));
+    ok(doc.getElementById('f_plazoenletras').readOnly, 'el campo en letras no se escribe: se llena solo');
+    w.seleccionar('pnum');
     w.aplicarConcordanciaUI('objetoNumero', 3);
     ok(E('datosForm.cumpleCumplen') === 'cumplen' && E('datosForm.delBienDelServicio') === 'de los servicios' && E('datosForm.ElLosProducto') === 'Los productos',
       'una elección ajusta todas: «Varios servicios» → cumplen, de los servicios, Los productos', JSON.stringify(E('datosForm')));
