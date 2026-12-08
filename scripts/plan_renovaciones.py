@@ -36,7 +36,7 @@ HOY = datetime.date(2026, 9, 1)
 # un año entero, y dura más de 30 días (lo que dura menos va por orden: es
 # puntual). Una consultoría o una adquisición nunca lo es: es un producto que se
 # entrega, aunque termine en enero. La misma regla que el CLM y que
-# el CLM (probar_clm.js comprueba que coincidan).
+# renovaciones/index.html (probar_clm.js comprueba que coincidan).
 DIAS_PUNTUAL, DIAS_ANIO = 30, 360
 
 

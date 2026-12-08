@@ -259,7 +259,7 @@ el aviso cuando no se puede guardar, la antigüedad de la base y la terminación
 
 ## Contratos 2027 — la pantalla de las administradoras
 
-**`/renovaciones/index.html`** (retirada: la consulta de septiembre ya se hizo y el CLM la sustituyó) era donde cada administrador/a contador/a entra, elige su nombre y ve
+**`/renovaciones/index.html`** es donde cada administrador/a contador/a entra, elige su nombre y ve
 **sus contratos vigentes desplegados**, cada uno con su monto del año (adendas incluidas), el
 proveedor y la fecha en que arrancaría el contrato de 2027. Para cada contrato responde una sola
 pregunta, la que corresponde:
@@ -754,6 +754,7 @@ nada.
 Cada herramienta tiene su propio enlace en GitHub Pages:
 
 - **CLM (plataforma unificada):** https://diegodr76-f.github.io/fap-contratos/clm/
+- Contratos 2027 (para las ACs): https://diegodr76-f.github.io/fap-contratos/renovaciones/
 - Planificador adaptativo: https://diegodr76-f.github.io/fap-contratos/planificador/
 - Calificador de Ofertas: https://diegodr76-f.github.io/fap-contratos/calificacion/
 - La Mágica: https://diegodr76-f.github.io/fap-contratos/generador/
