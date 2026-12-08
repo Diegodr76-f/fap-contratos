@@ -803,8 +803,15 @@ administradora ve solo los contratos cuyo `correo` es el de su cuenta Microsoft 
 cumplidas sus obligaciones; sin sesión, nada. Cualquier cambio a `01_tablas_y_reglas.sql` se
 prueba corriendo `02_prueba_de_reglas.sql`, que tiene que terminar en «TODAS LAS REGLAS FUNCIONAN».
 
-El CLM lee de Supabase **solo con el interruptor** (`FUENTE_SB`): `?fuente=supabase` lo prende en
-ese navegador y `?fuente=excel` lo apaga. Prendido, se entra con Microsoft (`renderLoginMS()`,
+**La base nueva es lo normal en el CLM** (`FUENTE_SB`); el CLM de siempre (archivo cifrado y frase
+compartida) queda de **salvavidas**: `?fuente=excel` lo prende en ese navegador y `?fuente=supabase`
+lo apaga. **Se entra una vez**: sin sesión, el CLM abre Microsoft solo (`autoLoginOk()`), sin botón;
+no insiste en un bucle —si acaba de intentarlo, si la persona apretó «Salir» o si Microsoft devolvió
+un error, muestra el botón—. **Red de seguridad** (`sinAcceso()`, `renderSinAcceso()`): una cuenta
+que no está en `personas`, o una AC cuyo correo no está en ningún contrato, ve «No encontré tus
+contratos» con su correo exacto y una salida al CLM de siempre, y queda en la bitácora (la ve la UO)
+para corregir el correo. Las pruebas de siempre de `probar_clm.js` corren en modo `excel`
+(`nuevoDom()` lo pone); las de la base nueva son las secciones 33, 33b y 34. Con la base nueva se entra con Microsoft (`renderLoginMS()`,
 `bootSupabase()`), `deSupabase()` devuelve cada fila con los nombres del archivo del robot —el
 resto del CLM no cambia— y la AC se reconoce por `SES.correo`, no por el nombre (en el Excel un
 mismo nombre se escribe de varias formas): lo usan `misContratos()` y `puedeCalificar()`. El

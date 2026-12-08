@@ -494,16 +494,16 @@ var FLOW_DOCS_URL = 'https://default5e23e4af237d4d97bf6edca8080157.87.environmen
 var DATA_URL = '../crm/contratos_export.json';
 
 /* ================= FUENTE: SUPABASE =================
-   Interruptor mientras se prueba: «?fuente=supabase» lo prende en este navegador y
-   «?fuente=excel» lo apaga. Sin él, el CLM sigue con el archivo cifrado del robot.
-   En Supabase se entra con la cuenta Microsoft del FIAS, y lo que llega lo decide la
-   base con sus reglas (supabase/01_tablas_y_reglas.sql), no esta página: a cada
-   administradora solo le entrega sus contratos. La clave es la pública (publishable). */
+   La base nueva es lo normal: se entra con la cuenta Microsoft del FIAS, y lo que llega lo decide
+   la base con sus reglas (supabase/01_tablas_y_reglas.sql), no esta página: a cada administradora
+   solo le entrega sus contratos. El CLM de siempre (archivo cifrado y frase compartida) queda de
+   salvavidas: «?fuente=excel» lo prende en este navegador y «?fuente=supabase» lo apaga.
+   La clave es la pública (publishable): está hecha para ir en una página. */
 const SB_URL='https://ydbjbrxfejcvtlhcslza.supabase.co', SB_KEY='sb_publishable_V4aHNDinxcKd66h1DbjJjg_rZvjznGJ';
 const FUENTE_SB=(()=>{const q=location.search;try{
-  if(/[?&]fuente=supabase\b/.test(q))localStorage.setItem("fap_fuente","supabase");
-  if(/[?&]fuente=excel\b/.test(q))localStorage.removeItem("fap_fuente");
-  return localStorage.getItem("fap_fuente")==="supabase";}catch(e){return /[?&]fuente=supabase\b/.test(q);}})();
+  if(/[?&]fuente=excel\b/.test(q))localStorage.setItem("fap_fuente","excel");
+  if(/[?&]fuente=supabase\b/.test(q))localStorage.removeItem("fap_fuente");
+  return localStorage.getItem("fap_fuente")!=="excel";}catch(e){return !/[?&]fuente=excel\b/.test(q);}})();
 let sb=null;
 async function clienteSb(){
   if(!window.supabase)await new Promise((ok,mal)=>{const t=document.createElement("script");t.src="vendor/supabase.js";
@@ -534,24 +534,59 @@ async function bootSupabase(){
   setSes(yo.rol==="uo"?{rol:"uo",user:yo.nombre||correo,correo}:{rol:"ac",user:nombre,correo});
   await cargarCLMsb();aplicarCola();await migrarLocal();
 }
+/* «Entras una vez»: sin sesión, el CLM abre Microsoft solo. Como Microsoft ya conoce a la persona en
+   ese navegador, vuelve sin pedir nada. No insiste en un bucle: si acaba de intentarlo, si la persona
+   apretó «Salir» o si Microsoft devolvió un error, se muestra el botón. */
+function autoLoginOk(){try{
+  if(sessionStorage.getItem("fap_ms_sinauto"))return false;
+  if(/[?&#](error|error_description)=/.test(location.href))return false;
+  return Date.now()-(+sessionStorage.getItem("fap_ms_intento")||0)>120000;}catch(e){return false;}}
 async function entrarMicrosoft(b){
   if(b){b.disabled=true;b.textContent="Abriendo Microsoft…";}
+  try{sessionStorage.removeItem("fap_ms_sinauto");sessionStorage.setItem("fap_ms_intento",String(Date.now()));}catch(e){}
   try{const {error}=await (await clienteSb()).auth.signInWithOAuth({provider:"azure",options:{scopes:"email",redirectTo:location.origin+location.pathname}});
     if(error)throw error;}
   catch(e){toast("No se pudo abrir Microsoft: "+(e.message||e));if(b){b.disabled=false;b.textContent="Entrar con Microsoft";}}
 }
 function renderLoginMS(){
+  const auto=autoLoginOk();
   $("#app").innerHTML=`
   <div class="login-shell">
     <div class="login-card up">
       <div class="login-brand"><div class="logo">FAP</div><div><div class="t">CLM · FAP</div><div class="s">Fondo de Áreas Protegidas</div></div></div>
-      <h1>Entra con tu cuenta del FIAS</h1>
-      <p class="lead">La misma con la que abres tu correo. Cada administradora ve sus contratos; la unidad operativa, todos.</p>
-      <button class="btn block" id="enterMS">Entrar con Microsoft</button>
-      <div class="note" style="margin-top:14px">Estás en la base nueva. Para volver al CLM de siempre: <a href="?fuente=excel">usar el archivo de siempre</a>.</div>
+      <h1>${auto?"Entrando con tu cuenta del FIAS…":"Entra con tu cuenta del FIAS"}</h1>
+      <p class="lead">La misma con la que abres tu correo. Entras una vez y ves lo tuyo; la unidad operativa ve todo.</p>
+      ${auto?"":`<button class="btn block" id="enterMS">Entrar con Microsoft</button>`}
+      <div class="note" style="margin-top:14px">${/[?&#]error_description=([^&]+)/.test(location.href)?`Microsoft no te dejó entrar: ${esc(decodeURIComponent(location.href.match(/[?&#]error_description=([^&]+)/)[1].replace(/\+/g," ")))}<br>`:""}¿Algo no funciona? <a href="?fuente=excel">Usar el CLM de siempre</a>.</div>
     </div>
   </div>`;
-  $("#enterMS").onclick=e=>entrarMicrosoft(e.currentTarget);
+  if(auto)entrarMicrosoft();else $("#enterMS").onclick=e=>entrarMicrosoft(e.currentTarget);
+}
+/* La red de seguridad: una cuenta del FIAS que no coincide con ningún contrato entra y no ve nada.
+   En vez de una pantalla vacía se le dice quién es para la base y qué hacer, y queda en la
+   bitácora (la ve la unidad operativa) con el correo exacto, que es lo que hay que corregir. */
+function sinAcceso(){return FUENTE_SB&&SES&&(SES.sinRol||(SES.rol==="ac"&&!CONTRACTS.length));}
+function renderSinAcceso(){
+  const motivo=SES.sinRol?"Esta cuenta no está en la lista de administradoras.":"Esta cuenta está en la lista, pero ningún contrato tiene este correo como administradora.";
+  $("#app").innerHTML=`
+  <div class="login-shell">
+    <div class="login-card up">
+      <div class="login-brand"><div class="logo">FAP</div><div><div class="t">CLM · FAP</div><div class="s">Fondo de Áreas Protegidas</div></div></div>
+      <h1>No encontré tus contratos</h1>
+      <p class="lead">Entraste como <b>${esc(SES.correo||SES.user)}</b>. ${motivo}</p>
+      <p class="lead">No pasa nada con tus datos. Avisa a la unidad operativa con este mensaje: <b>«Entré al CLM como ${esc(SES.correo||SES.user)} y no veo mis contratos»</b>. Ellos ya reciben el aviso, y lo corrigen en un minuto.</p>
+      <a class="btn block" href="?fuente=excel" style="text-align:center;text-decoration:none">Usar el CLM de siempre mientras tanto</a>
+      <button class="btn line block" id="salirSA" style="margin-top:10px">Salir y entrar con otra cuenta</button>
+    </div>
+  </div>`;
+  $("#salirSA").onclick=async()=>{try{sessionStorage.setItem("fap_ms_sinauto","1");}catch(e){}if(sb)await sb.auth.signOut().catch(()=>{});setSes(null);location.hash="";render();};
+}
+async function avisarSinAcceso(){
+  try{
+    const k="fap_sinacceso_"+SES.correo;if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1");
+    await sb.from("bitacora").insert({quien:SES.correo,usuario:SES.correo,icono:"⚠️",
+      accion:SES.sinRol?"Entró al CLM con una cuenta que no está en la lista de personas":"Entró al CLM y ningún contrato tiene su correo",contrato_nro:null});
+  }catch(e){}
 }
 var TPL_PATH = '../crm/plantillas/';
 
@@ -1043,6 +1078,7 @@ window.addEventListener("hashchange",()=>{
 /* ================= APP RENDER ================= */
 function render(){
   if(!SES){renderLogin();return;}
+  if(sinAcceso()){renderSinAcceso();avisarSinAcceso();return;}
   const app=$("#app");
   const nav=(id,label,icon,badge)=>`<button class="navitem ${ST.view===id||(id==='contratos'&&ST.view==='detalle')||(id==='proveedores'&&ST.view==='proveedor')?"on":""}" data-go="${id}">${icon}<span>${label}</span>${badge?`<span class="nbadge">${badge}</span>`:""}</button>`;
   const nAlerts=alertasPendientes().length;   // lo que está en curso no cuenta como pendiente
@@ -1101,7 +1137,7 @@ function render(){
   </div>`;
   app.querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>go(b.dataset.go));
   app.querySelectorAll("[data-anio]").forEach(b=>b.onclick=()=>{ST.anio=+b.dataset.anio;render();});
-  $("#logout").onclick=async()=>{if(FUENTE_SB&&sb)await sb.auth.signOut().catch(()=>{});setSes(null);location.hash="";render();};
+  $("#logout").onclick=async()=>{if(FUENTE_SB){try{sessionStorage.setItem("fap_ms_sinauto","1");}catch(e){}if(sb)await sb.auth.signOut().catch(()=>{});}setSes(null);location.hash="";render();};
   // En el celular el menú es una fila que se desliza: la sección abierta se trae
   // a la vista, para que no quede escondida al fondo de la fila.
   const side=$("aside.side",app),on=$(".navitem.on",app);
@@ -3580,7 +3616,6 @@ async function boot(){
     }
   }
   if(!CONTRACTS.length&&!FUENTE_SB)dataSource={label:"Sin datos disponibles",live:false};
-  if(SES&&SES.sinRol)setTimeout(()=>toast("Tu cuenta entró, pero no está en la lista de administradoras: no tiene contratos asignados."),600);
   canonAreas(CONTRACTS);   // unifica las variantes de escritura del área protegida
   // El registro de calificaciones se espera un momento, no más: con señal floja la
   // primera pantalla no puede quedarse esperando un archivo secundario. Si llega
