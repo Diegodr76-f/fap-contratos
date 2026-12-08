@@ -722,7 +722,7 @@ nada.
 - **`/planificador/`** — Planificador adaptativo: planes por rutas alternas, con señales,
   disparadores y tiempos de preparación. Independiente del resto; los planes se guardan en el
   navegador y se exportan a JSON.
-- **`/crm/`** — CRM de Contratos para Administradoras Contadoras (ACs). Publicado en GitHub Pages.
+- **`/crm/`** — ya no tiene pantalla: el CLM la sustituyó. Quedan ahí los datos que publica el robot y las plantillas Word (`crm/plantillas/`).
   Se actualiza automáticamente cada día vía Power Automate, que sobrescribe `crm/contratos_export.json`
   con los datos del Excel maestro. La app lo consulta automáticamente al abrirse.
 - **`/generador/`** — La Mágica: generador de documentos precontractuales para las ACs
@@ -757,7 +757,6 @@ Cada herramienta tiene su propio enlace en GitHub Pages:
 - Contratos 2027 (para las ACs): https://diegodr76-f.github.io/fap-contratos/renovaciones/
 - Planificador adaptativo: https://diegodr76-f.github.io/fap-contratos/planificador/
 - Calificador de Ofertas: https://diegodr76-f.github.io/fap-contratos/calificacion/
-- CRM directo: https://diegodr76-f.github.io/fap-contratos/crm/
 - La Mágica: https://diegodr76-f.github.io/fap-contratos/generador/
 
 La raíz (`https://diegodr76-f.github.io/fap-contratos/`) redirige automáticamente al CLM.

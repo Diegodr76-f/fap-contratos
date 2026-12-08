@@ -899,6 +899,39 @@ function validarConPython(b64, nombre){
     ok(!errs.length, 'sin errores de JavaScript', errs.join(' | '));
   }
 
+  {
+    seccion('24. El registro sale de la base nueva con la sesión de Microsoft, sin frase');
+    const { JSDOM, VirtualConsole } = require('jsdom');
+    const filas = [{ nro:'FIAS-FAP-2026-001', detalle:'Mantenimiento', area:'Reserva', monto:'1150', estado:'Activo', proveedor:'Ferretería El Roble', ac:'Ana', correo:'ana@fias.org.ec', firma:'2026-03-02' },
+                   { nro:'FIAS-FAP-2026-002', detalle:'Otro', area:'Parque', monto:'500', estado:'Cerrado', proveedor:'Otro S.A.', ac:'Ana', correo:'ana@fias.org.ec', firma:'2026-04-01' }];
+    async function abrirSb(modo){
+      const vc = new VirtualConsole(); const errs = []; vc.on('jsdomError', e => errs.push(e.message)); const oauth = [];
+      const dom = new JSDOM(HTML, { url: 'http://localhost/instrumentos/index.html', runScripts: 'dangerously', pretendToBeVisual: true, virtualConsole: vc,
+        beforeParse(w){
+          w.fetch = () => Promise.reject(new Error('sin red'));
+          w.alert = () => {}; w.confirm = () => true; w.addEventListener('error', e => errs.push(e.message));
+          w.supabase = { createClient: () => ({
+            auth: { getSession: async () => modo === 'caida' ? Promise.reject(new Error('sin red')) : ({ data:{ session: modo === 'con' ? { user:{ email:'drodriguez@fias.org.ec' } } : null } }),
+                    signInWithOAuth: async o => { oauth.push(o); return { error:null }; } },
+            from: () => ({ select: async () => ({ data: filas, error: null }) }) }) };
+        } });
+      const w = dom.window;
+      for(let i = 0; i < 40 && w.eval('registroEstado') === 'cargando'; i++) await espera(50);
+      return { w, E: x => w.eval(x), oauth, errs };
+    }
+    const con = await abrirSb('con');
+    ok(con.E('registroEstado') === 'ok' && con.E('registro.length') === 2, 'con sesión, los contratos salen de la base', con.E('registroEstado'));
+    ok(con.E('registro[1].cerrado') === true && con.E('registro[0].montoTotal') === null && con.E('registro[0].monto') === 1150, 'con los nombres del archivo del robot');
+    ok(/Registro: 2 contratos/.test(con.E(`document.getElementById('chip-registro').textContent`)), 'el chip lo dice, sin pedir frase', con.E(`document.getElementById('chip-registro').textContent`));
+    ok(!con.errs.length, 'sin errores de JavaScript', con.errs.join(' | '));
+    const sin = await abrirSb('sin');
+    ok(sin.E('registroEstado') === 'protegido' && sin.E('registroSinSesion') === true, 'sin sesión se pide entrar, no una frase');
+    ok(/entrar con Microsoft/.test(sin.E(`document.getElementById('chip-registro').textContent`)), 'el chip dice «entrar con Microsoft»');
+    ok(await sin.w.desbloquearRegistro() === false && sin.oauth.length === 1 && sin.oauth[0].provider === 'azure' && /instrumentos/.test(sin.oauth[0].options.redirectTo), 'pulsarlo abre Microsoft y vuelve aquí', JSON.stringify(sin.oauth));
+    const caida = await abrirSb('caida');
+    ok(caida.E('registroSinSesion') === false && caida.E('registroEstado') === 'error', 'si la base no responde queda el camino de siempre (archivo)', caida.E('registroEstado'));
+  }
+
   ok(!errores.length, 'ningún error de JavaScript en todo el recorrido', errores.join(' | '));
   console.log(`\n${pruebas - fallos}/${pruebas} comprobaciones bien.`);
   process.exit(fallos ? 1 : 0);

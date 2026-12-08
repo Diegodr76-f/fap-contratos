@@ -133,7 +133,7 @@ rellenan el CLM y el CRM— siguieron con 20 cuadros hasta septiembre de 2026, m
 herramientas entregaba: el informe salía con «la administración **undefined**
 Reserva…». En esas dos el proveedor ya firmó, así que es **contratista** (grupo
 `generoContratista`, nombres que ya estaban en el catálogo). Las preguntas las hace
-`bloqueGeneros()`, igual en `clm/index.html` y `crm/index.html`, y se recuerdan en
+`bloqueGeneros()`, igual en `clm/index.html`, y se recuerdan en
 `localStorage['fap_generos']`, que comparten las dos; `concordanciasDoc()` tiene que
 dar los mismos valores que `GRUPOS`, y `probar_clm.js` (sección 20) lo comprueba
 leyendo este script. Y `generarDocx()` de las dos imprime «COMPLETAR» —no
@@ -143,7 +143,7 @@ El encabezado del informe de adenda dice «Informe de `{administradordecontrato}
 `{tipomodificacion}`», y el cuerpo, «PAG `{añopresupuesto}`». **Ninguna se pregunta**: la AC
 administra el contrato (sale de «La AC firma como»), el instrumento lo decide la regla del
 25 % de `modalModificar` y el año es el de la reprogramación. Las calcula `modificacionDoc()`,
-igual en `clm/index.html` y `crm/index.html`.
+igual en `clm/index.html`.
 
 ```bash
 python3 scripts/concordancia.py --revisar     qué se convertiría y qué no
@@ -769,6 +769,18 @@ del registro» trae de una vez los datos de la contraparte guardada de ese prove
 anterior: un RUC ajeno junto a otro nombre es peor que el hueco.
 
 Secciones 19, 20, 21 y 22 de `probar_instrumentos.js`.
+
+## El CRM ya no existe como pantalla
+
+`crm/index.html` se quitó: el CLM lo sustituyó. La carpeta `crm/` queda por lo que contiene —los
+archivos que publica el robot y `crm/plantillas/`—, no por una herramienta. Cualquier mención de
+«CRM» en una plantilla o en un comentario se refiere a eso.
+
+**Instrumentos lee el registro de la base nueva** (`cargarRegistroSb()`): con la sesión de
+Microsoft del CLM —mismo sitio, misma sesión— trae `contratos` de Supabase y no pide frase. Sin
+sesión, el chip dice «entrar con Microsoft»; si la base no responde, queda el archivo cifrado de
+siempre. Los proveedores (RUC) siguen con su propia frase: no están en la base. Sección 24 de
+`probar_instrumentos.js`.
 
 ## Una hoja por año: «2026», «2027»…
 
