@@ -192,7 +192,7 @@ function lsSet(clave,texto,queEs){
     return false;
   }
 }
-function save(){ return lsSet('fap_v3', JSON.stringify({cfg:ST.cfg,exps:ST.exps,curId:ST.curId}), 'tus expedientes'); }
+function save(){ var ok=lsSet('fap_v3', JSON.stringify({cfg:ST.cfg,exps:ST.exps,curId:ST.curId}), 'tus expedientes'); nubeProgramar(); return ok; }
 // Plantillas: en memoria van las 19 (seed + carpeta + propias); a localStorage va
 // SOLO lo que la AC subió a mano. Antes se copiaba el seed entero (~2 MB) sobre
 // una cuota de ~5 MB, para nada: el seed ya viene dentro de este mismo HTML.
@@ -1467,7 +1467,7 @@ function render(){
    +"<div style='flex:1'></div>"
    +(cur()?("<div style='text-align:right;line-height:1.2;margin-right:6px'><div style='font-size:11px;color:#7A8090;font-weight:600'>Progreso</div><div id='prog' style='font-size:13px;color:#0B153F;font-weight:700'>"+md+" de "+nMomentos()+" momentos</div></div><div class='cab-progreso' style='width:110px;height:8px;border-radius:99px;background:#E7EAF4;overflow:hidden'><div id='progbar' style='height:100%;background:#00249C;width:"+(md/4*100)+"%;transition:width .4s'></div></div>"):"")
   +"</header>"
-  +"<div id='espaciobar'>"+bannerEspacioHTML()+"</div>"
+  +"<div id='espaciobar'>"+bannerEspacioHTML()+"</div>"+"<div id='nubebar'>"+nubeChipHTML()+"</div>"
   +"<div class='app-cuerpo'>"
    +"<nav class='app-nav'>"
      +"<div class='nav-titulo' style='font-size:11px;font-weight:700;letter-spacing:.7px;color:#9AA0B2;text-transform:uppercase;padding:6px 12px'>Proceso</div>"
@@ -3464,6 +3464,106 @@ function avisoPrecarga(){
 }
 function precargaVista(){ var c=cur(); if(c&&c.precarga){ c.precarga.visto=true; save(); render(); } }
 
+//===================== LA NUBE (Supabase, tabla `magica`) =====================
+// El navegador sigue siendo la copia de trabajo —sin señal todo funciona igual—; la base
+// guarda una copia por AC: la fila 'cfg' (Hoja de Datos) y una fila 'exp:<id>' por expediente.
+// Quién ve qué lo deciden las reglas de la base (supabase/08_magica.sql), no esta página.
+// Entrar es opcional: sin sesión La Mágica trabaja como siempre, solo en este navegador.
+var NUBE_URL='https://ydbjbrxfejcvtlhcslza.supabase.co', NUBE_KEY='sb_publishable_V4aHNDinxcKd66h1DbjJjg_rZvjznGJ';
+var NUBE_LS='fap_nube';   // {correo, hash:{clave: huella de lo último que la base confirmó}}
+var NUBE={ db:null, correo:'', estado:'', hash:{}, t:null, ocupado:false, otra:false };
+function huella(s){ var h=5381,i; for(i=0;i<s.length;i++) h=((h<<5)+h+s.charCodeAt(i))|0; return s.length+':'+(h>>>0); }
+function nubeFilas(){
+  var f={ cfg:{cfg:ST.cfg,curId:ST.curId} };
+  ST.exps.forEach(function(e){ f['exp:'+e.id]=e; });
+  return f;
+}
+function nubeGuardaHash(){ lsSet(NUBE_LS,JSON.stringify({correo:NUBE.correo,hash:NUBE.hash}),'el estado de la nube'); }
+function nubeEstado(e){ NUBE.estado=e; var el=document.getElementById('nubebar'); if(el) el.innerHTML=nubeChipHTML(); }
+function nubeChipHTML(){
+  var s=NUBE.estado; if(!s) return '';
+  var st="display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:6px 22px;font-size:12.5px;border-bottom:1px solid #E4E7EF;background:#F7F8FC;color:#3A4050";
+  if(s==='entrar') return "<div style='"+st+"'><span>Tus expedientes están solo en este navegador.</span><button onclick='nubeEntrar()' style='all:unset;cursor:pointer;color:#00249C;font-weight:700;text-decoration:underline'>Entrar con Microsoft para guardarlos en la nube</button></div>";
+  var t={ok:'☁ Guardado en la nube · '+esc(NUBE.correo), sync:'☁ Guardando…', sin:'☁ Sin conexión: se subirá solo al volver la señal', error:'☁ No se pudo guardar en la nube: se reintenta solo. Tu trabajo sigue en este navegador.'}[s];
+  return t?"<div style='"+st+(s==='error'?";background:#FBF1E1;color:#8A5210":"")+"'>"+t+"</div>":'';
+}
+async function nubeEntrar(){
+  try{ var r=await NUBE.db.auth.signInWithOAuth({provider:'azure',options:{scopes:'email',redirectTo:location.origin+location.pathname}}); if(r.error) throw r.error; }
+  catch(e){ toast('No se pudo abrir Microsoft: '+(e.message||e)); }
+}
+// Sube lo que cambió desde lo último que la base confirmó, y borra lo que la AC quitó.
+async function nubeEmpujar(){
+  if(!NUBE.db||!NUBE.correo) return;
+  if(NUBE.ocupado){ NUBE.otra=true; return; }
+  NUBE.ocupado=true;
+  try{
+    do{
+      NUBE.otra=false;
+      var f=nubeFilas(), nuevos={}, subir=[], borrar=[], k;
+      for(k in f){ var j=JSON.stringify(f[k]), h=huella(j); nuevos[k]=h; if(NUBE.hash[k]!==h) subir.push({dueno:NUBE.correo,clave:k,datos:JSON.parse(j),actualizado:new Date().toISOString()}); }
+      for(k in NUBE.hash) if(k.indexOf('exp:')===0 && !f[k]) borrar.push(k);
+      if(!subir.length&&!borrar.length) break;
+      nubeEstado('sync');
+      if(subir.length){ var r=await NUBE.db.from('magica').upsert(subir); if(r.error) throw r.error; }
+      if(borrar.length){ var d=await NUBE.db.from('magica').delete().eq('dueno',NUBE.correo).in('clave',borrar); if(d.error) throw d.error; }
+      subir.forEach(function(x){ NUBE.hash[x.clave]=nuevos[x.clave]; });
+      borrar.forEach(function(c){ delete NUBE.hash[c]; });
+      nubeGuardaHash();
+    }while(NUBE.otra);
+    nubeEstado('ok');
+  }catch(e){ nubeEstado((typeof navigator!=='undefined'&&navigator.onLine===false)?'sin':'error'); }
+  NUBE.ocupado=false;
+}
+function nubeProgramar(){ if(!NUBE.db||!NUBE.correo) return; clearTimeout(NUBE.t); NUBE.t=setTimeout(nubeEmpujar,700); }
+// Primera lectura con sesión: junta lo de la base con lo de este navegador SIN perder nada.
+//  · solo cambió la base → se toma la de la base; solo cambió aquí → se sube;
+//  · cambiaron las dos (o este navegador nunca se había sincronizado) → se queda lo de aquí y
+//    la versión de la base entra como «(copia de la nube)», para que la AC decida.
+async function nubeSincronizar(){
+  var r=await NUBE.db.from('magica').select('clave,datos').eq('dueno',NUBE.correo);
+  if(r.error) throw r.error;
+  var cambio=false;
+  (r.data||[]).forEach(function(fila){
+    var k=fila.clave, rem=fila.datos, rh=huella(JSON.stringify(rem)), base=NUBE.hash[k];
+    if(k==='cfg'){
+      var lh=huella(JSON.stringify(nubeFilas().cfg));
+      if(lh===rh){ NUBE.hash.cfg=rh; return; }
+      // Sin AC escrita aquí la Hoja de Datos es la de fábrica: la de la nube es la buena.
+      var vacia=!(ST.cfg&&ST.cfg.ac&&String(ST.cfg.ac).replace(/x/gi,'').trim());
+      if(rh===base) return;
+      if(lh===base||vacia){ ST.cfg=Object.assign({},CFG_DEF,rem.cfg||{}); if(rem.curId) ST.curId=rem.curId; NUBE.hash.cfg=rh; cambio=true; }
+      return;
+    }
+    if(k.indexOf('exp:')!==0) return;
+    var id=k.slice(4), i=-1; ST.exps.forEach(function(e,n){ if(e.id===id) i=n; });
+    if(i<0){ if(base===undefined){ ST.exps.push(rem); NUBE.hash[k]=rh; cambio=true; } return; }  // con base y sin copia aquí: la AC lo quitó; se borra de la nube al empujar
+    var lh2=huella(JSON.stringify(ST.exps[i]));
+    if(lh2===rh){ NUBE.hash[k]=rh; return; }
+    if(rh===base) return;
+    if(lh2===base){ ST.exps[i]=rem; NUBE.hash[k]=rh; cambio=true; return; }
+    var copia=JSON.parse(JSON.stringify(rem)); copia.id=nuevoId('e',ST.exps.map(function(e){return e.id;}));
+    copia.nombre=(copia.nombre||'Proceso')+' (copia de la nube)'; ST.exps.push(copia); cambio=true;
+  });
+  if(cambio){ migrateExps(); lsSet('fap_v3',JSON.stringify({cfg:ST.cfg,exps:ST.exps,curId:ST.curId}),'tus expedientes'); render(); }
+  nubeGuardaHash();
+  await nubeEmpujar();
+}
+async function nubeIniciar(){
+  if(location.protocol!=='http:'&&location.protocol!=='https:') return;
+  try{
+    if(!window.supabase) await new Promise(function(ok,mal){ var t=document.createElement('script'); t.src='vendor/supabase.js'; t.onload=ok; t.onerror=function(){ mal(new Error('sin conector')); }; document.head.appendChild(t); });
+    NUBE.db=window.supabase.createClient(NUBE_URL,NUBE_KEY,{auth:{flowType:'pkce',detectSessionInUrl:true,persistSession:true}});
+    var s=(await NUBE.db.auth.getSession()).data.session;
+    if(/[?&]code=/.test(location.search)) history.replaceState(null,'',location.pathname+location.hash);
+    if(!s){ nubeEstado('entrar'); return; }
+    NUBE.correo=String(s.user.email||'').toLowerCase();
+    try{ var g=JSON.parse(localStorage.getItem(NUBE_LS)||'null'); NUBE.hash=(g&&g.correo===NUBE.correo&&g.hash)||{}; }catch(e){ NUBE.hash={}; }
+    nubeEstado('sync');
+    await nubeSincronizar();
+    window.addEventListener('online',nubeEmpujar);
+  }catch(e){ NUBE.db=null; nubeEstado(''); }   // sin conector o sin red: La Mágica sigue como siempre
+}
+
 //===================== INIT =====================
 load();
 // Quien ya tiene expedientes entra a verlos: la Guía es para la primera vez.
@@ -3472,5 +3572,6 @@ if(ST.exps.length) ST.nav='procesos';
 aplicarPrecarga();
 render();
 fetchTemplatesFromFolder();
+nubeIniciar();
 </script>
 </body></html>

@@ -1274,6 +1274,48 @@ seccion('32 · Texto largo: cada línea, un párrafo de Word');
 // Word. Hoy es {condicionesEspecificas}, opcional, y lo que se escribe con varias
 // líneas sale con un párrafo por línea —no con saltos de línea, que en un texto
 // justificado estiran la última línea de cada tramo—.
+const seccion35=async()=>{
+// ---------------------------------------------------------------- 35
+seccion('35 · La nube: lo de cada AC se guarda en la tabla `magica` sin perder nada');
+{
+  // Base de mentira con la misma forma que usa la página: from().select/upsert/delete.
+  const filas=[]; // {dueno,clave,datos}
+  const db={ from(){ return {
+    select(){ return { eq:(c,v)=>Promise.resolve({data:filas.filter(f=>f.dueno===v).map(f=>({clave:f.clave,datos:JSON.parse(JSON.stringify(f.datos))}))}) }; },
+    upsert(arr){ arr.forEach(x=>{ const i=filas.findIndex(f=>f.dueno===x.dueno&&f.clave===x.clave); if(i<0) filas.push(x); else filas[i]=x; }); return Promise.resolve({}); },
+    delete(){ return { eq:(c,v)=>({ in:(c2,ks)=>{ ks.forEach(k=>{ const i=filas.findIndex(f=>f.dueno===v&&f.clave===k); if(i>=0) filas.splice(i,1); }); return Promise.resolve({}); } }) }; }
+  }; } };
+  const conNube=pre=>{ const x=nuevoDom(pre); x.NUBE.db=db; x.NUBE.correo='ana@fias.org'; return x; };
+
+  let a=conNube(); a.newExp('Compra uno'); a.newExp('Compra dos');
+  await a.nubeSincronizar();
+  ok(filas.length===3 && filas.every(f=>f.dueno==='ana@fias.org'),'primera vez: sube la Hoja de Datos y cada expediente en su fila',filas.map(f=>f.clave).join());
+
+  // Otro navegador de la misma AC, vacío: trae todo.
+  let b=conNube(); await b.nubeSincronizar();
+  ok(b.ST.exps.length===2 && b.ST.exps[0].nombre==='Compra uno','un navegador nuevo recibe sus expedientes');
+
+  // Cambios en uno llegan al otro; quitar un expediente lo quita de la base.
+  b.ST.exps[0].nombre='Compra uno (editada)'; b.save(); await b.nubeEmpujar();
+  await a.nubeSincronizar();
+  ok(a.ST.exps[0].nombre==='Compra uno (editada)','lo que cambió en un navegador llega al otro');
+  a.ST.exps=a.ST.exps.filter(e=>e.nombre!=='Compra dos'); a.save(); await a.nubeEmpujar();
+  ok(!filas.some(f=>f.datos.nombre==='Compra dos'),'quitar un expediente lo quita de la base');
+
+  // Conflicto: las dos cambiaron lo mismo → nada se pierde, la otra entra como copia.
+  a.ST.exps[0].nombre='Versión de A'; a.save(); b.ST.exps[0].nombre='Versión de B'; b.save();
+  await b.nubeEmpujar(); await a.nubeSincronizar();
+  const nombres=a.ST.exps.map(e=>e.nombre);
+  ok(nombres.includes('Versión de A') && nombres.some(n=>/Versión de B.*copia de la nube/.test(n)),'si cambiaron las dos, se conserva la local y la otra entra como copia',nombres.join(' | '));
+
+  // La AC de otro correo no ve nada de esto.
+  const c=conNube(); c.NUBE.correo='luis@fias.org'; await c.nubeSincronizar();
+  ok(c.ST.exps.length===0,'otra persona no recibe los expedientes de Ana');
+
+  // Sin sesión: save() no intenta nada y La Mágica sigue igual.
+  const d=nuevoDom(); d.newExp('Solo local'); ok(d.NUBE.db===null && d.ST.exps.length===1,'sin sesión todo queda en el navegador');
+}
+};
 (async()=>{
   const SAL='';
   const parrafos=xml=>(xml.match(/<w:p[ >](?:(?!<w:p[ >])[\s\S])*?<\/w:p>/g)||[]);
@@ -1498,6 +1540,9 @@ seccion('34 · Menos clics: lo que la AC hace todos los días, a la mano');
   ok(!/1 de enero/.test(wa.document.getElementById('app').textContent),'y su texto ya no habla de una fecha fija');
 }
 
+
+return seccion35().then(()=>{
 console.log('\n'+(fallos?('✗ '+fallos+' fallo(s) de '+pruebas):('✓ '+pruebas+' comprobaciones, todas pasan')));
   process.exit(fallos?1:0);
+});
 });
