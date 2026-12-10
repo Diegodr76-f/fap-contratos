@@ -81,6 +81,10 @@ jobs:
         if: ${{ !cancelled() }}
         run: node scripts/probar_clm.js
 
+      - name: El intermediario de los flujos deja pasar solo a quien corresponde
+        if: ${{ !cancelled() }}
+        run: node scripts/probar_worker.js
+
       - name: Instrumentos edita y lleva cláusulas de un Word a otro sin romperlo
         if: ${{ !cancelled() }}
         run: node scripts/probar_instrumentos.js

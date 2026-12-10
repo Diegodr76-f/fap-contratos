@@ -5,7 +5,9 @@
   "name": "fap-contratos",
   "compatibility_date": "2026-12-03",
   "observability": { "enabled": true },
-  "assets": { "directory": "." },
+  "main": "worker.js",
+  // Solo /api/* pasa por el Worker (los flujos, con sus secretos); lo demás son archivos.
+  "assets": { "directory": ".", "binding": "ASSETS", "run_worker_first": ["/api/*"] },
   // Una dirección pública por cada versión (preview) es otra puerta abierta: se apaga.
   "workers_dev": true,
   "preview_urls": false

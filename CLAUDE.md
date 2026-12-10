@@ -894,6 +894,17 @@ argumento; nada se escribe en disco. Los proveedores (RUC) no los lee.
 
 ## Los flujos de Power Automate
 
+**Las direcciones de los flujos no van en las páginas.** Llevan su firma (`sig=…`): quien las ve
+puede mandar lo que quiera. Viven como secretos del Worker de Cloudflare (`worker.js`:
+`FLUJO_DOCS`, `FLUJO_CALIF`, `FLUJO_CENTRAL`, `FLUJO_REGISTRO`) y las páginas llaman a
+`/api/flujo/<docs|calif|central|registro>` con su sesión de Microsoft; el Worker la comprueba en
+Supabase y exige estar en `personas` (`registro`, además, ser de la UO). Las firmas que ya
+estuvieron en el repositorio están quemadas aunque se borren: hay que **regenerarlas** en Power
+Automate. `scripts/probar_worker.js`.
+
+Lo que sigue abajo describe los flujos; mientras una página conserve su dirección en el código,
+esa dirección sigue pública.
+
 Dos URLs con firma dentro de `generador/index.html`: `FLOW_DOCS_URL` (envío de
 documentos a la Unidad Operativa) y `FLOW_URL` (registro central en un Microsoft
 List). Los dos disparadores aceptan texto libre en `tipoProceso`. El registro
