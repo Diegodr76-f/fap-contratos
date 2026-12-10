@@ -1,6 +1,6 @@
 -- CLM FAP · prueba de las reglas de acceso, con personas INVENTADAS
 --
--- Se pega entero en Supabase → SQL Editor → Run, después de 01, 06 y 07.
+-- Se pega entero en Supabase → SQL Editor → Run, después de 01, 06, 07 y 08.
 -- Crea dos administradoras y una de la unidad operativa de mentira, intenta lo que no
 -- deben poder hacer, y al final lo DESHACE TODO (rollback): no deja ni una fila.
 -- Si una regla falla, se detiene con un error que dice cuál. Si llega al final, muestra
@@ -22,6 +22,10 @@ insert into public.contratos (nro, detalle, area, monto, proveedor, ac, correo) 
 insert into public.obligaciones (contrato_nro, grupo, descripcion) values
   ('FIAS-FAP-2027-901', 'proveedor', 'Informe mensual de Ana'),
   ('FIAS-FAP-2027-902', 'proveedor', 'Informe mensual de Rosa');
+
+insert into public.magica (dueno, clave, datos) values
+  ('ana.prueba@ejemplo.invalid',  'exp:e1', '{"de":"Ana"}'),
+  ('rosa.prueba@ejemplo.invalid', 'exp:e1', '{"de":"Rosa"}');
 
 create or replace function pg_temp.como(correo text, rol text) returns void language plpgsql as $$
 begin
@@ -163,6 +167,36 @@ begin
   perform pg_temp.esperar('ni borrarla', falla);
   begin insert into public.personas (email, rol) values ('intrusa@x', 'uo'); falla := false; exception when insufficient_privilege then falla := true; end;
   perform pg_temp.esperar('nadie se da a sí misma el rol desde el CLM (ni la UO)', falla);
+
+  -- ---- La Mágica: cada AC lo suyo, la UO lee pero no escribe en lo ajeno
+  perform pg_temp.como(null, 'anon');
+  begin perform count(*) from public.magica; falla := false; exception when insufficient_privilege then falla := true; end;
+  perform pg_temp.esperar('sin sesión no lee La Mágica', falla);
+  perform pg_temp.como('ana.prueba@ejemplo.invalid', 'authenticated');
+  select count(*) into n from public.magica where dueno like '%.prueba@ejemplo.invalid';
+  perform pg_temp.esperar('Ana ve solo su expediente de La Mágica', n = 1);
+  insert into public.magica (dueno, clave, datos) values ('ana.prueba@ejemplo.invalid', 'cfg', '{}'::jsonb);
+  update public.magica set datos = '{"de":"Ana","editado":true}' where dueno = 'ana.prueba@ejemplo.invalid' and clave = 'exp:e1';
+  get diagnostics n = row_count;
+  perform pg_temp.esperar('Ana guarda y cambia lo suyo', n = 1);
+  begin insert into public.magica (dueno, clave, datos) values ('rosa.prueba@ejemplo.invalid', 'exp:e2', '{}'::jsonb); falla := false;
+  exception when insufficient_privilege then falla := true; end;
+  perform pg_temp.esperar('Ana no escribe en La Mágica de Rosa', falla);
+  update public.magica set datos = '{"pisada":true}' where dueno = 'rosa.prueba@ejemplo.invalid';
+  get diagnostics n = row_count;
+  perform pg_temp.esperar('Ana no puede cambiar lo de Rosa (no lo ve)', n = 0);
+  delete from public.magica where dueno = 'rosa.prueba@ejemplo.invalid';
+  get diagnostics n = row_count;
+  perform pg_temp.esperar('ni borrarlo', n = 0);
+  perform pg_temp.como('uo.prueba@ejemplo.invalid', 'authenticated');
+  select count(*) into n from public.magica where dueno like '%.prueba@ejemplo.invalid';
+  perform pg_temp.esperar('la UO lee La Mágica de todas', n = 3);
+  update public.magica set datos = '{"pisada":true}' where dueno = 'rosa.prueba@ejemplo.invalid';
+  get diagnostics n = row_count;
+  perform pg_temp.esperar('pero la UO no cambia los expedientes de otra persona', n = 0);
+  begin insert into public.magica (dueno, clave, datos) values ('rosa.prueba@ejemplo.invalid', 'exp:e3', '{}'::jsonb); falla := false;
+  exception when insufficient_privilege then falla := true; end;
+  perform pg_temp.esperar('ni crearlos a nombre de otra', falla);
 
   raise notice '=========== TODAS LAS REGLAS FUNCIONAN ===========';
 end
