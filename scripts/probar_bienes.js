@@ -35,7 +35,8 @@ const nuevaBd = () => ({
   ],
   bienes_nuevos: [], llamadas: [],
   contratos: [{ correo: 'rosa@fias.org.ec', area: 'Parque Nacional Cotopaxi' }, { correo: 'rosa@fias.org.ec', area: 'Reserva Biológica El Condor' },
-              { correo: 'ana@fias.org.ec', area: 'Parque Nacional Sangay' }, { correo: 'ana@fias.org.ec', area: 'Unidad Operativa FAP' }]
+              { correo: 'ana@fias.org.ec', area: 'Parque Nacional Sangay' }, { correo: 'ana@fias.org.ec', area: 'Unidad Operativa FAP' }],
+  area_siglas: { 'Parque Nacional Cotopaxi': 'PNC', 'Reserva Biológica El Condor': 'RBEC', 'Parque Nacional Sangay': 'PNS' }
 });
 
 async function abrir(correo, op) {
@@ -127,13 +128,13 @@ async function registrar(w, campos) {
   ok(bd4.bienes_nuevos[0].estado === 'corregir' && bd4.bienes_nuevos[0].nota === 'Falta la serie' && bd4.bienes_nuevos[0].revisado_por === 'uo@fias.org.ec',
     'pide una corrección con su nota', bd4.bienes_nuevos[0]);
   await ir(w, 'areas');
-  w.document.querySelector('#accProponer').click(); await pausa(10);
-  const prop = w.eval('S').propuesta;
-  ok(prop && prop.pares.some(p => p.correo === 'rosa@fias.org.ec' && p.sigla === 'RBEC'), 'propone áreas desde los contratos («El Condor» sin tilde es RBEC)', prop);
-  ok(prop && !prop.pares.some(p => p.sigla === 'PNC') && !prop.pares.some(p => p.sigla === 'PNS'), 'sin repetir lo ya asignado');
-  ok(prop && prop.sinSigla.indexOf('Unidad Operativa FAP') >= 0, 'y lo que no reconoce lo deja para asignar a mano');
-  w.document.querySelector('#accAplicar').click(); await pausa(10);
-  ok(bd4.ac_areas.some(a => a.correo === 'rosa@fias.org.ec' && a.sigla === 'RBEC'), 'asigna lo propuesto con un clic');
+  await pausa(20);
+  ok(/Por sus contratos/.test(texto(w)) && /RBEC/.test(texto(w)), 'Accesos muestra las áreas que salen de los contratos', texto(w).slice(0, 400));
+  ok(/Unidad Operativa FAP/.test(texto(w)), 'y avisa del área de contrato que no tiene sigla');
+  const bdR = nuevaBd(); bdR.ac_areas = [];
+  w = await abrir('rosa@fias.org.ec', { bd: bdR });
+  S = w.eval('S');
+  ok(S.rol === 'area' && S.bienes.length === 1 && S.siglas.join() === 'PNC,RBEC', 'como en el CLM: la AC ve las áreas de sus contratos sin asignarlas a mano', S.siglas);
   w = await abrir('ana@fias.org.ec', { bd: bd4 });
   await ir(w, 'enviados');
   ok(/Corregir/.test(texto(w)) && /Falta la serie/.test(texto(w)), 'la AC ve en «Lo que registré» qué tiene que corregir');
@@ -156,7 +157,7 @@ async function registrar(w, campos) {
 
   console.log('\n6. Sin áreas o sin sesión');
   w = await abrir('nueva@fias.org.ec');
-  ok(/todavía no tienes áreas asignadas/.test(texto(w)) && /nueva@fias\.org\.ec/.test(texto(w)), 'una cuenta sin áreas ve su correo y a quién pedirlas');
+  ok(/no encontré contratos con ese correo/.test(texto(w)) && /nueva@fias\.org\.ec/.test(texto(w)), 'una cuenta sin contratos ve su correo y a quién pedirlas');
   w = await abrir(null);
   w.document.querySelector('#gMs').click(); await pausa(10);
   ok(w._bd.llamadas.some(l => l[0] === 'login' && l[1].provider === 'azure'), 'sin sesión, entra con Microsoft');
