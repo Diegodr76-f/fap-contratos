@@ -1541,7 +1541,23 @@ seccion('34 · Menos clics: lo que la AC hace todos los días, a la mano');
 }
 
 
-return seccion35().then(()=>{
+const seccion36=async()=>{
+seccion('36 · Los flujos van por Cloudflare, con la sesión de Microsoft');
+const wf=nuevoDom();
+const llamadas=[];let estado=200;
+wf.fetch=(u,o)=>{ llamadas.push({u:String(u),h:o.headers}); return Promise.resolve({ok:estado===200,status:estado}); };
+ok(/^https:\/\/[^/]+\/api\/flujo\/central$/.test(wf.FLOW_URL) && /\/api\/flujo\/docs$/.test(wf.FLOW_DOCS_URL),'el registro central y el envío de documentos van al intermediario, no a Power Automate');
+wf.NUBE.db={auth:{getSession:()=>Promise.resolve({data:{session:{access_token:'tk-ana'}}})}};
+await wf.postFlujo(wf.FLOW_URL,'{}');
+ok(llamadas[0].h.Authorization==='Bearer tk-ana','con sesión, el envío lleva el token de Microsoft');
+wf.NUBE.db=null; estado=401; wf.localStorage.removeItem('fap_pendientes');
+wf.enviarRegistro({idRegistro:'x|1'}); await new Promise(r=>setTimeout(r,20));
+ok(!llamadas[1].h.Authorization && JSON.parse(wf.localStorage.getItem('fap_pendientes')||'[]').length===1,'sin sesión no se pierde: el registro queda en la cola y se manda al entrar');
+let msg='';await wf.postFlujo(wf.FLOW_DOCS_URL,'{}').catch(e=>{msg=e.message;});
+ok(/entrar con tu cuenta Microsoft/.test(msg),'y el envío de documentos dice qué hacer',msg);
+};
+
+return seccion35().then(seccion36).then(()=>{
 console.log('\n'+(fallos?('✗ '+fallos+' fallo(s) de '+pruebas):('✓ '+pruebas+' comprobaciones, todas pasan')));
   process.exit(fallos?1:0);
 });

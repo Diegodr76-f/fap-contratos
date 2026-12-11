@@ -902,15 +902,15 @@ Supabase y exige estar en `personas` (`registro`, además, ser de la UO). Las fi
 estuvieron en el repositorio están quemadas aunque se borren: hay que **regenerarlas** en Power
 Automate. `scripts/probar_worker.js`.
 
-Lo que sigue abajo describe los flujos; mientras una página conserve su dirección en el código,
-esa dirección sigue pública.
+El CLM (documentos y calificaciones), La Mágica (documentos y registro central) y `registro/` ya
+no llevan ninguna dirección: llaman a `API_FLUJO + '<nombre>'` con `postFlujo()`, que pone el token
+de la sesión. Sin sesión, La Mágica deja el registro central en su cola (`fap_pendientes`) y lo
+manda al entrar; `registro/` usa la sesión del CLM (mismo sitio). `probar_clm.js` comprueba que
+ninguna de esas páginas vuelva a llevar `powerplatform` ni `sig=`. **Quedan fuera** `bienes/`
+(`FLOW_BIENES_URL`, con su propio MSAL) y `renovaciones/` (`FLOW_URL`).
 
-Dos URLs con firma dentro de `generador/index.html`: `FLOW_DOCS_URL` (envío de
-documentos a la Unidad Operativa) y `FLOW_URL` (registro central en un Microsoft
-List). Los dos disparadores aceptan texto libre en `tipoProceso`. El registro
-central recibe `D().tipoProceso` **en crudo**, sin pasar por `uoTipoForms()`: por
-eso las renovaciones se pueden contar aparte, y por eso no conviene mapearlas a
-«contratación directa» para salir del paso.
+`tipoProceso` llega al registro central **en crudo**, sin pasar por `uoTipoForms()`: por eso las
+renovaciones se pueden contar aparte, y por eso no conviene mapearlas a «contratación directa».
 
 ## Idioma
 
