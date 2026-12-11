@@ -488,9 +488,22 @@
    ===================================================================== */
 
 /* ================= CONFIG ================= */
-// Misma URL del flujo de Power Automate que usan La Mágica y el CRM
-// (subida de documentos a revisión de la Unidad Operativa).
-var FLOW_DOCS_URL = 'https://default5e23e4af237d4d97bf6edca8080157.87.environment.api.powerplatform.com:443/powerautomate/automations/direct/cu/08/workflows/d9ab249ef28a41c69d9bb7a5ee32a00e/triggers/manual/paths/invoke?api-version=1&sp=%2Ftriggers%2Fmanual%2Frun&sv=1.0&sig=fhmL_aMEe5PETXXKDZuiYMg47xFWoa0RygIxFWFzCwI';
+// Los flujos de Power Automate no se llaman directo: su dirección lleva la firma (sig=…) y
+// vive como secreto en Cloudflare (worker.js). Se llega con la sesión de Microsoft.
+// Dirección completa, para que sirva igual desde GitHub Pages que desde Cloudflare.
+var API_FLUJO = 'https://fap-contratos.drodriguez-97d.workers.dev/api/flujo/';
+// Envío de documentos a revisión de la Unidad Operativa (el mismo flujo que usa La Mágica).
+var FLOW_DOCS_URL = API_FLUJO + 'docs';
+async function postFlujo(url,cuerpo,opc){
+  const h={"Content-Type":"application/json"};
+  // Con la base nueva el conector ya está cargado; en el salvavidas (?fuente=excel) no hay sesión.
+  try{if(window.supabase){const s=(await (await clienteSb()).auth.getSession()).data.session;if(s)h.Authorization="Bearer "+s.access_token;}}catch(e){}
+  const r=await fetch(url,Object.assign({method:"POST",headers:h,body:cuerpo},opc||{}));
+  if(r.status===401)throw new Error("falta entrar con tu cuenta Microsoft del FIAS");
+  if(r.status===403)throw new Error("tu cuenta no tiene permiso para este envío");
+  if(!r.ok)throw new Error("HTTP "+r.status);
+  return r;
+}
 var DATA_URL = '../crm/contratos_export.json';
 
 /* ================= FUENTE: SUPABASE =================
@@ -2658,7 +2671,7 @@ const CSV_CALIF_ENC=["Nro. Contrato","Nombre Proveedor","Área Protegida","Categ
    fila a la tabla «Registro de Calificaciones» del Excel maestro y avisa por
    correo (plan/FLUJO_CALIFICACIONES.md). Si no hay señal queda pendiente en este
    navegador y se reintenta cada vez que se abre el CLM: no se pierde. */
-var FLOW_CALIF_URL = 'https://default5e23e4af237d4d97bf6edca8080157.87.environment.api.powerplatform.com:443/powerautomate/automations/direct/cu/26/workflows/73fbb2f6558b4ae7986ff3c47fe92906/triggers/manual/paths/invoke?api-version=1&sp=%2Ftriggers%2Fmanual%2Frun&sv=1.0&sig=KQlUxhFYqW0ACb4KseA60bkEkB1s1-FqKsMLX48h0AU';   // el flujo que agrega la fila al Registro (como FLOW_DOCS_URL, lleva su firma)
+var FLOW_CALIF_URL = API_FLUJO + 'calif';   // el flujo que agrega la fila al Registro (como FLOW_DOCS_URL, lleva su firma)
 function puedeCalificar(c){return !!(SES&&SES.rol==="ac"&&(SES.correo?c.correo===SES.correo:(c.ac&&c.ac===SES.user)));}
 function quienCalifica(c){return `La califica ${c.ac?c.ac+", ":""}la AC del contrato, desde su entrada.`;}
 // Lo que viaja al flujo: una fila del Registro. Los nombres de las columnas de la
@@ -2687,8 +2700,7 @@ async function enviarCalificacion(c){
   try{
     // Con señal muerta un fetch puede quedarse colgado minutos: a los 30 s se da por
     // fallido, queda «pendiente» y se reintenta solo (mismo id, misma fila).
-    const r=await fetch(FLOW_CALIF_URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(p),signal:window.AbortSignal&&AbortSignal.timeout?AbortSignal.timeout(30000):undefined});
-    if(!r.ok)throw new Error("HTTP "+r.status);
+    await postFlujo(FLOW_CALIF_URL,JSON.stringify(p),{signal:window.AbortSignal&&AbortSignal.timeout?AbortSignal.timeout(30000):undefined});
     o.envio.estado="enviada";o.envio.en=todayISO();o.envio.enISO=new Date().toISOString();delete o.envio.error;saveCLM();
     logAdd("📨",`Calificación enviada al Registro: ${puntos(p.puntaje)}/100`,c.nro);
     return true;
@@ -2945,8 +2957,7 @@ function modalEnvioUO(c,ctx){
       const payload=Object.assign({},meta,{archivos});
       if(!FLOW_DOCS_URL){setS("Envío preparado. Falta configurar la URL del flujo.","var(--amber-t)");return;}
       setS("Enviando a la Unidad Operativa…","var(--navy)");
-      const r=await fetch(FLOW_DOCS_URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
-      if(!r.ok)throw new Error("HTTP "+r.status);
+      await postFlujo(FLOW_DOCS_URL,JSON.stringify(payload));
       ov(c).pendienteEnvio=null;saveCLM();
       logAdd("📤",`Enviado a la Unidad Operativa: ${ctx.tipoEnvio} (${archivos.length} archivo/s)`,c.nro);
       setS(`✓ Enviado. Se subieron ${archivos.length} archivo(s).`);

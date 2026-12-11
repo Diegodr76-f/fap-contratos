@@ -48,7 +48,14 @@
 {
 // Flujo «Registrar contrato en Excel 2027»: «Agregar una fila a una tabla» en tblContratos2027.
 // Ítem, adenda, valor total y estado no se mandan: los calculan las fórmulas de la tabla.
-const FLOW_REGISTRO_URL='https://default5e23e4af237d4d97bf6edca8080157.87.environment.api.powerplatform.com:443/powerautomate/automations/direct/cu/01/workflows/ca65f13dc8aa427cb91e5532c12c4a41/triggers/manual/paths/invoke?api-version=1&sp=%2Ftriggers%2Fmanual%2Frun&sv=1.0&sig=66dE8rqwVjhoEAf2xqxqzU3aEnh3Ej6zE-voI--BWs4';
+// Por Cloudflare (worker.js), con la sesión de Microsoft del CLM: mismo sitio, misma sesión.
+// Solo la Unidad Operativa puede usarlo; eso lo comprueba Cloudflare, no esta página.
+const FLOW_REGISTRO_URL='https://fap-contratos.drodriguez-97d.workers.dev/api/flujo/registro';
+async function token(){
+  if(!window.supabase)await new Promise((ok,mal)=>{const s=document.createElement('script');s.src='../clm/vendor/supabase.js';s.onload=ok;s.onerror=mal;document.head.append(s);});
+  const db=window.supabase.createClient('https://ydbjbrxfejcvtlhcslza.supabase.co','sb_publishable_V4aHNDinxcKd66h1DbjJjg_rZvjznGJ',{auth:{persistSession:true,detectSessionInUrl:false}});
+  const s=(await db.auth.getSession()).data.session;return s&&s.access_token;
+}
 const CAMPOS=[['nro','N.º de contrato'],['detalle','Detalle del contrato'],['area','Área protegida'],['cat','Categoría'],['monto','Monto (incluido IVA)'],
   ['inicio','Fecha de inicio'],['firma','Fecha de firma'],['fin','Fecha de finalización'],['tipo','Tipo de contrato'],['proveedor','Nombre del proveedor'],
   ['ac','Administrador/a de contrato'],['correo','Correo electrónico AC'],['carpeta','N.º de carpeta interna']];
@@ -98,7 +105,11 @@ if(!d){
     const btn=$('enviar'),msg=$('msg');btn.disabled=true;msg.className='msg';msg.textContent='Enviando…';
     const cuerpo={};CAMPOS.forEach(([k])=>{cuerpo[k]=k==='monto'?d[k]:String(d[k]??'');});
     try{
-      const r=await fetch(FLOW_REGISTRO_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(cuerpo)});
+      const tk=await token().catch(()=>null);
+      if(!tk)throw new Error('primero entra al CLM con tu cuenta Microsoft, en este mismo navegador');
+      const r=await fetch(FLOW_REGISTRO_URL,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+tk},body:JSON.stringify(cuerpo)});
+      if(r.status===401)throw new Error('tu sesión venció: vuelve a entrar al CLM');
+      if(r.status===403)throw new Error('solo la Unidad Operativa puede registrar contratos');
       if(!r.ok)throw new Error('HTTP '+r.status);
       try{sessionStorage.setItem('fap_registro_enviado',d.nro);}catch(e){}
       history.replaceState(null,'',location.pathname);   // los datos salen del enlace

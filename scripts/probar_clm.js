@@ -91,7 +91,7 @@ function nuevoDom(lista,ses,op){
         }
         // El flujo de calificaciones: sin red, salvo que una prueba lo sustituya. Así
         // nada de lo que se hace con el modal sale de verdad.
-        if(/powerplatform/.test(String(u)))return Promise.reject(new Error('sin red'));
+        if(/api\/flujo/.test(String(u)))return Promise.reject(new Error('sin red'));
         return Promise.resolve({ok:true,json:()=>Promise.resolve(JSON.parse(datos))});
       };
       win.scrollTo=()=>{}; win.alert=()=>{};
@@ -318,7 +318,7 @@ ok(generaciones===1,'dos clics en «Terminar y generar acta» generan una sola',
 ok(gen.disabled && /Generando/.test(gen.textContent),'el botón queda apagado y dice qué pasa',gen.textContent);
 o.remove();
 let envios=0;
-w.fetch=(url)=>{ if(String(url).indexOf('powerautomate')>=0) envios++; return new Promise(()=>{}); };
+w.fetch=(url)=>{ if(String(url).indexOf('/api/flujo/')>=0) envios++; return new Promise(()=>{}); };
 w.modalEnvioUO(w.eval('CONTRACTS[0]'),{tipoEnvio:'Acta de terminación (FAP-2026-12)',instrumento:'Acta'});
 o=w.document.querySelector('.overlay');
 Object.defineProperty(o.querySelector('#uoFiles'),'files',{value:[new w.File(['hola'],'acta.docx')]});
@@ -1063,10 +1063,13 @@ seccion('24 · Califica la AC, confirma, y la calificación llega sola al Regist
   w.eval("Object.assign(ov(CONTRACTS[3]),{evaluado:true,score:'70.00',sem:'Aceptable – Observado',envio:{estado:'pendiente',id:'y|1'}})");
   const antes=posts.length; await w.reintentarEnvios();
   ok(posts.length===antes,'una AC solo manda las calificaciones de sus contratos, no las de otra que haya en el navegador');
-  // La URL del flujo de calificaciones está puesta y no es la del envío de documentos.
-  const fu=(HTML.match(/var FLOW_CALIF_URL = '([^']*)'/)||[])[1]||'',fd=(HTML.match(/var FLOW_DOCS_URL = '([^']*)'/)||[])[1]||'';
-  ok(/^https:\/\/[^/]+\.powerplatform\.com:443\/powerautomate\/.+\/triggers\/manual\/paths\/invoke\?.*sig=/.test(fu) && fu!==fd,
-     'FLOW_CALIF_URL es la URL firmada de un flujo, y no la del flujo de documentos');
+  // Los flujos van por Cloudflare (worker.js): ninguna dirección firmada en las páginas.
+  ok(/var FLOW_CALIF_URL = API_FLUJO \+ 'calif';/.test(HTML) && /var FLOW_DOCS_URL = API_FLUJO \+ 'docs';/.test(HTML) && /var API_FLUJO = 'https:\/\/[^/']+\/api\/flujo\/';/.test(HTML),
+     'calificaciones y documentos van al intermediario de Cloudflare, cada uno a su flujo');
+  ['clm','generador','registro','instrumentos','calificacion'].forEach(d=>{
+    const h=fs.readFileSync(path.join(__dirname,'..',d,'index.html'),'utf8');
+    ok(!/powerplatform|[?&]sig=/.test(h),d+'/index.html no lleva la dirección firmada de ningún flujo');
+  });
   // Algo ya en el Registro no se reenvía aunque en este navegador conste como pendiente.
   w.eval("REG.porNro['FIAS-FAP-2026-002']=[{nro:'FIAS-FAP-2026-002',score:70,fecha:'2026-10-01'}];Object.assign(ov(CONTRACTS[1]),{evaluado:true,score:'90.00'})");
   await w.reintentarEnvios();

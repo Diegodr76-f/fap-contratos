@@ -2560,7 +2560,21 @@ function gen(id){var doc=documents().find(function(x){return x.id===id;});if(doc
 // HTTP"). Reemplaza SOLO esta línea con la URL de tu flujo (debe incluir el
 // parámetro sig=... completo). Si la dejas vacía (''), la herramienta prepara el
 // envío igual pero sin subirlo (útil para probar).
-var FLOW_DOCS_URL = 'https://default5e23e4af237d4d97bf6edca8080157.87.environment.api.powerplatform.com:443/powerautomate/automations/direct/cu/08/workflows/d9ab249ef28a41c69d9bb7a5ee32a00e/triggers/manual/paths/invoke?api-version=1&sp=%2Ftriggers%2Fmanual%2Frun&sv=1.0&sig=fhmL_aMEe5PETXXKDZuiYMg47xFWoa0RygIxFWFzCwI';
+// Los flujos de Power Automate no se llaman directo: su dirección lleva la firma (sig=…) y
+// vive como secreto en Cloudflare (worker.js). Se llega con la sesión de Microsoft (la de NUBE).
+var API_FLUJO = 'https://fap-contratos.drodriguez-97d.workers.dev/api/flujo/';
+var FLOW_DOCS_URL = API_FLUJO + 'docs';
+function postFlujo(url,cuerpo){
+  var h={'Content-Type':'application/json'};
+  var ses=NUBE.db?NUBE.db.auth.getSession().then(function(r){ return r&&r.data&&r.data.session; },function(){ return null; }):Promise.resolve(null);
+  return ses.then(function(s){ if(s) h.Authorization='Bearer '+s.access_token; return fetch(url,{method:'POST',headers:h,body:cuerpo}); })
+    .then(function(r){
+      if(r.status===401) throw new Error('falta entrar con tu cuenta Microsoft del FIAS: pulsa «Entrar» arriba');
+      if(r.status===403) throw new Error('tu cuenta no tiene permiso para este envío');
+      if(!r.ok) throw new Error('HTTP '+r.status);
+      return true;
+    });
+}
 
 // Mapea el tipo de proceso de La Mágica a las opciones del Forms actual de envío.
 //---- lista de verificación del envío ----
@@ -2777,10 +2791,9 @@ function enviarUnidad(){
       return;
     }
     setS('Enviando a la Unidad Operativa\u2026','#00249C');
-    fetch(FLOW_DOCS_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)})
-      .then(function(r){ if(!r.ok) throw new Error('HTTP '+r.status); return true; })
+    postFlujo(FLOW_DOCS_URL,JSON.stringify(payload))
       .then(function(){ marcarEnviadoUO(archivos.length); setS('\u2713 Enviado a la Unidad Operativa. Se subieron '+archivos.length+' archivo(s) para su revisi\u00f3n.','#1E7A4D'); toast('Proceso enviado a la Unidad Operativa.'); })
-      .catch(function(e){ setS('No se pudo enviar ('+((e&&e.message)||'error')+'). Revisa la URL del flujo o tu conexi\u00f3n e int\u00e9ntalo de nuevo.','#B23B3B'); toast('No se pudo enviar el proceso.'); });
+      .catch(function(e){ setS('No se pudo enviar ('+((e&&e.message)||'error')+'). Revisa tu conexi\u00f3n e int\u00e9ntalo de nuevo.','#B23B3B'); toast('No se pudo enviar el proceso.'); });
   })
   .catch(function(){ setS('No se pudieron leer los archivos adjuntos.','#B23B3B'); toast('No se pudieron leer los archivos.'); });
 }
@@ -2935,11 +2948,9 @@ function downloadMetaEntrega(e){
 function dlMetaByFecha(fecha){var e=loadHistorial().find(function(x){return x.fecha===fecha;});if(e)downloadMetaEntrega(e);else toast('No se encontró el registro.');}
 
 //===================== REGISTRO CENTRAL (Power Automate, en vivo) =====================
-// URL del flujo de Power Automate (disparador "Cuando se recibe una solicitud HTTP").
-// DEBE incluir el parámetro sig=... completo o Power Automate responde 401.
-// Para cambiar de flujo (p.ej. del de prueba al definitivo), reemplaza SOLO esta línea.
-// Si la dejas vacía (''), la herramienta funciona igual pero sin enviar al registro central.
-var FLOW_URL = 'https://default5e23e4af237d4d97bf6edca8080157.87.environment.api.powerplatform.com:443/powerautomate/automations/direct/cu/23/workflows/9416db7716674cf2a6301654593a6267/triggers/manual/paths/invoke?api-version=1&sp=%2Ftriggers%2Fmanual%2Frun&sv=1.0&sig=L2c5ql3poJmUDtrZFYf6D4NLN4L3KIXTUlZrPi-iJiA';
+// Registro central de procesos: flujo de Power Automate, por Cloudflare (ver API_FLUJO).
+// Sin sesión el envío falla y queda en la cola (fap_pendientes): se manda al entrar.
+var FLOW_URL = API_FLUJO + 'central';
 
 // JSON que se envía al flujo. Cada campo se mapea a una columna del Microsoft List
 // dentro del paso "Agregar elemento" de Power Automate (los nombres de aquí son libres).
@@ -2988,8 +2999,7 @@ function reintentarPendientes(){
 function postFlow(payload){
   try{
     if(typeof fetch!=='function') return Promise.reject(new Error('sin fetch'));
-    return fetch(FLOW_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)})
-      .then(function(res){ if(!res.ok) throw new Error('HTTP '+res.status); return true; });
+    return postFlujo(FLOW_URL,JSON.stringify(payload));
   }catch(e){ return Promise.reject(e); }
 }
 // Envío en vivo al cerrar el proceso. Falla en silencio: si no hay internet,
@@ -3560,6 +3570,7 @@ async function nubeIniciar(){
     try{ var g=JSON.parse(localStorage.getItem(NUBE_LS)||'null'); NUBE.hash=(g&&g.correo===NUBE.correo&&g.hash)||{}; }catch(e){ NUBE.hash={}; }
     nubeEstado('sync');
     await nubeSincronizar();
+    flushPendientes();   // lo que no salió por falta de sesión
     window.addEventListener('online',nubeEmpujar);
   }catch(e){ NUBE.db=null; nubeEstado(''); }   // sin conector o sin red: La Mágica sigue como siempre
 }
