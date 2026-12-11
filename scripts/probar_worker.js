@@ -1,0 +1,51 @@
+/* Comprobaciones del intermediario de flujos (worker.js): quién pasa y quién no, y que la dirección
+ * secreta no se escape. Sin red: fetch va simulado.   node scripts/probar_worker.js */
+const fs = require('fs'), path = require('path'), os = require('os');
+let fallos = 0, n = 0;
+const ok = (c, m, x) => { n++; if (c) console.log('  ✓ ' + m); else { fallos++; console.log('  ✗ ' + m + (x !== undefined ? ' → ' + x : '')); } };
+const SECRETO = 'https://flujo.ejemplo.test/invoke?sig=SECRETISIMO';
+
+(async () => {
+  const f = path.join(os.tmpdir(), 'worker_prueba.mjs'); fs.copyFileSync(path.join(__dirname, '..', 'worker.js'), f);
+  const W = (await import(f)).default;
+  const personas = { 'ana@fias.org.ec': 'ac', 'uo@fias.org.ec': 'uo', 'otra@gmail.com': 'ac' };
+  const tokens = { tAna: 'ana@fias.org.ec', tUO: 'uo@fias.org.ec', tGmail: 'otra@gmail.com', tSinFicha: 'nadie@fias.org.ec' };
+  let reenviado = null, caeFlujo = false;
+  global.fetch = async (u, op = {}) => {
+    u = String(u);
+    if (u.includes('/auth/v1/user')) { const c = tokens[(op.headers.Authorization || '').slice(7)]; return c ? new Response(JSON.stringify({ email: c }), { status: 200 }) : new Response('{}', { status: 401 }); }
+    if (u.includes('/rest/v1/personas')) { const c = decodeURIComponent(u.split('email=eq.')[1]); return new Response(JSON.stringify(personas[c] ? [{ rol: personas[c] }] : []), { status: 200 }); }
+    if (u === SECRETO) { if (caeFlujo) throw new Error('falló ' + SECRETO); reenviado = { op, cuerpo: await new Response(op.body).text() }; return new Response('{"ok":true}', { status: 202, headers: { 'content-type': 'application/json' } }); }
+    throw new Error('fetch inesperado ' + u);
+  };
+  const env = { FLUJO_DOCS: SECRETO, FLUJO_REGISTRO: SECRETO };
+  const llama = (ruta, { token, origen, metodo = 'POST', cuerpo = '{"a":1}', e = env } = {}) => W.fetch(new Request('https://sitio.test/api/flujo/' + ruta, {
+    method: metodo, body: metodo === 'POST' ? cuerpo : undefined, headers: { 'content-type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}), ...(origen ? { Origin: origen } : {}) } }), e);
+  const tx = async r => (await r.text());
+
+  console.log('\nIntermediario de flujos');
+  let r = await llama('docs', { token: 'tAna' });
+  ok(r.status === 202 && reenviado && reenviado.cuerpo === '{"a":1}', 'una AC registrada llega al flujo con su contenido', r.status);
+  ok(!(await tx(r)).includes('SECRETISIMO'), 'y la respuesta no trae la dirección');
+  ok((r.headers.get('Access-Control-Allow-Origin') || '') === 'https://sitio.test', 'sin Origin, responde para el propio sitio');
+  r = await llama('docs', { token: 'tAna', origen: 'https://diegodr76-f.github.io' });
+  ok(r.status === 202 && r.headers.get('Access-Control-Allow-Origin') === 'https://diegodr76-f.github.io', 'la página de GitHub también puede llamar');
+  r = await llama('docs', { token: 'tAna', origen: 'https://malo.example' });
+  ok(r.status === 403, 'otro origen no', r.status);
+  r = await llama('docs', { metodo: 'OPTIONS', origen: 'https://diegodr76-f.github.io' });
+  ok(r.status === 204 && /authorization/.test(r.headers.get('Access-Control-Allow-Headers')), 'la consulta previa del navegador se contesta sin sesión');
+  reenviado = null;
+  r = await llama('docs'); ok(r.status === 401 && !reenviado, 'sin sesión no pasa');
+  r = await llama('docs', { token: 'caducado' }); ok(r.status === 401 && !reenviado, 'con una sesión que Supabase no reconoce, no');
+  r = await llama('docs', { token: 'tGmail' }); ok(r.status === 403 && !reenviado, 'una cuenta que no es del FIAS, no');
+  r = await llama('docs', { token: 'tSinFicha' }); ok(r.status === 403 && !reenviado, 'una cuenta del FIAS que no está en personas, no');
+  r = await llama('docs', { metodo: 'GET', token: 'tAna' }); ok(r.status === 405, 'solo POST');
+  r = await llama('no-existe', { token: 'tAna' }); ok(r.status === 404, 'un flujo que no existe, 404');
+  r = await llama('constructor', { token: 'tAna' }); ok(r.status === 404, 'ni los nombres que trae todo objeto');
+  r = await llama('registro', { token: 'tAna' }); ok(r.status === 403 && !reenviado, 'registrar un contrato: una AC no');
+  r = await llama('registro', { token: 'tUO' }); ok(r.status === 202 && reenviado, 'la Unidad Operativa sí');
+  r = await llama('calif', { token: 'tAna' }); ok(r.status === 503 && !(await tx(r)).includes('SECRETISIMO'), 'un flujo sin secreto puesto dice «no configurado»');
+  caeFlujo = true; r = await llama('docs', { token: 'tAna' });
+  ok(r.status === 502 && !(await tx(r)).includes('SECRETISIMO'), 'si el flujo falla, el error no deja ver la dirección', r.status);
+  console.log(`\n${n - fallos}/${n} comprobaciones bien.`); process.exit(fallos ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(1); });
