@@ -19,7 +19,8 @@ const FLUJOS = {
   calif:    { secreto: 'FLUJO_CALIF' },      // registro de calificaciones de proveedores (CLM)
   central:  { secreto: 'FLUJO_CENTRAL' },    // registro central de procesos (La Mágica)
   registro: { secreto: 'FLUJO_REGISTRO', soloUO: true },  // contrato firmado → Excel (solo quien registra)
-  bienes:   { secreto: 'FLUJO_BIENES' }      // bien nuevo → matriz de bienes y correo a la administradora (bienes/)
+  bienes:   { secreto: 'FLUJO_BIENES' },     // bien nuevo → correo a la administradora de bienes (bienes/)
+  bienesmatriz: { secreto: 'FLUJO_BIENES_MATRIZ', soloUO: true }  // bien aprobado → fila en la matriz (solo quien revisa)
 };
 
 function cors(origen) {

@@ -893,8 +893,11 @@ AC las áreas de sus contratos (`contratos.correo` = su cuenta), que `mis_siglas
 tabla `area_siglas` (nombre exacto, nada por parecido). Nadie asigna nada a mano; `ac_areas` queda
 solo para sumar un área extra en «Accesos», y un nombre de área nuevo en los contratos no da acceso
 hasta que se añade a `area_siglas` (Accesos lo avisa). Lo registrado va a `bienes_nuevos` y,
-por el Worker (`/api/flujo/bienes`), al flujo que escribe la fila en el Excel y avisa a la
-administradora; si el aviso falla, el registro ya está en la base y ella lo ve en «Revisión». El
+por el Worker (`/api/flujo/bienes`), al flujo que le avisa por correo a la administradora; si el
+aviso falla, el registro ya está en la base y ella lo ve en «Revisión». **El Excel se escribe al
+aprobar, no al registrar**: «Revisado» manda la fila a `/api/flujo/bienesmatriz` (solo la UO,
+secreto `FLUJO_BIENES_MATRIZ`) y solo si el flujo responde marca el estado (`marcarRevision()`), para
+no dejar un «revisado» que no llegó al Excel; el flujo no repite una fila con el mismo código. El
 código propuesto cuenta también lo registrado y aún no copiado. Desde La Mágica, el acta de entrega
 de un bien ofrece «Registrar en Bienes» (`registrarEnBienes()`): deja `localStorage
 ['fap_bienes_precarga']` con una unidad por cosa comprada y su valor con IVA. Pruebas:
