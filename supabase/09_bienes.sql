@@ -11,9 +11,11 @@
 --   · bienes_nuevos : lo que una AC registró en el formulario. El flujo de Power Automate
 --                     ya lo escribe en el Excel y avisa a la administradora de bienes; esta
 --                     tabla es el rastro, y la lista que ella revisa.
--- Quién ve qué:
+--   · area_siglas   : el nombre del área como viene en los contratos → su sigla en la matriz.
+-- Quién ve qué (lo mismo que en el CLM):
 --   · UO (Cata, Fer, coordinación): todo.
---   · AC: los bienes de SUS áreas, y lo que ella misma registró.
+--   · AC: los bienes de las áreas de SUS contratos (contratos.correo = su cuenta), más las que
+--     la UO le sume a mano en ac_areas, y lo que ella misma registró.
 --   · Cualquier otra cuenta, o sin sesión: nada.
 
 create table if not exists public.bienes (
@@ -46,17 +48,91 @@ create table if not exists public.bienes_nuevos (
 );
 create index if not exists bienes_nuevos_correo on public.bienes_nuevos (correo);
 
+-- Los contratos dicen el área con su nombre; la matriz, con su sigla. La equivalencia es por
+-- igualdad de nombre (nada por parecido: un área equivocada le muestra los bienes a otra AC).
+-- shortcut: un nombre de área nuevo en los contratos no da acceso hasta que se añade aquí;
+-- mientras, la UO puede sumarle el área a esa AC a mano en «Accesos».
+create table if not exists public.area_siglas (
+  nombre text primary key,
+  sigla  text not null
+);
+insert into public.area_siglas (nombre, sigla) values
+  ('Área Nacional de Recreación El Boliche', 'ANRB'),
+  ('Área Nacional de Recreación Isla Santay', 'ANRIS'),
+  ('Área Nacional de Recreación Playas de Villamil', 'ANRPL'),
+  ('Dirección de Áreas Protegidas y Otras Formas de Conservación', 'DAPOFC'),
+  ('Parque Nacional  Sumaco Napo Galeras', 'PNSNG'),
+  ('Parque Nacional Antisana', 'PNA'),
+  ('Parque Nacional Cayambe Coca', 'PNCC'),
+  ('Parque Nacional Cotacachi Cayapas', 'PNCCa'),
+  ('Parque Nacional Cotopaxi', 'PNC'),
+  ('Parque Nacional Llanganates', 'PNLL'),
+  ('Parque Nacional Machalilla', 'PNM'),
+  ('Parque Nacional Podocarpus', 'PNP'),
+  ('Parque Nacional Podocarpus-sector Bombuscaro', 'PNP'),
+  ('Parque Nacional Río Negro Sopladora Tinajillas Río Gualaceño', 'PNRNS'),
+  ('Parque Nacional Sangay', 'PNS'),
+  ('Parque Nacional Sumaco Napo Galeras', 'PNSNG'),
+  ('Parque Nacional Yacuri', 'PNYCI'),
+  ('Parque Nacional Yasuní', 'PNY'),
+  ('Refugio de Vida Silvestre El Pambilar', 'RVSEP'),
+  ('Refugio de Vida Silvestre El Zarza', 'RVSEZ'),
+  ('Refugio de Vida Silvestre Estuario Río Esmeraldas', 'RVSMERE'),
+  ('Refugio de Vida Silvestre Isla Corazón y Fragatas', 'REVISICOF'),
+  ('Refugio de Vida Silvestre La Chiquita', 'RVSCH'),
+  ('Refugio de Vida Silvestre Machángara Tomebamba', 'RVSMT'),
+  ('Refugio de Vida Silvestre Manglares El Morro', 'REVISMEM'),
+  ('Refugio de Vida Silvestre Manglares Estuario Río Muisne', 'RVSMERM'),
+  ('Refugio de Vida Silvestre Pasochoa', 'RVSP'),
+  ('Refugio de Vida Silvestre y Marino Costera Pacoche', 'RVSMCP'),
+  ('Reserva Biológica Cerro Plateado', 'RBCP'),
+  ('Reserva Biológica Colonso Chalupas', 'RBCC'),
+  ('Reserva Biológica El Condor', 'RBEC'),
+  ('Reserva Biológica El Cóndor', 'RBEC'),
+  ('Reserva Biológica El Quimi', 'RBEQ'),
+  ('Reserva Biológica Limoncocha', 'RBL'),
+  ('Reserva de Producción de Fauna Chimborazo', 'RPFCH'),
+  ('Reserva de Producción de Fauna Cuyabeno', 'RPFC'),
+  ('Reserva de Producción de Fauna Marina Costera Puntilla Santa Elena', 'RMPSE'),
+  ('Reserva de Producción de Fauna Marino Costera Puntilla Santa Elena', 'RMPSE'),
+  ('Reserva Ecológica Arenillas', 'REAR'),
+  ('Reserva Ecológica Cofán Bermejo', 'RECB'),
+  ('Reserva Ecológica El Ángel', 'REEA'),
+  ('Reserva Ecológica Los Ilinizas', 'REI'),
+  ('Reserva Ecológica Mache Chindul', 'REMACH'),
+  ('Reserva Ecológica Manglares Cayapas Mataje', 'RCM'),
+  ('Reserva Ecológica Manglares Churute', 'REMCH'),
+  ('Reserva Geobotánica Pululahua', 'RGP'),
+  ('Reserva Marina El Pelado', 'RMEP'),
+  ('Reserva Marina Galera San Francisco', 'RMGSF'),
+  ('Reserva Marina Isla Santa Clara', 'RMISC')
+
+on conflict (nombre) do nothing;
+
+-- Las áreas de la persona de la sesión: las de sus contratos y las que la UO le sumó.
+create or replace function public.mis_siglas() returns setof text
+language sql stable security definer set search_path = public as $$
+  select a.sigla from public.ac_areas a where a.correo = public.mi_correo()
+  union
+  select s.sigla from public.contratos c join public.area_siglas s on s.nombre = c.area
+   where c.correo = public.mi_correo()
+$$;
+
 -- ¿Puede la persona de la sesión ver esta área?
 create or replace function public.ve_area(s text) returns boolean
 language sql stable security definer set search_path = public as $$
-  select public.es_uo() or exists (select 1 from public.ac_areas a where a.correo = public.mi_correo() and a.sigla = s)
+  select public.es_uo() or s in (select public.mis_siglas())
 $$;
 
 alter table public.bienes        enable row level security;
 alter table public.ac_areas      enable row level security;
 alter table public.bienes_nuevos enable row level security;
+alter table public.area_siglas   enable row level security;
 
-revoke all on public.bienes, public.ac_areas, public.bienes_nuevos from anon, authenticated;
+revoke all on public.bienes, public.ac_areas, public.bienes_nuevos, public.area_siglas from anon, authenticated;
+grant select on public.area_siglas to authenticated;
+revoke all on function public.mis_siglas() from anon;
+grant execute on function public.mis_siglas() to authenticated;
 grant select on public.bienes to authenticated;
 grant select, insert, delete on public.ac_areas to authenticated;
 grant select, insert, update on public.bienes_nuevos to authenticated;
@@ -67,6 +143,9 @@ grant select, insert, update, delete on public.bienes to service_role;
 drop policy if exists bienes_ver on public.bienes;
 create policy bienes_ver on public.bienes for select to authenticated
   using (public.ve_area(sigla));
+
+drop policy if exists area_siglas_ver on public.area_siglas;
+create policy area_siglas_ver on public.area_siglas for select to authenticated using (true);
 
 drop policy if exists ac_areas_ver on public.ac_areas;
 create policy ac_areas_ver on public.ac_areas for select to authenticated

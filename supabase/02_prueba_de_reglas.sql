@@ -33,7 +33,10 @@ insert into public.ac_areas (correo, sigla) values
 insert into public.bienes (clave, codigo, sigla, hoja, datos, corrida) values
   ('A|02-AAA-001-EC|1', '02-AAA-001-EC', 'AAA', 'Activos', '{}', 'r'),
   ('A|02-BBB-001-EC|1', '02-BBB-001-EC', 'BBB', 'Activos', '{}', 'r'),
-  ('A|02-CCC-001-EC|1', '02-CCC-001-EC', 'CCC', 'Activos', '{}', 'r');
+  ('A|02-CCC-001-EC|1', '02-CCC-001-EC', 'CCC', 'Activos', '{}', 'r'),
+  ('A|02-DDD-001-EC|1', '02-DDD-001-EC', 'DDD', 'Activos', '{}', 'r');
+-- DDD es el área del contrato de Rosa: la ve por su contrato, como en el CLM, sin ac_areas.
+insert into public.area_siglas (nombre, sigla) values ('Área B', 'DDD');
 insert into public.bienes_nuevos (correo, sigla, datos) values ('rosa.prueba@ejemplo.invalid', 'CCC', '{"de":"Rosa"}');
 
 create or replace function pg_temp.como(correo text, rol text) returns void language plpgsql as $$
@@ -237,10 +240,20 @@ begin
   update public.bienes_nuevos set estado = 'revisado';
   get diagnostics n = row_count;
   perform pg_temp.esperar('Ana no se revisa a sí misma', n = 0);
+  select count(*) into n from public.bienes where sigla = 'DDD';
+  perform pg_temp.esperar('Ana no ve el área del contrato de Rosa', n = 0);
+
+  perform pg_temp.como('rosa.prueba@ejemplo.invalid', 'authenticated');
+  select count(*) into n from public.bienes where sigla = 'DDD';
+  perform pg_temp.esperar('Rosa ve los bienes del área de su contrato, sin asignársela', n = 1);
+  insert into public.bienes_nuevos (correo, sigla, datos) values ('rosa.prueba@ejemplo.invalid', 'DDD', '{"de":"Rosa"}');
+  perform pg_temp.esperar('y registra en ella', true);
+  select count(*) into n from public.mis_siglas();
+  perform pg_temp.esperar('sus áreas son la asignada y la de su contrato', n = 2);
 
   perform pg_temp.como('uo.prueba@ejemplo.invalid', 'authenticated');
   select count(*) into n from public.bienes where codigo like '02-___-001-EC';
-  perform pg_temp.esperar('la UO ve los bienes de todas las áreas', n = 3);
+  perform pg_temp.esperar('la UO ve los bienes de todas las áreas', n = 4);
   update public.bienes_nuevos set estado = 'corregir', nota = 'Falta la serie' where correo = 'ana.prueba@ejemplo.invalid';
   select count(*) into n from public.bienes_nuevos where revisado_por = 'uo.prueba@ejemplo.invalid' and revisado_en is not null;
   perform pg_temp.esperar('la UO revisa, y la base firma quién y cuándo', n = 1);

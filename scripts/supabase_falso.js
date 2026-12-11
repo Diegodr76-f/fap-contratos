@@ -4,21 +4,29 @@
  * sin nada de fuera: se pasa al navegador con toString().
  *
  *   window.supabase = supabaseFalso(bd, 'ana@fias.org.ec')
- *   bd = {personas:{correo:{rol,nombre}}, ac_areas:[], bienes:[], bienes_nuevos:[], contratos:[], llamadas:[]}
+ *   bd = {personas:{correo:{rol,nombre}}, ac_areas:[], bienes:[], bienes_nuevos:[], contratos:[], llamadas:[],
+ *         area_siglas:{'nombre del área en contratos':'SIGLA'}}
  *   bd.falla = true → toda escritura falla como sin red.
  */
 function supabaseFalso(bd, correo) {
   var yo = correo && bd.personas[correo], esUo = !!(yo && yo.rol === 'uo');
-  var misSiglas = function () { return bd.ac_areas.filter(function (a) { return a.correo === correo; }).map(function (a) { return a.sigla; }); };
+  // Como mis_siglas() de 09_bienes.sql: las asignadas a mano y las de las áreas de sus contratos.
+  var misSiglas = function () {
+    var s = bd.ac_areas.filter(function (a) { return a.correo === correo; }).map(function (a) { return a.sigla; });
+    (bd.contratos || []).forEach(function (c) { var x = (bd.area_siglas || {})[c.area]; if (c.correo === correo && x && s.indexOf(x) < 0) s.push(x); });
+    return s;
+  };
   var ve = {
     personas: function (r) { return esUo || r.email === correo; },
     ac_areas: function (r) { return esUo || r.correo === correo; },
     bienes: function (r) { return esUo || misSiglas().indexOf(r.sigla) >= 0; },
     bienes_nuevos: function (r) { return esUo || r.correo === correo; },
-    contratos: function (r) { return esUo || r.correo === correo; }
+    contratos: function (r) { return esUo || r.correo === correo; },
+    area_siglas: function () { return true; }
   };
   var tabla = function (t) {
     if (t === 'personas') return Object.keys(bd.personas).map(function (k) { return Object.assign({ email: k }, bd.personas[k]); });
+    if (t === 'area_siglas') return Object.keys(bd.area_siglas || {}).map(function (k) { return { nombre: k, sigla: bd.area_siglas[k] }; });
     return bd[t];
   };
   var sinPermiso = { data: null, error: { message: 'new row violates row-level security policy' } };
@@ -77,7 +85,8 @@ function supabaseFalso(bd, correo) {
           signInWithOAuth: function (o) { bd.llamadas.push(['login', o]); return Promise.resolve({ error: null }); },
           signOut: function () { bd.llamadas.push(['salir']); return Promise.resolve({ error: null }); }
         },
-        from: consulta
+        from: consulta,
+        rpc: function (f) { return Promise.resolve(f === 'mis_siglas' && correo ? { data: misSiglas(), error: null } : { data: null, error: { message: 'sin función ' + f } }); }
       };
     }
   };

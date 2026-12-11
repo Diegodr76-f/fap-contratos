@@ -888,9 +888,11 @@ usa para decidir quién ve la fila; las abreviaturas viejas las lee de `SIGLA_AL
 `probar_bienes.js` compara las dos reglas. El RUC del proveedor no se copia. Un bien que desaparece
 del Excel se borra de la copia solo si la lectura trajo al menos 100.
 
-Quién ve qué lo deciden las reglas de `supabase/09_bienes.sql`: la UO todo, cada AC las áreas que
-tiene en `ac_areas` (pueden ser varias; la UO las asigna en «Accesos», con una propuesta sacada de
-los contratos por igualdad de nombre, nada por parecido). Lo registrado va a `bienes_nuevos` y,
+Quién ve qué lo deciden las reglas de `supabase/09_bienes.sql`, **como en el CLM**: la UO todo, y cada
+AC las áreas de sus contratos (`contratos.correo` = su cuenta), que `mis_siglas()` traduce a sigla con la
+tabla `area_siglas` (nombre exacto, nada por parecido). Nadie asigna nada a mano; `ac_areas` queda
+solo para sumar un área extra en «Accesos», y un nombre de área nuevo en los contratos no da acceso
+hasta que se añade a `area_siglas` (Accesos lo avisa). Lo registrado va a `bienes_nuevos` y,
 por el Worker (`/api/flujo/bienes`), al flujo que escribe la fila en el Excel y avisa a la
 administradora; si el aviso falla, el registro ya está en la base y ella lo ve en «Revisión». El
 código propuesto cuenta también lo registrado y aún no copiado. Desde La Mágica, el acta de entrega

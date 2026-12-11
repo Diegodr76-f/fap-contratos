@@ -5,14 +5,15 @@ La plataforma de bienes ya trabaja con la base nueva (Supabase), la misma del CL
 mañana. Lo que hay hoy:
 
 - Cada AC entra con su cuenta del FIAS y ve **los bienes de sus áreas** (puede llevar varias).
-- La Unidad Operativa ve todo, revisa lo registrado y asigna las áreas en «Accesos».
+- Como en el CLM, las áreas de cada AC salen de sus contratos: nadie las asigna. La Unidad
+  Operativa ve todo, revisa lo registrado y, si hace falta, suma un área extra en «Accesos».
 - Registrar un bien lo deja en la base y, por el Worker, el flujo de siempre lo escribe en la
   matriz y le avisa a la administradora de bienes.
 - En La Mágica, el acta de entrega de un bien trae el botón **«Registrar en Bienes»**: el
   formulario llega lleno con lo comprado, una unidad por registro.
 
 Ya no hace falta el permiso de IT (`PARA_IT.md`) ni la lista «Accesos» de SharePoint: la sesión
-es la de Supabase y las áreas viven en la tabla `ac_areas`.
+es la de Supabase y las áreas salen de los contratos (`area_siglas`).
 
 ## Para encenderla (una vez)
 
@@ -25,9 +26,8 @@ es la de Supabase y las áreas viven en la tabla `ac_areas`.
 3. **El aviso a la administradora.** En Power Automate, regenerar la dirección del flujo de
    bienes (la vieja estuvo publicada en la página) y guardarla en Cloudflare → el Worker →
    Settings → Variables and secrets como `FLUJO_BIENES`.
-4. **Quién ve qué.** Entrar como Unidad Operativa → «Accesos» → «Proponer desde los contratos»
-   → «Asignar». Lo que no se reconozca se asigna a mano ahí mismo. Cada AC tiene que estar en
-   la tabla `personas` (ya lo están las del CLM).
+4. **Quién ve qué.** Nada que hacer: sale de los contratos, como en el CLM. Solo revisar en
+   «Accesos» si avisa de algún área de contrato sin sigla.
 
 Después de eso, el circuito completo funciona: la AC registra → la fila entra al Excel → a la
 administradora le llega el correo → lo revisa en «Revisión» y, si falta algo, la AC lo ve en

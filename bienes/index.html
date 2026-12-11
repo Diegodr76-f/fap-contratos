@@ -168,7 +168,7 @@
   .reg .resumen{position:sticky;top:76px}
   @media(max-width:1060px){.reg{grid-template-columns:minmax(0,1fr)}.reg .resumen{position:static}}
   .resumen .panel{padding:18px 18px 16px}
-  .codigo{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:22px;font-weight:700;letter-spacing:.5px;color:var(--navy);word-break:break-all}
+  .codigo{font-variant-numeric:tabular-nums;font-size:22px;font-weight:700;letter-spacing:.5px;color:var(--navy);word-break:break-all}
   .codigo.mal{color:var(--red)}
   .rlist{margin:14px 0 0;padding:0;list-style:none;border-top:1px solid var(--line2)}
   .rlist li{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--line2);font-size:13px}
@@ -234,7 +234,7 @@
   .gate input:focus{border-color:var(--navy)}
   .gate .or{display:flex;align-items:center;gap:10px;margin:18px 0 14px;color:var(--muted2);font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.6px}
   .gate .or:before,.gate .or:after{content:"";flex:1;height:1px;background:var(--line2)}
-  .mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13px;letter-spacing:.6px}
+  .mono{font-variant-numeric:tabular-nums;font-size:13px;letter-spacing:.6px}
   .copyrow{display:flex;align-items:center;gap:8px}
   .print-only{display:none}
   .qrbox{background:#fff;border:1px solid var(--line2);border-radius:12px;padding:14px;display:flex;gap:14px;align-items:center}
@@ -251,7 +251,7 @@
     #modal .box{position:static;max-width:none;box-shadow:none;padding:0}
     #modal .box>.etiqueta{display:flex!important;flex-direction:column;align-items:center;gap:6px;padding:18px;text-align:center}
     .etiqueta svg{width:150px;height:150px}
-    .etiqueta .cod{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:15px;font-weight:700}
+    .etiqueta .cod{font-variant-numeric:tabular-nums;font-size:15px;font-weight:700}
     .etiqueta .desc{font-size:11px;color:#444;max-width:220px}
   }
 </style>
@@ -461,17 +461,20 @@ async function cargarDeLaBase(){
     db.from('personas').select('rol,nombre').eq('email',correo),
     db.from('ac_areas').select('correo,sigla'),
     leerTodo(function(){ return db.from('bienes').select('hoja,datos').order('clave'); }),
-    leerTodo(function(){ return db.from('bienes_nuevos').select('*').order('creado',{ascending:false}); })
+    leerTodo(function(){ return db.from('bienes_nuevos').select('*').order('creado',{ascending:false}); }),
+    // Sus áreas, como en el CLM: las de sus contratos, más las que la UO le sumó (mis_siglas()).
+    db.rpc('mis_siglas')
   ]);
   if(r[0].error) throw new Error(r[0].error.message);
   if(r[1].error) throw new Error(r[1].error.message);
+  if(r[4].error) throw new Error(r[4].error.message);
   var yo=(r[0].data||[])[0]||null;
   return {
     correo: correo,
     nombre: (yo&&yo.nombre) || (s.user.user_metadata&&s.user.user_metadata.full_name) || correo,
     rol: yo ? yo.rol : null,
     accesos: r[1].data||[],
-    siglas: (r[1].data||[]).filter(function(a){return a.correo===correo;}).map(function(a){return a.sigla;}),
+    siglas: (r[4].data||[]).slice().sort(),
     bienes: r[2].map(bienDeBase),
     nuevos: r[3].map(nuevoDeBase)
   };
@@ -928,10 +931,10 @@ async function boot(){
   if(d.rol==='uo'){ entrar('cata', null, d.bienes); }
   else if(d.siglas.length){ entrar('area', d.siglas[0], d.bienes); }
   else{
-    // Una cuenta del FIAS sin áreas asignadas no ve nada y no puede registrar: se le dice
-    // quién es para la base, que es lo que la UO tiene que corregir.
-    pantallaAcceso('Entraste como '+d.correo+', pero todavía no tienes áreas asignadas. '+
-      'Pídele a la Unidad Operativa que te las asigne en «Accesos» de esta página.', true);
+    // Como en el CLM: sin contratos con su correo no ve nada. Se le dice con qué correo
+    // entró, que es lo que la UO tiene que buscar en los contratos.
+    pantallaAcceso('Entraste como '+d.correo+', pero no encontré contratos con ese correo, y de ahí salen tus áreas. '+
+      'Pídele a la Unidad Operativa que revise el correo en tus contratos o que te sume el área en «Accesos».', true);
     return;
   }
   S.fuente='en vivo';
@@ -1804,60 +1807,59 @@ function vistaAreas(){
     return '<div class="panel"><div class="ptitle">Quién ve qué</div>'+
       '<p class="psub">Se administra con la sesión iniciada: entra con tu cuenta del FIAS.</p></div>';
   }
-  var porCorreo={};
-  S.accesos.forEach(function(a){ (porCorreo[a.correo]=porCorreo[a.correo]||[]).push(a.sigla); });
-  var correos=Object.keys(porCorreo).sort();
-  var cubiertas={}; S.accesos.forEach(function(a){ cubiertas[a.sigla]=1; });
-  var sinAc=AREAS.filter(function(a){ return conBienes[a.s] && !cubiertas[a.s]; });
-  var prop=S.propuesta;
+  if(!S.porContratos){
+    if(!S.cargandoAccesos){ S.cargandoAccesos=true; setTimeout(cargarAccesos, 0); }
+    return '<div class="panel"><div class="ptitle">Quién ve qué</div><p class="psub">Leyendo los contratos…</p></div>';
+  }
+  var aMano={}, todas={};
+  S.accesos.forEach(function(a){ (aMano[a.correo]=aMano[a.correo]||[]).push(a.sigla); todas[a.sigla]=1; });
+  Object.keys(S.porContratos).forEach(function(c){ S.porContratos[c].forEach(function(x){ todas[x]=1; }); });
+  var correos=Object.keys(S.porContratos).concat(Object.keys(aMano)).filter(function(c,i,l){ return l.indexOf(c)===i; }).sort();
+  var sinAc=AREAS.filter(function(a){ return conBienes[a.s] && !todas[a.s]; });
+  var chip=function(x,quitar){ return '<span class="chip" style="cursor:default">'+esc(x)+(quitar?' <a href="#" data-quitarea="'+esc(quitar)+'|'+esc(x)+'" title="Quitar '+esc(x)+'" style="color:var(--red)">✕</a>':'')+'</span>'; };
   return '<div class="panel">'+
     '<div class="ptitle">Quién ve qué</div>'+
-    '<p class="psub">Cada administradora ve los bienes de las áreas que tiene aquí, y registra solo en ellas. '+
-      'La Unidad Operativa ve todo. Lo hace cumplir la base, no esta página.</p>'+
-    '<div class="tablewrap"><table class="list"><thead><tr><th>Administradora</th><th>Áreas</th></tr></thead><tbody>'+
+    '<p class="psub">Como en el CLM: cada administradora ve los bienes de las áreas de <b>sus contratos</b>, sin asignarlas. '+
+      'Aquí solo se le suma un área que no sale de sus contratos. La Unidad Operativa ve todo. Lo hace cumplir la base, no esta página.</p>'+
+    '<div class="tablewrap"><table class="list"><thead><tr><th>Administradora</th><th>Por sus contratos</th><th>Sumadas aquí</th></tr></thead><tbody>'+
     (correos.length ? correos.map(function(c){
-      return '<tr><td>'+esc(c)+'</td><td><div style="display:flex;flex-wrap:wrap;gap:6px">'+porCorreo[c].sort().map(function(s){
-        return '<span class="chip" style="cursor:default">'+esc(s)+' <a href="#" data-quitarea="'+esc(c)+'|'+esc(s)+'" title="Quitar '+esc(s)+'" style="color:var(--red)">✕</a></span>';
-      }).join('')+'</div></td></tr>';
-    }).join('') : '<tr><td colspan="2" style="color:var(--muted)">Todavía nadie tiene áreas asignadas.</td></tr>')+
+      return '<tr><td>'+esc(c)+'</td>'+
+        '<td><div style="display:flex;flex-wrap:wrap;gap:6px">'+(S.porContratos[c]||[]).sort().map(function(x){ return chip(x); }).join('')+'</div></td>'+
+        '<td><div style="display:flex;flex-wrap:wrap;gap:6px">'+(aMano[c]||[]).sort().map(function(x){ return chip(x,c); }).join('')+'</div></td></tr>';
+    }).join('') : '<tr><td colspan="3" style="color:var(--muted)">Ningún contrato trae correo de administradora.</td></tr>')+
     '</tbody></table></div>'+
     '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;align-items:center">'+
-      '<input class="f" id="accCorreo" placeholder="correo@fias.org.ec" style="width:220px">'+
-      '<select class="f" id="accSigla"><option value="">— área —</option>'+AREAS.map(function(a){ return opt(a.s,'',a.s+' · '+trunc(a.n,34)); }).join('')+'</select>'+
-      '<button class="btn sm" id="accAgregar">Asignar</button>'+
-      '<button class="btn line sm" id="accProponer">Proponer desde los contratos</button>'+
+      '<input class="f" id="accCorreo" placeholder="correo@fias.org.ec" style="width:220px" aria-label="Correo">'+
+      '<select class="f" id="accSigla" aria-label="Área"><option value="">— área —</option>'+AREAS.map(function(a){ return opt(a.s,'',a.s+' · '+trunc(a.n,34)); }).join('')+'</select>'+
+      '<button class="btn sm" id="accAgregar">Sumar área</button>'+
     '</div>'+
-    (prop ? '<div class="note" style="margin-top:12px">'+
-      (prop.pares.length
-        ? '<b>'+prop.pares.length+' asignación(es) salen de los contratos:</b> '+prop.pares.map(function(x){return esc(x.correo)+' → '+esc(x.sigla);}).join(' · ')+
-          '<div style="margin-top:8px"><button class="btn sm" id="accAplicar">Asignar estas '+prop.pares.length+'</button></div>'
-        : 'Los contratos no traen ninguna asignación que falte.')+
-      (prop.sinSigla.length?'<div style="margin-top:8px">Estas áreas de los contratos no se reconocen y van a mano: '+prop.sinSigla.map(esc).join(' · ')+'</div>':'')+
-    '</div>' : '')+
+    (S.sinSigla.length?'<div class="note warn" style="margin-top:12px">Estas áreas de los contratos no tienen su sigla en la base (tabla <b>area_siglas</b>), '+
+      'así que no dan acceso: '+S.sinSigla.map(esc).join(' · ')+'. Mientras tanto, súmasela aquí a quien corresponda.</div>':'')+
   '</div>'+
   (sinAc.length?'<div class="panel"><div class="ptitle">Áreas con bienes y sin administradora</div>'+
-    '<p class="psub">Sus bienes solo los ve la Unidad Operativa hasta que se asigne a alguien.</p>'+
+    '<p class="psub">Ningún contrato con correo es de estas áreas: sus bienes solo los ve la Unidad Operativa hasta que se sumen a alguien.</p>'+
     '<div style="display:flex;flex-wrap:wrap;gap:6px">'+sinAc.map(function(a){ return '<span class="chip" style="cursor:default" title="'+esc(a.n)+'">'+esc(a.s)+' · '+conBienes[a.s]+'</span>'; }).join('')+'</div></div>':'');
 }
-// Qué área lleva cada AC ya lo dicen sus contratos (correo y área). Se propone, no se asigna solo.
-async function proponerDesdeContratos(){
-  var r=await clienteSb().from('contratos').select('correo,area');
-  if(r.error){ toast('No pude leer los contratos: '+r.error.message, 6000); return; }
-  var ya={}; S.accesos.forEach(function(a){ ya[a.correo+'|'+a.sigla]=1; });
-  var pares=[], sinSigla={}, vistos={};
-  (r.data||[]).forEach(function(c){
-    var sig=siglaDeTexto(c.area), k=c.correo+'|'+sig;
-    if(!sig){ if(c.area) sinSigla[c.area]=1; return; }
-    if(ya[k]||vistos[k]) return;
-    vistos[k]=1; pares.push({correo:c.correo, sigla:sig});
+// Lo mismo que decide la base (mis_siglas()), leído para mostrarlo: contratos y su área → sigla.
+async function cargarAccesos(){
+  var db=clienteSb();
+  var r=await Promise.all([db.from('contratos').select('correo,area'), db.from('area_siglas').select('nombre,sigla')]);
+  S.cargandoAccesos=false;
+  if(r[0].error||r[1].error){ toast('No pude leer los contratos: '+(r[0].error||r[1].error).message, 6000); return; }
+  var sig={}; (r[1].data||[]).forEach(function(x){ sig[x.nombre]=x.sigla; });
+  var por={}, sin={};
+  (r[0].data||[]).forEach(function(c){
+    if(!c.correo) return;
+    var x=sig[c.area]; if(!x){ if(c.area) sin[c.area]=1; return; }
+    por[c.correo]=por[c.correo]||[]; if(por[c.correo].indexOf(x)<0) por[c.correo].push(x);
   });
-  S.propuesta={pares:pares, sinSigla:Object.keys(sinSigla).sort()};
+  S.porContratos=por; S.sinSigla=Object.keys(sin).sort();
   render();
 }
 async function asignarAreas(pares){
   var r=await clienteSb().from('ac_areas').insert(pares).select();
   if(r.error){ toast('No se pudo asignar: '+r.error.message, 6000); return; }
-  S.accesos=S.accesos.concat(r.data||[]); S.propuesta=null;
+  S.accesos=S.accesos.concat(r.data||[]);
   render(); toast(pares.length+' asignación(es) guardadas.');
 }
 async function quitarArea(correo, sigla){
@@ -2052,8 +2054,6 @@ function enlazar(){
     if(!/^[^@\s]+@[^@\s]+$/.test(c) || !s){ toast('Escribe el correo y elige el área.'); return; }
     asignarAreas([{correo:c, sigla:s}]);
   });
-  bind('#accProponer','click', proponerDesdeContratos);
-  bind('#accAplicar','click', function(){ asignarAreas(S.propuesta.pares); });
   document.querySelectorAll('[data-quitarea]').forEach(function(a){
     a.addEventListener('click', function(e){ e.preventDefault(); var x=a.dataset.quitarea.split('|'); quitarArea(x[0], x[1]); });
   });
