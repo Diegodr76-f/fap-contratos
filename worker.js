@@ -11,7 +11,7 @@ const SB_URL = 'https://ydbjbrxfejcvtlhcslza.supabase.co';
 const SB_KEY = 'sb_publishable_V4aHNDinxcKd66h1DbjJjg_rZvjznGJ';   // la pública: está hecha para ir en páginas
 const DOMINIO = '@fias.org.ec';
 const ORIGENES = ['https://diegodr76-f.github.io'];                // además del propio sitio
-const MAX_BYTES = 30 * 1024 * 1024;
+const MAX_BYTES = 100 * 1024 * 1024;   // el tope de Cloudflare (plan gratuito) para lo que se le envía
 
 // nombre en la ruta → secreto que guarda su dirección. `soloUO`: solo la Unidad Operativa.
 const FLUJOS = {
