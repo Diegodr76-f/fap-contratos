@@ -2546,6 +2546,7 @@ function renderDocumentos(){
        +(x.warn8000?"<div style='font-size:12px;color:#8A5210;background:#FBF1E1;border:1px solid #F0E0C0;border-radius:8px;padding:8px 10px;line-height:1.4'><b>⚠ Monto mayor a USD 8.000 (con IVA).</b> Esta orden la firma el Director Ejecutivo. Envíala a la Unidad Operativa para la toma de firmas.</div>":"")
        +(x.ready?"<button onclick='gen(\""+x.id+"\")' style='all:unset;cursor:pointer;text-align:center;box-sizing:border-box;font-weight:700;font-size:14px;padding:10px;border-radius:9px;background:"+(gen?'#E7F4EC':'#00249C')+";color:"+(gen?'#1E7A4D':'#fff')+"'>"+(gen?'Generado ✓ · volver a generar':'▶  Generar .docx')+"</button>"
          :"<button disabled style='text-align:center;font-weight:700;font-size:14px;padding:10px;border-radius:9px;background:"+(x.espera?'#FBF1E1':'#EFF1F6')+";color:"+(x.espera?'#B4690E':'#A7AEC0')+";border:none'>"+(x.espera?'⏸ En espera del PAG':(x.bloqueo?'Cambia la vía en el Momento 1':'Completa lo que falta'))+"</button>")
+       +(x.id==='entrega'&&x.ready?"<button onclick='registrarEnBienes()' style='all:unset;cursor:pointer;text-align:center;box-sizing:border-box;font-weight:700;font-size:13.5px;padding:9px;border-radius:9px;border:1.5px solid #C7D0EC;color:#00249C'>Registrar en Bienes \u2192</button>":"")
        +"</div>";
     });
     html+="</div></div>";
@@ -2553,6 +2554,24 @@ function renderDocumentos(){
   return html;
 }
 function gen(id){var doc=documents().find(function(x){return x.id===id;});if(doc)generar(doc);}
+/* Al entregar el bien al área, lo que La Mágica ya sabe viaja al registro de bienes (bienes/):
+   qué se compró, a quién, por cuánto con IVA y para qué área. Una entrada por unidad, porque en la
+   matriz cada unidad lleva su código y su QR; allá la AC completa marca, serie, factura y custodio.
+   Viaja por localStorage, como el puente con el CLM: mismo sitio, nada por la URL. */
+function registrarEnBienes(){
+  var d=D(), ar=A(), prov=adjProvObj()||{}, unidades=[];
+  d.items.forEach(function(it){
+    if(!it.desc) return;
+    var n=Math.min(50, Math.max(1, Math.round(num(it.cantidad))||1));
+    var valor=round2(num(it.punit)*(1+tarifaItem(it)/100));
+    for(var k=0;k<n;k++) unidades.push({descripcion:it.desc, valor:valor});
+  });
+  if(!unidades.length){ toast('Primero llena el detalle de ítems (Momento 2).'); return; }
+  var p={proceso:cur()?cur().nombre:'', siglas:ar.siglas||'', area:ar.ap||'', proveedor:adjudicado(), ruc:prov.ruc||'',
+    fechaCompra:d.fechaRecepcion||'', tipoBien:d.tipoBien||'', unidades:unidades};
+  if(!lsSet('fap_bienes_precarga', JSON.stringify(p), 'el paso a Bienes')) return;
+  window.open('../bienes/', '_blank');
+}
 
 //===================== ENVÍO A LA UNIDAD OPERATIVA =====================
 // URL del flujo de Power Automate para la SUBIDA DE DOCUMENTOS del proceso a

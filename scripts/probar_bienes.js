@@ -1,0 +1,191 @@
+/* Comprobaciones de la plataforma de bienes (bienes/index.html) con la base nueva, sin red:
+ * Supabase de mentira (scripts/supabase_falso.js) con las reglas de supabase/09_bienes.sql.
+ *
+ *   npm install jsdom
+ *   node scripts/probar_bienes.js
+ */
+const fs = require('fs'), path = require('path'), { execFileSync } = require('child_process');
+let JSDOM;
+try { JSDOM = require('jsdom').JSDOM; } catch (e) { console.error('Falta jsdom: npm install jsdom'); process.exit(1); }
+const supabaseFalso = require('./supabase_falso.js');
+const RAIZ = path.join(__dirname, '..');
+const HTML = fs.readFileSync(path.join(RAIZ, 'bienes', 'index.html'), 'utf8');
+let fallos = 0, n = 0;
+const ok = (c, m, x) => { n++; if (c) console.log('  ✓ ' + m); else { fallos++; console.log('  ✗ ' + m + (x !== undefined ? ' → ' + JSON.stringify(x) : '')); } };
+const pausa = ms => new Promise(r => setTimeout(r, ms));
+
+// Una fila como la deja el robot: los encabezados del Excel tal cual.
+const fila = (codigo, sigla, hoja, desc, valor, extra) => ({
+  clave: hoja + '|' + codigo + '|1', codigo, sigla, hoja, corrida: 'r',
+  datos: Object.assign({ 'CODIGO': codigo, 'DESCRIPCIÓN': desc, 'VALOR DEL BIEN(INC.IMP)': valor,
+    'FECHA DE COMPRA\n(DD/MM/AAA)': '2025-03-10', 'NOMBRES Y APELLIDOS CUSTODIO': 'CUSTODIO ' + sigla,
+    'CEDULA CUSTODIO': '1700000001', 'UBICACIÓN': 'Oficina ' + sigla }, extra || {})
+});
+const nuevaBd = () => ({
+  personas: { 'uo@fias.org.ec': { rol: 'uo', nombre: 'Cata' }, 'ana@fias.org.ec': { rol: 'ac', nombre: 'Ana' },
+              'rosa@fias.org.ec': { rol: 'ac', nombre: 'Rosa' }, 'nueva@fias.org.ec': { rol: 'ac', nombre: 'Nueva' } },
+  ac_areas: [{ correo: 'ana@fias.org.ec', sigla: 'PNS' }, { correo: 'ana@fias.org.ec', sigla: 'REEA' }, { correo: 'rosa@fias.org.ec', sigla: 'PNC' }],
+  bienes: [
+    fila('02-PNS-001-EC', 'PNS', 'Activos ', 'COMPUTADOR PORTÁTIL', 1265.6),
+    fila('02-PNS-002-MA', 'PNS', 'Bienes control', 'GPS', 300),
+    fila('02-REEA-028-MA', 'REEA', 'Bienes control', 'BINOCULARES', 198.99),
+    fila('02-REEA-030-ME', 'REEA', 'B. para baja APs', 'SILLA', 120),
+    fila('02-PNC-001-EC', 'PNC', 'Activos ', 'IMPRESORA', 800)
+  ],
+  bienes_nuevos: [], llamadas: [],
+  contratos: [{ correo: 'rosa@fias.org.ec', area: 'Parque Nacional Cotopaxi' }, { correo: 'rosa@fias.org.ec', area: 'Reserva Biológica El Condor' },
+              { correo: 'ana@fias.org.ec', area: 'Parque Nacional Sangay' }, { correo: 'ana@fias.org.ec', area: 'Unidad Operativa FAP' }]
+});
+
+async function abrir(correo, op) {
+  op = op || {};
+  const bd = op.bd || nuevaBd(), flujo = [];
+  const dom = new JSDOM(HTML, { url: 'http://localhost/bienes/index.html', runScripts: 'dangerously',
+    beforeParse(win) {
+      win.supabase = supabaseFalso(bd, correo);
+      win.fetch = (u, o) => { flujo.push({ u: String(u), o }); return op.flujoFalla ? Promise.reject(new Error('sin red')) : Promise.resolve({ ok: true, status: 202 }); };
+      win.scrollTo = () => {}; win.open = () => {};
+      Object.keys(op.ls || {}).forEach(k => win.localStorage.setItem(k, op.ls[k]));
+    } });
+  const w = dom.window;
+  for (let i = 0; i < 100 && !w.document.querySelector('.navitem,.gate'); i++) await pausa(10);
+  await pausa(20);
+  w._bd = bd; w._flujo = flujo;
+  return w;
+}
+const ir = async (w, vista) => { w.document.querySelector('.navitem[data-v="' + vista + '"]').click(); await pausa(5); };
+const texto = w => w.document.body.textContent;
+// Llena lo que exige el formulario y envía.
+async function registrar(w, campos) {
+  const S = w.eval('S');
+  Object.assign(S.form, { descripcion: 'MOTOSIERRA', tipoContable: 'MAQUINARIA Y EQUIPO DE CAMPO', valor: '640', fechaCompra: '2026-11-20',
+    proveedor: 'Ferretería X', factura: '001-001-000123', custodio: 'JUAN PÉREZ', ubicacion: 'Bodega' }, campos || {});
+  await w.eval('enviar()');
+  await pausa(10);
+}
+
+(async () => {
+  console.log('\n1. Una AC con dos áreas ve las dos, y nada más');
+  let w = await abrir('ana@fias.org.ec');
+  let S = w.eval('S');
+  ok(S.sb && S.rol === 'area', 'entra con la base, como AC');
+  ok(JSON.stringify(S.siglas.sort()) === '["PNS","REEA"]', 'sus áreas son las de ac_areas', S.siglas);
+  ok(S.bienes.length === 4 && S.bienes.every(b => b.sigla !== 'PNC'), 've los 4 bienes de sus dos áreas y ninguno del área de Rosa', S.bienes.length);
+  await ir(w, 'bienes');
+  ok(!!w.document.querySelector('#fArea'), 'con dos áreas, la lista de sus bienes se filtra por área');
+  ok(/2 áreas: PNS, REEA|2 áreas: REEA, PNS/.test(texto(w)), 'el pie dice qué áreas lleva');
+  const baja = S.bienes.find(b => b.codigo === '02-REEA-030-ME');
+  ok(baja && baja.paraBaja && w.eval('alertasDe')(baja).some(a => a.k === 'parabaja'), 'lo de la hoja «para baja» sale marcado para dar de baja');
+  ok(S.bienes.find(b => b.codigo === '02-PNS-001-EC').hoja === 'Activos', 'la hoja «Activos » (con espacio) se reconoce');
+  await ir(w, 'registrar');
+  const opciones = [...w.document.querySelectorAll('#f-sigla option')].map(o => o.value).filter(Boolean);
+  ok(JSON.stringify(opciones.sort()) === '["PNS","REEA"]', 'en el formulario elige solo entre sus áreas', opciones);
+  ok(!w.document.querySelector('.navitem[data-v="revision"]') && !w.document.querySelector('.navitem[data-v="areas"]'), 'no ve Revisión ni Accesos');
+
+  console.log('\n2. Registrar: queda en la base y avisa por el Worker');
+  S.form.sigla = 'REEA';
+  await registrar(w);
+  const reg = w._bd.bienes_nuevos[0];
+  ok(reg && reg.correo === 'ana@fias.org.ec' && reg.sigla === 'REEA' && reg.estado === 'pendiente', 'queda en bienes_nuevos, a su nombre y pendiente', reg);
+  ok(reg && /^02-REEA-\d{3}-/.test(reg.datos.codigo), 'con el código siguiente del área', reg && reg.datos.codigo);
+  const llamada = w._flujo.find(f => /api\/flujo\/bienes$/.test(f.u));
+  ok(llamada && llamada.o.headers.Authorization === 'Bearer token-ana@fias.org.ec', 'el aviso va al Worker con la sesión, sin dirección firmada en la página');
+  ok(!/powerplatform|[?&]sig=/.test(HTML), 'la página ya no lleva ninguna dirección de Power Automate');
+  ok(S.form.descripcion === '' && S.form.sigla === 'REEA', 'el formulario queda limpio y en la misma área');
+  ok(S.enviados.length === 1, '«Lo que registré» lo muestra');
+
+  console.log('\n3. Si algo falla, no se pierde nada');
+  w = await abrir('ana@fias.org.ec', { flujoFalla: true });
+  w.eval('S').form.sigla = 'PNS';
+  await registrar(w);
+  ok(w._bd.bienes_nuevos.length === 1, 'sin el correo, el registro igual queda en la base');
+  ok(/lo ve en su lista de revisión/.test(texto(w)), 'y se dice que la administradora lo ve igual');
+  const bd = nuevaBd(); bd.falla = true;
+  w = await abrir('ana@fias.org.ec', { bd });
+  w.eval('S').form.sigla = 'PNS';
+  await registrar(w, { descripcion: 'BOTE' });
+  ok(w.eval('S').form.descripcion === 'BOTE' && !w._flujo.length, 'si la base no responde, lo escrito sigue en el formulario y no se avisa nada');
+  w = await abrir('ana@fias.org.ec');
+  w.eval('S').form.sigla = 'PNC';   // a la fuerza: el área de Rosa
+  await registrar(w);
+  ok(!w._bd.bienes_nuevos.length, 'la base no deja registrar en un área ajena');
+
+  console.log('\n4. La Unidad Operativa ve todo, revisa y asigna');
+  const bd4 = nuevaBd();
+  bd4.bienes_nuevos.push({ id: 1, creado: '2026-12-10T10:00:00Z', correo: 'ana@fias.org.ec', sigla: 'PNS', estado: 'pendiente',
+    datos: { codigo: '02-PNS-003-MA', descripcion: 'MOTOSIERRA', valor: 640, _usuario: 'Ana' } });
+  w = await abrir('uo@fias.org.ec', { bd: bd4 });
+  S = w.eval('S');
+  ok(S.rol === 'cata' && S.bienes.length === 5, 've los bienes de todas las áreas');
+  ok(/Revisión\s*1/.test(w.document.querySelector('.navitem[data-v="revision"]').textContent), 'el menú cuenta lo que espera revisión');
+  await ir(w, 'revision');
+  w.document.querySelector('[data-revmal="1"]').click();
+  w.document.querySelector('#nct-1').value = 'Falta la serie';
+  w.document.querySelector('[data-revenv="1"]').click(); await pausa(10);
+  ok(bd4.bienes_nuevos[0].estado === 'corregir' && bd4.bienes_nuevos[0].nota === 'Falta la serie' && bd4.bienes_nuevos[0].revisado_por === 'uo@fias.org.ec',
+    'pide una corrección con su nota', bd4.bienes_nuevos[0]);
+  await ir(w, 'areas');
+  w.document.querySelector('#accProponer').click(); await pausa(10);
+  const prop = w.eval('S').propuesta;
+  ok(prop && prop.pares.some(p => p.correo === 'rosa@fias.org.ec' && p.sigla === 'RBEC'), 'propone áreas desde los contratos («El Condor» sin tilde es RBEC)', prop);
+  ok(prop && !prop.pares.some(p => p.sigla === 'PNC') && !prop.pares.some(p => p.sigla === 'PNS'), 'sin repetir lo ya asignado');
+  ok(prop && prop.sinSigla.indexOf('Unidad Operativa FAP') >= 0, 'y lo que no reconoce lo deja para asignar a mano');
+  w.document.querySelector('#accAplicar').click(); await pausa(10);
+  ok(bd4.ac_areas.some(a => a.correo === 'rosa@fias.org.ec' && a.sigla === 'RBEC'), 'asigna lo propuesto con un clic');
+  w = await abrir('ana@fias.org.ec', { bd: bd4 });
+  await ir(w, 'enviados');
+  ok(/Corregir/.test(texto(w)) && /Falta la serie/.test(texto(w)), 'la AC ve en «Lo que registré» qué tiene que corregir');
+
+  console.log('\n5. Lo que trae La Mágica');
+  const pre = { proceso: 'Compra de equipos', siglas: 'REEA', area: 'Reserva Ecológica El Ángel', proveedor: 'Ferretería X', ruc: '1790000000001',
+    fechaCompra: '2026-11-20', tipoBien: 'Bien de control', unidades: [{ descripcion: 'Binoculares', valor: 228.85 }, { descripcion: 'Binoculares', valor: 228.85 }] };
+  w = await abrir('ana@fias.org.ec', { ls: { fap_bienes_precarga: JSON.stringify(pre) } });
+  S = w.eval('S');
+  ok(S.vista === 'registrar' && S.form.descripcion === 'BINOCULARES' && S.form.valor === '228.85' && S.form.sigla === 'REEA' && S.form.proveedor === 'Ferretería X',
+    'el formulario llega lleno con la primera unidad', S.form);
+  ok(/Unidad\s*1 de 2/.test(texto(w)), 'y dice cuántas unidades faltan');
+  await registrar(w, { descripcion: S.form.descripcion, valor: S.form.valor });
+  ok(w.eval('S').precargaI === 1 && w.eval('S').form.descripcion === 'BINOCULARES', 'al enviar, pasa a la siguiente unidad');
+  await registrar(w, { descripcion: 'BINOCULARES', valor: '228.85' });
+  ok(!w.eval('S').precarga && !w.localStorage.getItem('fap_bienes_precarga'), 'con la última, lo traído se suelta');
+  ok(w._bd.bienes_nuevos.length === 2 && w._bd.bienes_nuevos[0].datos.codigo !== w._bd.bienes_nuevos[1].datos.codigo, 'dos unidades, dos registros con códigos distintos');
+  w = await abrir('rosa@fias.org.ec', { ls: { fap_bienes_precarga: JSON.stringify(pre) } });
+  ok(w.eval('S').form.sigla !== 'REEA', 'a otra AC no se le pone un área que no es suya');
+
+  console.log('\n6. Sin áreas o sin sesión');
+  w = await abrir('nueva@fias.org.ec');
+  ok(/todavía no tienes áreas asignadas/.test(texto(w)) && /nueva@fias\.org\.ec/.test(texto(w)), 'una cuenta sin áreas ve su correo y a quién pedirlas');
+  w = await abrir(null);
+  w.document.querySelector('#gMs').click(); await pausa(10);
+  ok(w._bd.llamadas.some(l => l[0] === 'login' && l[1].provider === 'azure'), 'sin sesión, entra con Microsoft');
+
+  console.log('\n7. La sigla del robot es la de la página');
+  const casos = [['02-REEA-028-MA', ''], ['02-RVSMEM-004-EC', ''], ['02 RPFMS-026-001-EO', ''], ['02-RVSP-010-ME', 'Pambilar, oficina'],
+                 ['02-RVSP-010-ME', 'Pasochoa'], ['02-REMCHU-001-ME', ''], ['', ''], ['02-PNSNG-013-BC-EC', '']];
+  w = await abrir(null);
+  const js = casos.map(c => w.eval('siglaDeCodigo')(c[0], c[1]));
+  const py = JSON.parse(execFileSync('python3', ['-c', `import sys,json; sys.path.insert(0,${JSON.stringify(path.join(RAIZ, 'scripts'))})
+import copiar_bienes as c; a=c.alias_de_la_pagina(); print(json.dumps([c.sigla_de_codigo(x,u,a) for x,u in json.loads(sys.argv[1])]))`, JSON.stringify(casos)]).toString());
+  ok(JSON.stringify(js) === JSON.stringify(py), 'los mismos casos dan la misma sigla en las dos', { js, py });
+
+  console.log('\n8. Lo que ve primero la AC');
+  w = await abrir('ana@fias.org.ec');
+  S = w.eval('S');
+  ok(S.vista === 'bienes' && !!w.document.querySelector('[data-v2="registrar"]'), 'abre en sus bienes, con «Registrar un bien» a un toque');
+  const sinDocs = { codigo: 'X', foto: '', acta: '', custodio: 'A', asegurado: 'SI', finSeguro: '2099-01-01', fechaCompra: '2026-01-01', valor: 100, hoja: 'Bienes control', dep: {} };
+  ok(!w.eval('porCompletar')(sinDocs) && /Falta foto y acta/.test(w.eval('estadoCorto')(sinDocs)), 'sin foto ni acta: una línea tranquila, no «requiere atención»');
+  ok(w.eval('porCompletar')(Object.assign({}, sinDocs, { custodio: '' })), 'sin custodio sí requiere atención');
+  w.document.querySelector('[data-cifra="completar"]').click();
+  ok(w.eval('S').filtro.alerta === 'completar', 'la cifra «Requieren atención» filtra la lista');
+  w.document.querySelector('[data-v2="registrar"]').click();
+  w.document.querySelector('[data-seg="garantia"][data-val="SI"]').click();
+  ok(w.eval('S').form.garantia === 'SI' && !!w.document.querySelector('#f-finGarantia'), 'Sí/No es un toque, y con garantía aparece hasta cuándo');
+
+  w.eval('S').errores = {}; w.document.querySelector('#btn-enviar').click(); await new Promise(r => setTimeout(r, 50));
+  const antes = Object.keys(w.eval('S').errores).length, campo = w.document.querySelector('#f-factura');
+  campo.value = '001-001-1'; campo.dispatchEvent(new w.Event('input'));
+  ok(antes > 1 && Object.keys(w.eval('S').errores).length === antes - 1 && !campo.classList.contains('bad') && /Faltan? /.test(w.document.querySelector('#faltan').textContent),
+    'lo que se corrige deja de marcarse y de contarse al momento');
+
+  console.log(`\n${n - fallos}/${n} comprobaciones bien.`); process.exit(fallos ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(1); });

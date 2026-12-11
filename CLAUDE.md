@@ -878,6 +878,35 @@ incumplida trae la fila entera, y el registro del robot es público. Mientras el
 manda sobre la base: corregir un contrato en Supabase no sirve, el robot lo pisa al día siguiente.
 Sección 7 de `probar_robot.py`.
 
+## La plataforma de bienes — `bienes/index.html`
+
+**La matriz de bienes es el Excel de la administradora de bienes, y manda él.** El robot la copia
+cada mañana a la tabla `bienes` de Supabase (`scripts/copiar_bienes.py`, secreto `BIENES_URL`):
+cada fila con sus encabezados tal cual, que la página lee con `bienDesdeFilaFlow()` igual que el
+`.xlsx` abierto a mano. Lo único que calcula el robot es la sigla del área, porque es lo que la base
+usa para decidir quién ve la fila; las abreviaturas viejas las lee de `SIGLA_ALIAS` de la página y
+`probar_bienes.js` compara las dos reglas. El RUC del proveedor no se copia. Un bien que desaparece
+del Excel se borra de la copia solo si la lectura trajo al menos 100.
+
+Quién ve qué lo deciden las reglas de `supabase/09_bienes.sql`: la UO todo, cada AC las áreas que
+tiene en `ac_areas` (pueden ser varias; la UO las asigna en «Accesos», con una propuesta sacada de
+los contratos por igualdad de nombre, nada por parecido). Lo registrado va a `bienes_nuevos` y,
+por el Worker (`/api/flujo/bienes`), al flujo que escribe la fila en el Excel y avisa a la
+administradora; si el aviso falla, el registro ya está en la base y ella lo ve en «Revisión». El
+código propuesto cuenta también lo registrado y aún no copiado. Desde La Mágica, el acta de entrega
+de un bien ofrece «Registrar en Bienes» (`registrarEnBienes()`): deja `localStorage
+['fap_bienes_precarga']` con una unidad por cosa comprada y su valor con IVA. Pruebas:
+`node scripts/probar_bienes.js` y la sección 37 de `probar_generador.js`.
+
+**Se ve y se usa como el CLM** (diciembre de 2026): misma letra (`instrumentos/fuentes/`), mismos colores
+y los íconos del CLM (`IC`), y en el teléfono el menú es una fila que se desliza. La AC abre en **Mis
+bienes** —cifras que son filtros, y en el teléfono cada bien es una tarjeta— con «Registrar un bien» a
+un toque; desde La Mágica abre directo el formulario. El formulario pide primero **lo esencial** y deja
+detalle, enlaces, seguro y garantía en «Más datos»; el código y lo que sale solo van al lado
+(`tarjetaAutomatica()`), con el botón de registrar. Sí/No y el estado físico son botones (`seg()`).
+**Foto y acta que faltan no cuentan como «requiere atención»** (`porCompletar()`, `estadoCorto()`): son
+casi toda la matriz y se dicen en una línea, no en etiquetas de color. Sección 8 de `probar_bienes.js`.
+
 ## Datos de contratos
 
 **Nunca publiques datos de contratos en claro.** El sitio es público y estático:
@@ -906,8 +935,8 @@ El CLM (documentos y calificaciones), La Mágica (documentos y registro central)
 no llevan ninguna dirección: llaman a `API_FLUJO + '<nombre>'` con `postFlujo()`, que pone el token
 de la sesión. Sin sesión, La Mágica deja el registro central en su cola (`fap_pendientes`) y lo
 manda al entrar; `registro/` usa la sesión del CLM (mismo sitio). `probar_clm.js` comprueba que
-ninguna de esas páginas vuelva a llevar `powerplatform` ni `sig=`. **Quedan fuera** `bienes/`
-(`FLOW_BIENES_URL`, con su propio MSAL) y `renovaciones/` (`FLOW_URL`).
+ninguna de esas páginas vuelva a llevar `powerplatform` ni `sig=`; `bienes/` también va por ahí
+(`/api/flujo/bienes`). **Queda fuera** `renovaciones/` (`FLOW_URL`).
 
 `tipoProceso` llega al registro central **en crudo**, sin pasar por `uoTipoForms()`: por eso las
 renovaciones se pueden contar aparte, y por eso no conviene mapearlas a «contratación directa».

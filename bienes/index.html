@@ -5,16 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Bienes FAP · Registro de activos fijos y bienes de control · FIAS</title>
 <meta name="description" content="Registro de activos fijos y bienes de control del FAP/FIAS: la AC llena un formulario corto, la fila cae en la matriz nacional y la administradora de bienes revisa y da seguimiento.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Titillium+Web:wght@300;400;600;700&display=swap" rel="stylesheet">
 <!-- Lector de Excel: PizZip ya vive en el repositorio (no en un CDN externo), igual
      que en el CLM y el Calificador. Sirve para abrir la matriz .xlsx sin internet. -->
 <script src="../clm/vendor/pizzip.min.js"></script>
-<!-- Login con la cuenta de Microsoft de FIAS: MSAL.js, vendorizado por la misma
-     razón que PizZip (nada de CDNs externos que las redes institucionales bloqueen).
-     Una sola copia canónica en clm/vendor/, compartida por CLM, CRM y bienes. -->
-<script src="../clm/vendor/msal-browser.min.js"></script>
+<!-- La base (Supabase) y el inicio de sesión con Microsoft: el mismo conector del CLM,
+     vendorizado en clm/vendor/ (nada de CDNs que las redes institucionales bloqueen). -->
+<script src="../clm/vendor/supabase.js"></script>
 <!-- Código QR de la etiqueta de cada bien: se genera aquí mismo, en el navegador.
      La fórmula del Excel (=IMAGE(...)) nunca funcionó -depende de una versión de
      Excel que no todos tienen y de un servicio externo casi siempre bloqueado en
@@ -23,19 +19,28 @@
      internet y sin que importe qué Excel tenga cada quien. -->
 <script src="../clm/vendor/qrcode.js"></script>
 <style>
+  /* La misma letra y los mismos colores del CLM: la letra vive en instrumentos/fuentes/
+     (nada se pide a Google) y como letra se usan las versiones oscuras (-t). */
+  @font-face{font-family:'Titillium Web';font-weight:400;font-display:swap;src:url(../instrumentos/fuentes/titillium-400.woff2) format('woff2')}
+  @font-face{font-family:'Titillium Web';font-weight:600;font-display:swap;src:url(../instrumentos/fuentes/titillium-600.woff2) format('woff2')}
+  @font-face{font-family:'Titillium Web';font-weight:700;font-display:swap;src:url(../instrumentos/fuentes/titillium-700.woff2) format('woff2')}
   :root{
     --navy:#00249C; --navy2:#2547C9; --ink:#0B153F; --bg:#F4F6FB; --card:#fff;
-    --line:#E3E6F0; --line2:#EAEDF5; --muted:#6B7180; --muted2:#9AA0B2;
+    --line:#E3E6F0; --line2:#EAEDF5; --muted:#5F6576; --muted2:#9AA0B2;
     --green:#1E9E5A; --greenbg:#E7F6EE; --amber:#C98A08; --amberbg:#FCF3DD;
-    --red:#D23A3A; --redbg:#FBE7E7; --tint:#EEF1FB; --violet:#6A44C9; --teal:#0E9AA7;
+    --red:#C0302F; --redbg:#FBE7E7; --tint:#EEF1FB; --violet:#6A44C9; --teal:#0E9AA7;
+    --green-t:#15703F; --amber-t:#8A5E06;
+    accent-color:var(--navy);
   }
+  ::selection{background:#D7DEF6;color:var(--ink)}
+  table.list td,.kpi-n,.num{font-variant-numeric:tabular-nums}
   *{box-sizing:border-box}
   html,body{margin:0;padding:0;min-height:100%}
   body{font-family:'Titillium Web',system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased;font-size:14px}
   a{color:var(--navy);text-decoration:none}
   button{font-family:inherit}
   input,select,textarea{font-family:inherit;font-size:14px}
-  ::placeholder{color:var(--muted2)}
+  ::placeholder{color:var(--muted)}
   @keyframes up{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
   .up{animation:up .25s ease}
 
@@ -46,8 +51,8 @@
   .logo{width:40px;height:40px;border-radius:10px;background:var(--navy);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;flex:0 0 auto}
   .side-brand .t{font-weight:700;font-size:14px;line-height:1.15}
   .side-brand .s{font-size:11px;color:var(--muted)}
-  .navgrp{font-size:10.5px;font-weight:700;letter-spacing:.7px;color:var(--muted2);text-transform:uppercase;padding:16px 18px 6px}
-  .navitem{all:unset;cursor:pointer;display:flex;align-items:center;gap:11px;padding:9px 14px;margin:1px 8px;border-radius:9px;font-size:13.5px;font-weight:600;color:var(--muted);width:calc(100% - 16px)}
+  .navgrp{font-size:11px;font-weight:700;letter-spacing:.7px;color:var(--muted);text-transform:uppercase;padding:16px 18px 6px}
+  .navitem{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:11px;padding:9px 14px;margin:1px 8px;border-radius:9px;font-size:13.5px;font-weight:600;color:var(--muted);width:calc(100% - 16px)}
   .navitem:hover{background:var(--tint);color:var(--navy)}
   .navitem.on{background:var(--navy);color:#fff}
   .navitem .nbadge{margin-left:auto;font-size:11px;font-weight:700;background:var(--redbg);color:var(--red);padding:1px 8px;border-radius:99px}
@@ -56,7 +61,7 @@
   .avatar{width:34px;height:34px;border-radius:50%;background:var(--tint);color:var(--navy);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:12px;flex:0 0 auto}
   .side-foot .n{font-size:12.5px;font-weight:700;line-height:1.15;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .side-foot .r{font-size:11px;color:var(--muted)}
-  .iconbtn{all:unset;cursor:pointer;color:var(--muted);padding:6px;border-radius:8px;display:flex;font-size:13px}
+  .iconbtn{all:unset;cursor:pointer;color:var(--muted);padding:8px;border-radius:8px;display:flex}
   .iconbtn:hover{background:var(--tint);color:var(--navy)}
 
   main.main{flex:1;min-width:0;display:flex;flex-direction:column}
@@ -67,14 +72,22 @@
   .srcdot{width:8px;height:8px;border-radius:50%;background:var(--green)}
   .srcdot.off{background:var(--amber)}
 
+  /* Celular: el menú es UNA fila que se desliza con el dedo y se queda arriba, como en el CLM. */
   @media(max-width:860px){
     .shell{flex-direction:column}
-    aside.side{width:100%;height:auto;position:static;flex-direction:row;flex-wrap:wrap;align-items:center}
-    .side-brand{border:0}
+    aside.side{width:100%;flex:0 0 auto;height:auto;position:sticky;top:0;z-index:20;flex-direction:row;flex-wrap:nowrap;align-items:center;overflow-x:auto;overflow-y:hidden;border-right:0;border-bottom:1px solid var(--line);scrollbar-width:none;-webkit-overflow-scrolling:touch}
+    aside.side::-webkit-scrollbar{display:none}
+    .side-brand{border:0;padding:8px 6px 8px 10px;flex:0 0 auto}
+    .side-brand .logo{width:34px;height:34px;font-size:12px}
+    .side-brand>div:last-child{display:none}
     .navgrp{display:none}
-    .navitem{width:auto;padding:8px 11px}
-    .side-foot{margin-left:auto;border:0}
-    .content{padding:16px 14px 60px}
+    .navitem{width:auto;flex:0 0 auto;padding:8px 11px;margin:6px 2px;white-space:nowrap}
+    .side-foot{margin-left:auto;border:0;padding:6px 10px;flex:0 0 auto}
+    .side-foot .n,.side-foot .r,.side-foot .avatar{display:none}
+    .topbar{position:static;min-height:0;padding:12px 14px;gap:8px}
+    .topbar h1{font-size:15.5px;white-space:nowrap}
+    .srcpill{min-width:0;overflow:hidden;text-overflow:ellipsis}
+    .content{padding:14px 12px 60px}
   }
 
   /* ===== atoms ===== */
@@ -90,7 +103,7 @@
   .ptitle{font-size:14.5px;font-weight:700;margin:0 0 3px}
   .psub{font-size:12px;color:var(--muted);margin:0 0 14px;line-height:1.5}
   .badge{font-size:11px;font-weight:700;padding:3px 9px;border-radius:99px;white-space:nowrap;display:inline-block}
-  .b-g{background:var(--greenbg);color:var(--green)} .b-a{background:var(--amberbg);color:var(--amber)}
+  .b-g{background:var(--greenbg);color:var(--green-t)} .b-a{background:var(--amberbg);color:var(--amber-t)}
   .b-r{background:var(--redbg);color:var(--red)} .b-d{background:#EEF0F5;color:var(--muted)}
   .b-n{background:var(--tint);color:var(--navy)} .b-v{background:#EFE6FA;color:var(--violet)}
   .chip{all:unset;cursor:pointer;font-size:12.5px;font-weight:600;color:var(--muted);padding:7px 13px;border:1.5px solid var(--line);border-radius:99px;background:#fff}
@@ -112,39 +125,89 @@
   /* tables */
   .tablewrap{background:#fff;border:1px solid var(--line2);border-radius:14px;overflow-x:auto}
   table.list{width:100%;border-collapse:collapse;min-width:720px}
-  table.list th{font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;color:var(--muted2);text-align:left;padding:11px 12px;border-bottom:1.5px solid var(--line2);background:#FAFBFE;white-space:nowrap}
+  table.list th{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;color:var(--muted);text-align:left;padding:11px 12px;border-bottom:1.5px solid var(--line2);background:#FAFBFE;white-space:nowrap}
   table.list td{font-size:13px;padding:10px 12px;border-bottom:1px solid var(--line2);vertical-align:middle}
   table.list tbody tr:hover{background:#FAFBFE}
   table.list td.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
   .empty{padding:40px 20px;text-align:center;color:var(--muted)}
 
+  /* Lo que se aprieta también se ve con el teclado. */
+  .navitem:focus-visible,.btn:focus-visible,.chip:focus-visible,.iconbtn:focus-visible,.seg button:focus-visible,
+  details.mas>summary:focus-visible,table.list tbody tr:focus-visible{outline:2.5px solid var(--navy2);outline-offset:2px}
+
+  /* ===== Mis bienes: cifras y acción arriba, lista abajo ===== */
+  .encab{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:16px}
+  .encab .sub{font-size:13px;color:var(--muted);margin-top:2px}
+  .cifras{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px}
+  .cifra{all:unset;box-sizing:border-box;background:#fff;border:1px solid var(--line2);border-radius:13px;padding:13px 16px;display:block}
+  button.cifra{cursor:pointer} button.cifra:hover{border-color:var(--line)} button.cifra.on{border-color:var(--navy);box-shadow:inset 0 0 0 1px var(--navy)}
+  .cifra .n{font-size:22px;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums}
+  .cifra .l{font-size:12px;color:var(--muted);font-weight:600;margin-top:4px}
+  .cifra.aviso .n{color:var(--amber-t)}
+  @media(max-width:760px){.cifras{grid-template-columns:repeat(2,1fr);gap:8px}.cifra{padding:11px 13px}.cifra .n{font-size:19px}}
+  @media(max-width:760px){.toolbar .search{flex:1 1 100%}.toolbar .f{flex:1 1 0;min-width:0}}
+  .falta:empty{display:none}
+  .falta{font-size:12px;color:var(--amber-t);font-weight:600}
+  .aldia{font-size:12px;color:var(--green-t);font-weight:600}
+  /* En el teléfono cada bien es una tarjeta: la tabla de 7 columnas obligaba a deslizar de lado. */
+  @media(max-width:760px){
+    .tablewrap{background:none;border:0;overflow:visible}
+    table.list{min-width:0}
+    table.list thead{display:none}
+    table.list,table.list tbody,table.list tr,table.list td{display:block}
+    table.list tr{background:#fff;border:1px solid var(--line2);border-radius:13px;padding:12px 14px;margin-bottom:8px;position:relative}
+    table.list td{border:0;padding:0}
+    table.list td.c-val{position:absolute;top:12px;right:14px;font-weight:700}
+    table.list td.c-cod{padding-right:96px}
+    table.list td.c-cust,table.list td.c-est{margin-top:6px}
+    table.list td.c-hide{display:none}
+  }
+
+  /* ===== Registrar: el formulario a la izquierda, lo que sale solo a la derecha ===== */
+  .reg{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:18px;align-items:start}
+  .reg .resumen{position:sticky;top:76px}
+  @media(max-width:1060px){.reg{grid-template-columns:minmax(0,1fr)}.reg .resumen{position:static}}
+  .resumen .panel{padding:18px 18px 16px}
+  .codigo{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:22px;font-weight:700;letter-spacing:.5px;color:var(--navy);word-break:break-all}
+  .codigo.mal{color:var(--red)}
+  .rlist{margin:14px 0 0;padding:0;list-style:none;border-top:1px solid var(--line2)}
+  .rlist li{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--line2);font-size:13px}
+  .rlist li span:first-child{color:var(--muted)}
+  .rlist li span:last-child{font-weight:700;text-align:right;font-variant-numeric:tabular-nums}
+  .resumen .acciones{display:flex;flex-direction:column;gap:8px;margin-top:16px}
+  .resumen .acciones .btn{width:100%}
+  .clase{display:flex;gap:10px;align-items:flex-start;margin-top:12px;padding:10px 12px;border-radius:10px;background:var(--tint);font-size:12.5px;line-height:1.45}
+  .clase.ctrl{background:var(--amberbg)}
+  /* Sí / No y el estado físico: un toque, sin abrir una lista. */
+  .seg{display:flex;gap:6px;flex-wrap:wrap}
+  .seg button{all:unset;box-sizing:border-box;cursor:pointer;flex:1 1 0;min-width:64px;text-align:center;padding:10px 10px;border:1.5px solid var(--line);border-radius:10px;font-size:13.5px;font-weight:600;color:var(--ink);background:#fff}
+  .seg button:hover{border-color:var(--navy2)}
+  .seg button.on{background:var(--navy);border-color:var(--navy);color:#fff}
+  details.mas{margin-top:6px}
+  details.mas>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px;padding:14px 18px;background:#fff;border:1px solid var(--line2);border-radius:15px;font-weight:700;font-size:14px}
+  details.mas>summary::-webkit-details-marker{display:none}
+  details.mas>summary .s{font-weight:400;font-size:12.5px;color:var(--muted)}
+  details.mas>summary svg{margin-left:auto;transition:transform .15s;flex:0 0 auto}
+  @media(max-width:560px){details.mas>summary .s{display:none}}
+  details.mas[open]>summary{border-radius:15px 15px 0 0;border-bottom-color:transparent}
+  details.mas[open]>summary svg{transform:rotate(180deg)}
+  details.mas>.panel{border-top:0;border-radius:0 0 15px 15px;padding-top:4px}
+  .subt{font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin:18px 0 10px}
+  .subt:first-child{margin-top:8px}
+
   /* ===== formulario ===== */
   .grid{display:grid;grid-template-columns:repeat(12,1fr);gap:13px}
   .fld{grid-column:span 6;display:flex;flex-direction:column;gap:5px;min-width:0}
-  .fld.s3{grid-column:span 3} .fld.s4{grid-column:span 4} .fld.s12{grid-column:span 12}
-  @media(max-width:760px){.fld,.fld.s3,.fld.s4{grid-column:span 12}}
+  .fld.s3{grid-column:span 3} .fld.s4{grid-column:span 4} .fld.s8{grid-column:span 8} .fld.s12{grid-column:span 12}
+  @media(max-width:760px){.fld,.fld.s3,.fld.s4,.fld.s8{grid-column:span 12}}
   .fld label{font-size:11.5px;font-weight:700;color:var(--muted);letter-spacing:.2px}
   .fld label .req{color:var(--red)}
-  .fld .hint{font-size:11px;color:var(--muted2);line-height:1.4}
+  .fld .hint{font-size:11.5px;color:var(--muted);line-height:1.4}
   .fld input,.fld select,.fld textarea{width:100%;padding:10px 12px;border:1.5px solid var(--line);border-radius:10px;background:#fff;color:var(--ink)}
   .fld input:focus,.fld select:focus,.fld textarea:focus{outline:none;border-color:var(--navy);box-shadow:0 0 0 3px rgba(0,36,156,.08)}
   .fld input.bad,.fld select.bad{border-color:var(--red);background:#FFF8F8}
   .fld textarea{resize:vertical;min-height:62px}
-  .secline{display:flex;align-items:center;gap:10px;margin:22px 0 14px}
-  .secline .n{width:24px;height:24px;border-radius:7px;background:var(--navy);color:#fff;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;flex:0 0 auto}
-  .secline .t{font-weight:700;font-size:14px}
-  .secline .l{flex:1;height:1px;background:var(--line2)}
-
-  /* tarjeta de campos automáticos */
-  .auto{background:linear-gradient(160deg,#F7F9FF,#EEF2FD);border:1.5px solid #DCE4F8;border-radius:14px;padding:16px 18px}
-  .auto h4{margin:0 0 3px;font-size:13px;font-weight:700;color:var(--navy)}
-  .auto p.s{margin:0 0 12px;font-size:11.5px;color:var(--muted);line-height:1.45}
-  .autogrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(122px,1fr));gap:11px}
-  .ai .k{font-size:10.5px;font-weight:700;color:var(--muted2);text-transform:uppercase;letter-spacing:.4px}
-  .ai .v{font-size:14px;font-weight:700;margin-top:2px;word-break:break-word}
-  .ai .v.big{font-size:16px;color:var(--navy)}
-  .ai .v.mut{color:var(--muted2);font-weight:600}
-
+  .mut{color:var(--muted);font-weight:600}
   .note{border-left:3px solid var(--navy);background:var(--tint);border-radius:0 10px 10px 0;padding:11px 14px;font-size:12.5px;line-height:1.55;margin:12px 0}
   .note.warn{border-color:var(--amber);background:var(--amberbg)}
   .note.err{border-color:var(--red);background:var(--redbg)}
@@ -222,54 +285,17 @@
    ===================================================================== */
 
 /* ================= CONFIG ================= */
-// URL del flujo de Power Automate que agrega la fila a la Lista de SharePoint
-// y avisa a la administradora de bienes. El paso a paso está en CONECTAR.md.
-// Si se deja vacía (''), la herramienta funciona igual: calcula todo y
-// permite descargar la fila, pero no la envía. No necesita frase ni login:
-// solo escribe, nunca devuelve datos de nadie.
-/* TEMPORAL — este flujo está sin protección de Azure AD («Cualquier persona»)
-   porque el permiso de Power Automate espera el consentimiento de un
-   administrador (ver PARA_IT.md). La firma `sig` de esta URL es su única
-   llave, y como el navegador la descarga, queda a la vista de cualquiera que
-   mire el código de la página. El daño posible es acotado: solo escribe,
-   nunca devuelve datos — a lo sumo filas basura y correos de más a la
-   administradora. EN CUANTO IT APRUEBE: volver el disparador a «Cualquier
-   usuario de mi inquilino» y reemplazar esta URL por la nueva (sin `sig`). */
-var FLOW_BIENES_URL = 'https://default5e23e4af237d4d97bf6edca8080157.87.environment.api.powerplatform.com:443/powerautomate/automations/direct/cu/10/workflows/1fcaa33f545a4660829fe6440e9372c4/triggers/manual/paths/invoke?api-version=1&sp=%2Ftriggers%2Fmanual%2Frun&sv=1.0&sig=dQ6SuFoKkMAGwBl4sCIUwN9PHWMFmcegEP9akunAhoE';
-
-/* Inicio de sesión con la cuenta de Microsoft (Entra ID) de FIAS. Reemplaza
-   al sistema de frases: quien entra aquí demuestra ser un empleado real, y
-   el flujo protegido de abajo decide QUÉ puede ver según un cruce con la
-   lista de accesos — este archivo nunca decide solo, por diseño, para que
-   nadie pueda verse a sí mismo el área de otro con solo tocar el código.
-   Los tres valores los llena quien registre la app en Entra ID (ver
-   CONECTAR.md, parte 3). Mientras estén vacíos, el botón de login no
-   aparece y la herramienta sigue sirviendo para registrar bienes y para
-   que la administradora abra su .xlsx a mano. */
-var MSAL_CONFIG = {
-  clientId: 'f92458ed-0ad6-4f2a-882e-4c897b2ce53a',
-  authority: 'https://login.microsoftonline.com/5e23e4af-237d-4d97-bf6e-dca808015787',
-  redirectUri: window.location.origin + window.location.pathname
-};
-// Recurso para el que se pide el token que llega al flujo protegido.
-// Ver CONECTAR.md parte 3.4: es la misma app registrada, expuesta como API.
-var MSAL_API_SCOPE = 'api://f92458ed-0ad6-4f2a-882e-4c897b2ce53a/Bienes.Leer';
-// Los disparadores HTTP de Power Automate protegidos con "Cualquier usuario
-// de mi inquilino" no aceptan un token de NUESTRA app (el de arriba): piden
-// uno específico del servicio de Power Automate. Sin este scope exacto (con
-// la doble barra, así lo documenta Microsoft), la llamada se rechaza ANTES
-// de llegar al flujo — nunca aparece en «Ejecuciones», por eso no hay nada
-// que depurar del lado del flujo. Ver CONECTAR.md parte 3.5.
-var MSAL_FLOW_SCOPE = 'https://service.flow.microsoft.com//user_impersonation';
-
-// Flujo protegido con Azure AD: recibe el token, mira quién llama (nunca lo
-// que el navegador diga de sí mismo) y devuelve solo lo que le toca ver.
-var API_MIS_BIENES_URL = 'https://default5e23e4af237d4d97bf6edca8080157.87.environment.api.powerplatform.com:443/powerautomate/automations/direct/cu/23/workflows/0c2c203a49974e868580adc866bcc66e/triggers/manual/paths/invoke?api-version=1';
-
-// Enlace directo a la Lista de SharePoint donde se administra quién ve qué
-// (correo → área). Solo es un atajo para el botón de «Accesos»; si se deja
-// vacío, ese botón no aparece pero todo lo demás funciona igual.
-var SP_ACCESOS_URL = '';
+/* La base es la del CLM (Supabase, supabase/09_bienes.sql). Se entra con la cuenta Microsoft
+   del FIAS y la BASE decide qué llega: la Unidad Operativa ve todo y cada AC los bienes de sus
+   áreas (tabla ac_areas: una AC puede llevar varias). Esta página no filtra nada por su cuenta.
+   La matriz sigue siendo el Excel: el robot la copia a la base cada mañana
+   (scripts/copiar_bienes.py). La clave es la pública: está hecha para ir en una página. */
+var SB_URL='https://ydbjbrxfejcvtlhcslza.supabase.co', SB_KEY='sb_publishable_V4aHNDinxcKd66h1DbjJjg_rZvjznGJ';
+// El flujo que escribe el bien nuevo en la matriz y avisa a la administradora de bienes. Su
+// dirección firmada vive en el Worker (secreto FLUJO_BIENES), nunca en esta página.
+var API_FLUJO_BIENES='https://fap-contratos.drodriguez-97d.workers.dev/api/flujo/bienes';
+// Lo que La Mágica deja al pulsar «Registrar en Bienes» en el acta de entrega (mismo sitio).
+var LS_PRECARGA='fap_bienes_precarga';
 
 // Umbral contable que separa activo fijo de bien de control.
 // Verificado contra la matriz 2026: los 504 registros de la hoja "Activos"
@@ -393,103 +419,69 @@ var INSTITUCIONES = [
 ];
 var ESTADOS_FIS = ['NUEVO','BUENO','REGULAR','MALO'];
 
-/* ================= SESIÓN (MSAL / Entra ID) =================
-   Quién ve qué ya no lo decide este archivo ni una frase: lo decide el
-   flujo protegido, cruzando el correo de quien inició sesión contra la
-   lista de accesos. Aquí solo se pide el login y se llama al flujo. */
-var msalApp = null, msalCuenta = null;
-function msalListo(){ return !!(MSAL_CONFIG.clientId && MSAL_CONFIG.authority && window.msal); }
-async function msalIniciar(){
-  if(!msalListo()) return null;
-  if(!msalApp){
-    msalApp = new msal.PublicClientApplication({
-      auth: { clientId: MSAL_CONFIG.clientId, authority: MSAL_CONFIG.authority, redirectUri: MSAL_CONFIG.redirectUri },
-      cache: { cacheLocation: 'localStorage' }   // sobrevive a cerrar la pestaña, como cualquier sesión de Office
-    });
-    await msalApp.initialize();
-  }
-  var ctas = msalApp.getAllAccounts();
-  msalCuenta = ctas.length ? ctas[0] : null;
-  return msalCuenta;
+/* ================= SESIÓN Y BASE =================
+   Se entra con Microsoft por Supabase, como en el CLM: misma sesión, mismo sitio. */
+var sb=null;
+function clienteSb(){
+  return sb || (sb = window.supabase.createClient(SB_URL, SB_KEY, {auth:{flowType:'pkce', detectSessionInUrl:true, persistSession:true}}));
 }
-async function msalEntrar(){
-  await msalIniciar();
-  try{
-    var r = await msalApp.loginPopup({ scopes: ['User.Read'] });
-    msalCuenta = r.account;
-  }catch(err){
-    // «interaction_in_progress»: un inicio de sesión anterior se cerró a
-    // medias (la persona cerró la ventanita de Microsoft, cambió de página,
-    // etc.) y dejó puesto el candado que evita cruzar dos a la vez. MSAL no
-    // lo suelta solo, así que se suelta a mano y se reintenta una vez.
-    if(!(err && err.errorCode==='interaction_in_progress')) throw err;
-    Object.keys(sessionStorage).forEach(function(k){
-      if(k.indexOf('interaction.status')>-1) sessionStorage.removeItem(k);
-    });
-    var r2 = await msalApp.loginPopup({ scopes: ['User.Read'] });
-    msalCuenta = r2.account;
-  }
-  return msalCuenta;
+async function entrarMicrosoft(){
+  var r=await clienteSb().auth.signInWithOAuth({provider:'azure', options:{scopes:'email', redirectTo:location.origin+location.pathname}});
+  if(r.error) throw r.error;
 }
-function msalSalir(){
-  if(msalApp && msalCuenta) msalApp.logoutRedirect({ account: msalCuenta });
-}
-// Llama a un flujo protegido con Azure AD. Si la herramienta tiene MSAL
-// configurado, pide el token antes de mandar (silencioso si ya inició
-// sesión; si no, abre la ventanita de Microsoft en ese momento — pasa sobre
-// todo con «Registrar un bien» sin haber iniciado sesión antes). Si MSAL no
-// está configurado todavía, manda sin token, igual que antes de protegerlo.
-// El token aquí es OPCIONAL a propósito. El flujo de alta solo escribe,
-// nunca devuelve datos de nadie, así que puede vivir sin protección de Azure
-// AD (su URL ya trae una firma larga que hace de secreto). Si el token se
-// puede conseguir, va — y si no (porque falta el consentimiento de
-// administrador del permiso de Power Automate), se manda igual en vez de
-// dejar a la persona sin poder registrar nada.
-async function fetchFlow(url, body){
-  var headers = {'Content-Type':'application/json'};
-  if(msalListo()){
-    var t = await msalToken(MSAL_FLOW_SCOPE, true);
-    if(t) headers.Authorization = 'Bearer '+t;
-  }
-  return fetch(url, {method:'POST', headers:headers, body:JSON.stringify(body)});
-}
-// Token para llamar a un recurso protegido. Silencioso si la sesión sigue
-// viva (no vuelve a pedir contraseña); solo abre ventana si de verdad hace
-// falta. Recibe el scope porque no es el mismo para todo: MSAL_FLOW_SCOPE
-// para los disparadores de Power Automate, MSAL_API_SCOPE si alguna vez
-// hay una API propia detrás. Con opcional=true devuelve null en vez de
-// reventar cuando el permiso todavía no está consentido.
-async function msalToken(scope, opcional){
-  var req = { scopes: [scope || MSAL_API_SCOPE], account: msalCuenta };
-  try{ return (await msalApp.acquireTokenSilent(req)).accessToken; }
-  catch(e){
-    try{ return (await msalApp.acquireTokenPopup(req)).accessToken; }
-    catch(e2){ if(opcional) return null; throw e2; }
+async function salirMicrosoft(){ try{ await clienteSb().auth.signOut(); }catch(e){} location.hash=''; location.reload(); }
+// La base entrega de a 1.000 filas: se pide por tramos hasta que no haya más.
+async function leerTodo(consulta){
+  var out=[], tramo=1000;
+  for(var i=0;;i+=tramo){
+    var r=await consulta().range(i, i+tramo-1);
+    if(r.error) throw new Error(r.error.message);
+    out=out.concat(r.data||[]);
+    if(!r.data || r.data.length<tramo) return out;
   }
 }
-// Pide al flujo protegido los bienes que le tocan a quien inició sesión.
-// El servidor devuelve YA decidido el rol y el área: este archivo no
-// vuelve a decidirlo, solo pinta lo que le llega.
-async function pedirMisBienes(){
-  var token;
-  try{ token = await msalToken(MSAL_FLOW_SCOPE); }
-  catch(e){
-    // Casi siempre es AADSTS65001: el permiso «Power Automate → User» del
-    // registro de la app todavía no tiene el consentimiento de administrador.
-    // Se marca aparte porque NO es un «no te toca ver nada»: la sesión es
-    // buena y la persona debe poder entrar a registrar igual.
-    var err = new Error('Falta el permiso de Power Automate (ver PARA_IT.md).');
-    err.sinPermisoDeFlujo = true;
-    throw err;
-  }
-  var r = await fetch(API_MIS_BIENES_URL, { headers: { Authorization: 'Bearer '+token } });
-  if(r.status===403) throw new Error('Tu cuenta inició sesión, pero no está en la lista de accesos. Pídele a la administradora de bienes que te agregue.');
-  if(!r.ok) throw new Error('No pude consultar tus bienes (HTTP '+r.status+').');
-  var d = await r.json();
-  // El flujo manda las filas tal cual salen del Excel (columnas con el
-  // encabezado original) — bienDesdeFilaFlow las reconoce por título, igual
-  // que al abrir el Excel local, así el flujo no tiene que renombrar nada.
-  return { rol: d.rol==='cata'?'cata':'area', sigla: d.sigla||null, bienes: (d.bienes||[]).map(bienDesdeFilaFlow) };
+// Una fila de la tabla `bienes`: la fila del Excel con sus encabezados, leída igual que el .xlsx.
+function bienDeBase(r){ return bienDesdeFilaFlow(r.datos||{}, r.hoja); }
+// Un registro de `bienes_nuevos`, en la forma de «Lo que envié».
+function nuevoDeBase(r){
+  var e=Object.assign({}, r.datos||{});
+  e._id=r.id; e._estado=r.estado; e._nota=r.nota||''; e._correo=r.correo; e._sigla=r.sigla;
+  e._enviado=r.creado; e._revisadoPor=r.revisado_por||'';
+  return e;
+}
+/* Devuelve null sin sesión. Con sesión, el rol y las áreas los dice la base (personas,
+   ac_areas), y los bienes que llegan ya son solo los que esa cuenta puede ver. */
+async function cargarDeLaBase(){
+  var db=clienteSb();
+  var s=(await db.auth.getSession()).data.session;
+  if(/[?&]code=/.test(location.search)) history.replaceState(null,'',location.pathname+location.hash);   // la vuelta de Microsoft
+  if(!s) return null;
+  var correo=String(s.user.email||'').toLowerCase();
+  var r=await Promise.all([
+    db.from('personas').select('rol,nombre').eq('email',correo),
+    db.from('ac_areas').select('correo,sigla'),
+    leerTodo(function(){ return db.from('bienes').select('hoja,datos').order('clave'); }),
+    leerTodo(function(){ return db.from('bienes_nuevos').select('*').order('creado',{ascending:false}); })
+  ]);
+  if(r[0].error) throw new Error(r[0].error.message);
+  if(r[1].error) throw new Error(r[1].error.message);
+  var yo=(r[0].data||[])[0]||null;
+  return {
+    correo: correo,
+    nombre: (yo&&yo.nombre) || (s.user.user_metadata&&s.user.user_metadata.full_name) || correo,
+    rol: yo ? yo.rol : null,
+    accesos: r[1].data||[],
+    siglas: (r[1].data||[]).filter(function(a){return a.correo===correo;}).map(function(a){return a.sigla;}),
+    bienes: r[2].map(bienDeBase),
+    nuevos: r[3].map(nuevoDeBase)
+  };
+}
+// El aviso a la administradora (y la fila en la matriz) por el Worker, con la sesión.
+async function postFlujoBienes(fila){
+  var s=(await clienteSb().auth.getSession()).data.session;
+  return fetch(API_FLUJO_BIENES, {method:'POST',
+    headers:{'Content-Type':'application/json', Authorization:'Bearer '+(s?s.access_token:'')},
+    body:JSON.stringify(fila)});
 }
 
 /* ================= HELPERS ================= */
@@ -563,20 +555,24 @@ function proximoCodigo(sigla, suf, bienes){
 
 /* ================= ESTADO ================= */
 var S = {
-  rol: null,          // 'form' | 'area' | 'cata'
-  sigla: null,        // área cuando rol==='area'
-  master: null,       // frase maestra en memoria (solo rol 'cata')
+  rol: null,          // 'area' (AC) | 'cata' (Unidad Operativa, o la matriz abierta a mano)
+  sigla: null,        // primera área de la AC
+  siglas: [],         // todas sus áreas (ac_areas): una AC puede llevar varias
+  sb: false,          // true: los datos vienen de la base, con sesión
+  correo: '', nombre: '',
+  nuevos: [],         // bienes_nuevos: lo registrado en el formulario (la UO, todo; la AC, lo suyo)
+  accesos: [],        // ac_areas (la UO, todas)
+  precarga: null, precargaI: 0,   // lo que trajo La Mágica, una unidad por registro
   bienes: [],         // registros visibles según el rol
   generado: null,     // fecha del corte publicado
   fuente: 'ninguna',  // 'publicado' | 'excel' | 'ninguna'
   vista: 'registrar',
   form: {},
   filtro: {q:'', area:'', hoja:'', alerta:''},
-  enviados: []        // lo que se envió desde este navegador
+  enviados: []        // lo que registró quien entró (de la base)
 };
 
-var LS_ENVIADOS='fap_bienes_enviados', LS_COLA='fap_bienes_cola',
-    LS_VISTOS='fap_bienes_vistos', LS_REVISADOS='fap_bienes_revisados';
+var LS_VISTOS='fap_bienes_vistos', LS_REVISADOS='fap_bienes_revisados';
 function lsGet(k,def){ try{ var r=localStorage.getItem(k); return r?JSON.parse(r):def; }catch(e){ return def; } }
 function lsSet(k,v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
 
@@ -588,6 +584,7 @@ function vistosSet(){ return lsGet(LS_VISTOS, null); }
 function marcarTodoVisto(codigos){ lsSet(LS_VISTOS, codigos); }
 function revisados(){ return lsGet(LS_REVISADOS, {}); }
 function esNuevo(b){
+  if(S.sb) return false;   // con la base, lo nuevo es lo de bienes_nuevos (Revisión), no esta foto local
   var v=vistosSet(); if(!v) return false;
   if(v.indexOf(b.codigo)>=0) return false;
   return !revisados()[b.codigo];
@@ -613,6 +610,7 @@ function alertasDe(b){
   if(b.dupFila) a.push({k:'dupfila', t:'Está en las dos hojas', cls:'b-r'});
   if(b.dupCodigo) a.push({k:'dup', t:'Código repetido', cls:'b-r'});
   if(b.fechaBaja) a.push({k:'baja', t:'Dado de baja', cls:'b-d'});
+  else if(b.paraBaja) a.push({k:'parabaja', t:'Para dar de baja', cls:'b-d'});
   return a;
 }
 
@@ -661,7 +659,8 @@ function normalizaBien(o){
     fechaBaja: o.fechaBaja||'', motivoBaja: String(o.motivoBaja||'').trim(),
     observaciones: String(o.observaciones||'').trim(),
     foto: String(o.foto||'').trim(),
-    hoja: o.hoja||''
+    hoja: o.hoja||'',
+    paraBaja: !!o.paraBaja   // viene de la hoja «B. para baja APs»
   };
   b.sigla = o.sigla || siglaDeCodigo(b.codigo, b.ubicacion);
   b.area = areaNombre(b.sigla);
@@ -804,7 +803,12 @@ function mapearEncabezadosObjeto(o){
   });
   return mapa;
 }
-function bienDesdeFilaFlow(o){
+// Qué hoja es, por su nombre: «Activos», «Bienes control», «B.Inversión», «B. para baja APs».
+// La que no dice si es activo o control se decide por el valor (normalizaBien).
+function hojaDeNombre(nombre){
+  return /control/i.test(nombre||'') ? 'Bienes control' : (/activo/i.test(nombre||'') ? 'Activos' : '');
+}
+function bienDesdeFilaFlow(o, hoja){
   var mapa=mapearEncabezadosObjeto(o), out={};
   Object.keys(mapa).forEach(function(campo){
     var v=o[mapa[campo]];
@@ -814,6 +818,7 @@ function bienDesdeFilaFlow(o){
     out.tipoSeguros = out.tipoSeguros || out.tipoUnico;
     out.tipoContable = out.tipoContable || out.tipoUnico;
   }
+  out.hoja=hojaDeNombre(hoja); out.paraBaja=/baja/i.test(hoja||'');
   return normalizaBien(out);
 }
 
@@ -880,8 +885,6 @@ function leerXlsx(buf){
     }
     if(iCab<0) return;   // no es una hoja de bienes (índices, notas, etc.)
 
-    var esControl=/control/i.test(h.nombre);
-    var esActivo=/activo/i.test(h.nombre);
 
     filas.slice(iCab+1).forEach(function(f){
       if(!f) return;
@@ -907,7 +910,7 @@ function leerXlsx(buf){
         o.tipoContable = o.tipoContable || o.tipoUnico;
       }
       // Si la hoja no dice de qué grupo es, normalizaBien lo decide por el valor.
-      o.hoja = esControl ? 'Bienes control' : (esActivo ? 'Activos' : '');
+      o.hoja = hojaDeNombre(h.nombre); o.paraBaja = /baja/i.test(h.nombre);
       bienes.push(normalizaBien(o));
     });
   });
@@ -916,39 +919,28 @@ function leerXlsx(buf){
 
 /* ================= ARRANQUE Y ACCESO ================= */
 async function boot(){
-  S.enviados = lsGet(LS_ENVIADOS, []);
-  // Si ya había sesión de Microsoft abierta (misma pestaña o antes, gracias al
-  // caché en localStorage de MSAL), entra directo sin mostrar la puerta.
-  if(msalListo()){
-    try{
-      var cta = await msalIniciar();
-      if(cta){ await continuarConSesion(); return; }
-    }catch(e){ /* si algo falla, se cae a la puerta de acceso normal */ }
+  var d=null;
+  try{ d=await cargarDeLaBase(); }
+  catch(e){ pantallaAcceso('No pude leer la base: '+(e.message||e)+'. Prueba otra vez en un momento.'); return; }
+  if(!d){ pantallaAcceso(); return; }
+  S.sb=true; S.correo=d.correo; S.nombre=d.nombre; S.nuevos=d.nuevos; S.accesos=d.accesos; S.siglas=d.siglas;
+  S.enviados=d.nuevos.filter(function(e){ return e._correo===d.correo; });
+  if(d.rol==='uo'){ entrar('cata', null, d.bienes); }
+  else if(d.siglas.length){ entrar('area', d.siglas[0], d.bienes); }
+  else{
+    // Una cuenta del FIAS sin áreas asignadas no ve nada y no puede registrar: se le dice
+    // quién es para la base, que es lo que la UO tiene que corregir.
+    pantallaAcceso('Entraste como '+d.correo+', pero todavía no tienes áreas asignadas. '+
+      'Pídele a la Unidad Operativa que te las asigne en «Accesos» de esta página.', true);
+    return;
   }
-  pantallaAcceso();
+  S.fuente='en vivo';
+  tomarPrecarga();
+  render();
 }
 
-async function continuarConSesion(){
-  // Mientras el flujo de «obtener mis bienes» no exista, la sesión igual
-  // sirve: ya sabemos quién entró y su correo viaja con cada registro. Lo
-  // único que falta es el área, que la persona elige a mano porque todavía
-  // no hay a quién preguntársela. Sin este atajo el arranque llamaba a una
-  // URL vacía, recibía la página HTML y reventaba con «... is not valid JSON».
-  if(!API_MIS_BIENES_URL){ entrar('form', null, []); return; }
-  try{
-    var r = await pedirMisBienes();
-    entrar(r.rol, r.sigla, r.bienes);
-  }catch(err){
-    // Si lo que falta es el permiso de Power Automate, la sesión igual vale:
-    // se entra a registrar eligiendo el área a mano. Devolver a la puerta
-    // sería contradecir el propio aviso, que dice que sí se puede registrar.
-    if(err && err.sinPermisoDeFlujo){ entrar('form', null, []); return; }
-    pantallaAcceso(err && err.message ? err.message : 'No pude cargar tus bienes.');
-  }
-}
-
-function pantallaAcceso(msg){
-  var conLogin = msalListo();
+function pantallaAcceso(msg, conSesion){
+  var conLogin = !conSesion;
   var g=document.createElement('div');
   g.className='gate';
   g.innerHTML =
@@ -962,8 +954,7 @@ function pantallaAcceso(msg){
         ? '<button type="button" class="btn big" id="gMs" style="width:100%">'+
             '<svg width="16" height="16" viewBox="0 0 21 21" style="flex:0 0 auto"><rect width="9" height="9" x="1" y="1" fill="#F25022"/><rect width="9" height="9" x="11" y="1" fill="#7FBA00"/><rect width="9" height="9" x="1" y="11" fill="#00A4EF"/><rect width="9" height="9" x="11" y="11" fill="#FFB900"/></svg>'+
             ' Iniciar sesión con Microsoft</button>'
-        : '<p style="margin:16px 0 0;font-size:11.5px;color:#9AA0B2">El inicio de sesión con la cuenta de FIAS todavía no está configurado '+
-          '(falta registrar la app en Entra ID — ver <b>CONECTAR.md</b>).</p>')+
+        : '<button type="button" class="btn line" id="gSalir" style="width:100%">Salir y entrar con otra cuenta</button>')+
       // Respaldo de la administradora: sirve el día uno (antes de terminar de
       // configurar Entra ID) y el día que el flujo protegido falle. La llave
       // aquí es tener el archivo: quien no lo tenga no ve nada, y el que lo
@@ -993,25 +984,21 @@ function pantallaAcceso(msg){
     fr.readAsArrayBuffer(file);
   });
   if(conLogin) $('#gMs',g).addEventListener('click', async function(){
-    var btn=this; btn.disabled=true; btn.textContent='Abriendo…';
-    try{
-      await msalEntrar();
-      g.remove();
-      await continuarConSesion();
-    }catch(err){
-      g.remove();
-      pantallaAcceso(err && err.message ? err.message : 'No se pudo iniciar sesión.');
-    }
+    var btn=this; btn.disabled=true; btn.textContent='Abriendo Microsoft…';
+    try{ await entrarMicrosoft(); }   // vuelve a esta página con la sesión puesta
+    catch(err){ g.remove(); pantallaAcceso('No se pudo abrir Microsoft: '+(err && err.message || err)); }
   });
+  else $('#gSalir',g).addEventListener('click', salirMicrosoft);
 }
 
 function entrar(rol, sigla, bienes){
   S.rol=rol; S.sigla=sigla; S.bienes=marcaDuplicados(bienes||[]);
-  S.fuente = S.bienes.length ? (rol==='form'?'ninguna':'en vivo') : 'ninguna';
+  S.fuente = S.bienes.length ? 'en vivo' : 'ninguna';
   if(rol==='cata' && !vistosSet()) marcarTodoVisto(S.bienes.map(function(b){return b.codigo;}));
   nuevoFormulario();
-  // La administradora entra a mirar; la AC entra a registrar.
-  S.vista = (rol==='cata') ? 'panel' : 'registrar';
+  // La administradora entra al panel; la AC, a sus bienes (con «Registrar» a un toque).
+  // Si llega desde La Mágica, tomarPrecarga() la lleva directo al formulario.
+  S.vista = (rol==='cata') ? 'panel' : (S.bienes.length ? 'bienes' : 'registrar');
   render();
 }
 
@@ -1062,8 +1049,11 @@ function calculado(){
   // decidido (ver el aviso en tarjetaAutomatica). Es mejor una propuesta
   // para revisar que dejarlo en blanco.
   var puedeCodigo = !!(sigla && t);
+  // Lo registrado hoy todavía no está en la copia de la matriz (llega mañana): cuenta igual,
+  // o dos bienes seguidos saldrían con el mismo código.
+  var conocidos = S.bienes.concat(S.nuevos.map(function(e){ return {sigla:e._sigla, codigo:e.codigo}; }));
   var codigo = f.codigoManual ? f.codigoManual
-             : (puedeCodigo ? proximoCodigo(sigla, t.suf, S.bienes) : '');
+             : (puedeCodigo ? proximoCodigo(sigla, t.suf, conocidos) : '');
   // El tipo para el seguro sigue la tabla (10 años, sufijo OT) mientras se
   // elige "Otro", pero el nombre que se muestra y se guarda es el que
   // escribió la persona.
@@ -1074,8 +1064,8 @@ function calculado(){
   // uno escrito a mano, o una propuesta hecha sin la lista completa, sí
   // puede chocar con un bien real. Solo tiene sentido revisarlo cuando SÍ
   // hay bienes cargados para comparar.
-  var codigoOcupado = !!(codigo && S.bienes.length &&
-    S.bienes.some(function(b){ return norm(b.codigo)===norm(codigo); }));
+  var codigoOcupado = !!(codigo && conocidos.length &&
+    conocidos.some(function(b){ return norm(b.codigo)===norm(codigo); }));
   return {
     codigo: codigo, sigla: sigla, area: areaNombre(sigla),
     tipo: t, vida: vida, hoja: hoja, valor: valor, dep: dep,
@@ -1143,8 +1133,8 @@ function filaMatriz(){
     // Quién registró. El flujo no se fía de esto (lee la identidad verificada
     // del encabezado de Azure AD), pero sirve para el correo a la
     // administradora y para rastrear quién ingresó cada bien.
-    _correo: (msalCuenta && (msalCuenta.username||'')) || '',
-    _usuario: (msalCuenta && (msalCuenta.name||'')) || '',
+    _correo: S.correo,
+    _usuario: S.nombre,
     _enviado: new Date().toISOString(),
     _id: (c.codigo||'sin-codigo')+'|'+Date.now()
   };
@@ -1153,57 +1143,79 @@ function filaMatriz(){
 async function enviar(){
   if(!validar()){
     render();
-    toast(S.errores.codigo || 'Faltan datos. Mira los campos en rojo.');
+    // Directo al primer campo que falta: en el teléfono puede estar fuera de la pantalla.
+    var mal=$('.bad'); if(mal){ mal.focus(); if(mal.scrollIntoView) mal.scrollIntoView({block:'center'}); }
+    toast(S.errores.codigo || 'Faltan datos: están marcados en rojo.');
     return;
   }
   var fila=filaMatriz();
-  S.enviados.unshift(fila); if(S.enviados.length>200) S.enviados.length=200;
-  lsSet(LS_ENVIADOS, S.enviados);
-
-  if(!FLOW_BIENES_URL){
-    download(JSON.stringify(fila,null,2), 'BIEN_'+(fila.codigo||'nuevo').replace(/[^\w-]+/g,'_')+'.json', 'application/json');
-    toast('Registro guardado y descargado. Falta configurar el flujo para que llegue solo a la matriz.', 5200);
-  }else{
-    try{
-      var r = await fetchFlow(FLOW_BIENES_URL, fila);
-      // 401/403 no es falta de internet: el flujo rechazó la identidad.
-      // Encolarlo sería mentir — reintentaría para siempre sin arreglarse
-      // solo. El registro igual queda en «Lo que envié», no se pierde.
-      if(r.status===401 || r.status===403){
-        toast(msalListo()
-          ? 'Tu cuenta inició sesión pero el flujo no la aceptó. Avísale a la administradora de bienes.'
-          : 'Para registrar hace falta iniciar sesión, y eso solo funciona con la herramienta publicada en su dirección web — no abriendo el archivo descargado.', 7000);
-        S.vista='enviados'; render();
-        return;
-      }
-      if(!r.ok) throw new Error('HTTP '+r.status);
-      toast('Listo. El bien '+(fila.codigo||'')+' entró a la matriz y ya le avisamos a la administradora.', 5000);
-    }catch(e){
-      var cola=lsGet(LS_COLA,[]); cola.push(fila); lsSet(LS_COLA,cola);
-      toast(e && e.message==='login'
-        ? 'Necesitamos que inicies sesión con tu cuenta de FIAS para registrar el bien. Inténtalo de nuevo.'
-        : 'Guardado sin conexión. Se enviará solo la próxima vez que abras la herramienta.', 5000);
-    }
+  var btn=$('#btn-enviar'); if(btn){ btn.disabled=true; btn.textContent='Guardando…'; }
+  // Primero la base: si eso falla, el formulario queda lleno y no se pierde nada.
+  var ins=await clienteSb().from('bienes_nuevos').insert({sigla:fila._sigla, datos:fila}).select().single();
+  if(ins.error){
+    if(btn){ btn.disabled=false; btn.textContent='Registrar el bien'; }
+    toast('No se pudo guardar ('+ins.error.message+'). Lo escrito sigue aquí: prueba otra vez.', 7000);
+    return;
+  }
+  var reg=nuevoDeBase(ins.data);
+  S.enviados.unshift(reg); S.nuevos.unshift(reg);
+  // Después, la fila en la matriz y el correo a la administradora. Si eso falla, el registro
+  // ya está en la base y ella lo ve igual en su Revisión: no se encola ni se reintenta.
+  try{
+    var r=await postFlujoBienes(fila);
+    if(!r.ok) throw new Error('HTTP '+r.status);
+    toast('Listo. El bien '+(fila.codigo||'')+' entró a la matriz y ya le avisamos a la administradora.', 5000);
+  }catch(e){
+    toast('Quedó registrado. El correo a la administradora no salió ('+(e.message||e)+'), pero lo ve en su lista de revisión.', 7000);
   }
   var sigla=S.form.sigla;
-  nuevoFormulario(); S.form.sigla=sigla;
+  if(S.precarga && S.precargaI+1<S.precarga.unidades.length){ S.precargaI++; aplicarUnidad(); }
+  else{ if(S.precarga) soltarPrecarga(); nuevoFormulario(); S.form.sigla=sigla; }
   S.vista='registrar';
   render();
   window.scrollTo({top:0, behavior:'smooth'});
 }
-// Reintento silencioso de lo que quedó sin enviar por falta de internet.
-async function vaciarCola(){
-  if(!FLOW_BIENES_URL) return;
-  var cola=lsGet(LS_COLA,[]); if(!cola.length) return;
-  var fallan=[];
-  for(var i=0;i<cola.length;i++){
-    try{
-      var r=await fetchFlow(FLOW_BIENES_URL, cola[i]);
-      if(!r.ok) throw new Error();
-    }catch(e){ fallan.push(cola[i]); }
-  }
-  lsSet(LS_COLA, fallan);
-  if(cola.length>fallan.length) toast('Se enviaron '+(cola.length-fallan.length)+' registro(s) que estaban pendientes.');
+
+/* ================= LO QUE TRAE LA MÁGICA =================
+   Al cerrar la compra de un bien, La Mágica deja aquí lo que ya sabe: qué se compró, a quién,
+   por cuánto y para qué área. Una unidad por registro, porque en la matriz cada unidad lleva
+   su código y su QR. La AC completa lo que La Mágica no sabe: marca, serie, factura, custodio. */
+function tomarPrecarga(){
+  var p=lsGet(LS_PRECARGA, null);
+  if(!p || !p.unidades || !p.unidades.length) return;
+  S.precarga=p; S.precargaI=0; aplicarUnidad(); S.vista='registrar';
+}
+function aplicarUnidad(){
+  var p=S.precarga, u=p.unidades[S.precargaI]||{};
+  nuevoFormulario();
+  var f=S.form, sig=siglaDeTexto(p.siglas)||siglaDeTexto(p.area);
+  if(sig && (S.rol==='cata' || S.siglas.indexOf(sig)>=0)) f.sigla=sig;
+  f.descripcion=String(u.descripcion||'').toUpperCase();
+  f.valor=u.valor?String(u.valor):'';
+  f.proveedor=p.proveedor||''; f.ruc=p.ruc||'';
+  if(p.fechaCompra) f.fechaCompra=p.fechaCompra;
+  if(p.tipoBien==='Activo fijo' && u.valor && u.valor<UMBRAL_ACTIVO)
+    f.observaciones='En La Mágica se marcó como activo fijo; por su valor va a bienes de control.';
+}
+function soltarPrecarga(){ S.precarga=null; S.precargaI=0; try{ localStorage.removeItem(LS_PRECARGA); }catch(e){} }
+function avisoPrecarga(){
+  var p=S.precarga; if(!p) return '';
+  var n=p.unidades.length;
+  return '<div class="note" style="margin:0 0 14px;display:flex;gap:12px;align-items:center;flex-wrap:wrap">'+
+    '<div style="flex:1;min-width:220px"><b>Viene de La Mágica'+(p.proceso?' · '+esc(p.proceso):'')+'.</b> '+
+      (n>1?'Unidad <b>'+(S.precargaI+1)+' de '+n+'</b>: cada una lleva su código y su QR. ':'')+
+      'Ya están el bien, el valor, el proveedor y la fecha: falta el tipo, la factura, la serie y quién lo tiene.</div>'+
+    (n>1&&S.precargaI+1<n?'<button class="btn line sm" id="preSaltar">Saltar esta unidad</button>':'')+
+    '<button class="btn line sm" id="preSoltar">Descartar lo traído</button></div>';
+}
+// El área escrita a mano (La Mágica, los contratos) → su sigla. Solo por igualdad, sin tildes
+// ni mayúsculas: nada por parecido, porque un área equivocada le muestra los bienes a otra AC.
+function sinTildes(t){ return String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[^A-Z0-9]+/g,' ').trim(); }
+function siglaDeTexto(t){
+  var k=sinTildes(t); if(!k) return '';
+  var al=SIGLA_ALIAS[k.replace(/ /g,'')]; if(al) return al;
+  var a=AREAS.filter(function(a){ return sinTildes(a.s)===k || sinTildes(a.n)===k; })[0];
+  return a ? a.s : '';
 }
 
 /* ================= RENDER ================= */
@@ -1218,41 +1230,49 @@ function render(){
   enlazar();
 }
 
+// Los íconos son los del CLM (mismo trazo, mismo tamaño), para que las dos se lean como una sola casa.
+var IC={
+  panel:'<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>',
+  caja:'<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg>',
+  mas:'<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>',
+  check:'<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>',
+  bell:'<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>',
+  people:'<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.2a6.5 6.5 0 0 1 3.5 5.8"/></svg>',
+  clock:'<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg>',
+  salir:'<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5M21 12H9"/></svg>',
+  abajo:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>'
+};
 function sidebar(){
-  var items=[['registrar','Registrar un bien','＋']];
-  if(S.rol!=='form') items.push(['bienes', S.rol==='cata'?'Todos los bienes':'Mis bienes','▤']);
+  // En el orden del trabajo: la AC ve primero lo suyo y registra desde ahí.
+  var items=[['bienes', S.rol==='cata'?'Todos los bienes':'Mis bienes', IC.caja], ['registrar','Registrar un bien', IC.mas]];
   if(S.rol==='cata'){
-    var pend=S.bienes.filter(esNuevo).length;
-    items.splice(0,0,['panel','Panel','▦']);
-    items.push(['revision','Revisión','✓', pend]);
-    items.push(['alertas','Alertas','!']);
-    items.push(['areas','Accesos','⚿']);
+    var pend=pendientesRevision();
+    items.splice(0,0,['panel','Panel',IC.panel]);
+    items.push(['revision','Revisión',IC.check, pend]);
+    items.push(['alertas','Alertas',IC.bell]);
+    items.push(['areas','Accesos',IC.people]);
   }
-  items.push(['enviados','Lo que envié','↗']);
+  if(S.sb) items.push(['enviados','Lo que registré',IC.clock, S.rol==='cata'?0:S.nuevos.filter(function(e){return e._estado==='corregir';}).length]);
   var nav = items.map(function(it){
-    return '<button class="navitem'+(S.vista===it[0]?' on':'')+'" data-v="'+it[0]+'">'+
-      '<span style="width:16px;text-align:center">'+it[2]+'</span>'+esc(it[1])+
+    return '<button class="navitem'+(S.vista===it[0]?' on':'')+'" data-v="'+it[0]+'">'+it[2]+'<span>'+esc(it[1])+'</span>'+
       (it[3]?'<span class="nbadge">'+it[3]+'</span>':'')+'</button>';
   }).join('');
-  // Con sesión de Microsoft se muestra quién es de verdad (nombre y correo de
-  // FIAS), no una etiqueta genérica — es justo lo que la frase no podía dar.
-  var nombreReal = msalCuenta ? (msalCuenta.name || msalCuenta.username) : null;
-  var quien = nombreReal ? [nombreReal, S.rol==='cata'?'Ve toda la matriz':areaNombre(S.sigla), nombreReal.slice(0,2).toUpperCase()]
-            : S.rol==='cata' ? ['Matriz abierta en este navegador','Ve toda la matriz','AB']
-            : ['Registro de bienes','Solo formulario','＋'];
+  // Con sesión se muestra quién es de verdad y qué ve, que es lo que la base le entrega.
+  var quien = S.sb ? [S.nombre, S.rol==='cata'?'Ve toda la matriz':(S.siglas.length>1?S.siglas.length+' áreas: '+S.siglas.join(', '):areaNombre(S.sigla)), S.nombre.slice(0,2).toUpperCase()]
+            : ['Matriz abierta en este navegador','Ve toda la matriz','AB'];
   return '<aside class="side">'+
     '<div class="side-brand"><div class="logo">FAP</div>'+
-      '<div><div class="t">Bienes</div><div class="s">Activos y bienes de control</div></div></div>'+
-    '<div class="navgrp">Menú</div>'+ nav +
+      '<div><div class="t">Bienes · FAP</div><div class="s">Activos y bienes de control</div></div></div>'+
+    '<div class="navgrp">Bienes</div>'+ nav +
     '<div class="side-foot"><div class="avatar">'+esc(quien[2])+'</div>'+
       '<div style="min-width:0"><div class="n" title="'+esc(quien[0])+'">'+esc(trunc(quien[0],22))+'</div>'+
       '<div class="r">'+esc(quien[1])+'</div></div>'+
-      '<button class="iconbtn" id="salir" title="Salir">⏻</button></div>'+
+      '<button class="iconbtn" id="salir" title="Salir" aria-label="Salir">'+IC.salir+'</button></div>'+
   '</aside>';
 }
 function topbar(){
   var titulos={registrar:'Registrar un bien', bienes:(S.rol==='cata'?'Todos los bienes':'Mis bienes'),
-    panel:'Panel', revision:'Revisión', alertas:'Alertas', areas:'Accesos', enviados:'Lo que envié'};
+    panel:'Panel', revision:'Revisión', alertas:'Alertas', areas:'Accesos', enviados:'Lo que registré'};
   var pill = S.fuente==='en vivo' ? '<span class="srcpill"><span class="srcdot"></span>'+S.bienes.length+' bienes · en vivo</span>'
            : S.fuente==='excel' ? '<span class="srcpill"><span class="srcdot"></span>'+S.bienes.length+' bienes · matriz abierta aquí</span>'
            : '<span class="srcpill"><span class="srcdot off"></span>sin copia de la matriz</span>';
@@ -1292,227 +1312,210 @@ function datalist(id, valores){
   out.sort(function(a,b){ return a.localeCompare(b,'es'); });
   return '<datalist id="'+id+'">'+out.slice(0,400).map(function(v){return '<option value="'+esc(v)+'">';}).join('')+'</datalist>';
 }
+// Un toque en vez de una lista: Sí/No, estado físico.
+function seg(k, opciones){
+  return '<div class="seg" role="group">'+opciones.map(function(o){
+    var on=String(S.form[k])===String(o[0]);
+    return '<button type="button" data-seg="'+k+'" data-val="'+esc(o[0])+'" aria-pressed="'+on+'" class="'+(on?'on':'')+'">'+esc(o[1])+'</button>';
+  }).join('')+'</div>';
+}
+function inp(k, extra, cls){
+  return '<input id="f-'+k+'" value="'+esc(S.form[k])+'" '+(extra||'')+' class="'+(S.errores[k]?'bad':'')+(cls?' '+cls:'')+'">';
+}
+// Lo que vive en «Más datos»: si alguno tiene un error, la sección se abre sola.
+var CAMPOS_MAS=['detalle','marca','modelo','cantidad','donante','donanteOtro','ruc','facturaLink','institucion','institucionOtro',
+  'acta','foto','asegurado','polizaAseguradora','polizaNro','polizaInicio','polizaFin','garantia','inicioGarantia','finGarantia','observaciones'];
 function vistaRegistrar(){
   var f=S.form, c=calculado(), pz=polizaActual(f);
-  var areasSel = (S.rol==='area')
-    ? '<input class="f" value="'+esc(areaNombre(S.sigla))+'" disabled style="width:100%">'
-    : '<select id="f-sigla"><option value="">— elige el área —</option>'+
-        AREAS.map(function(a){ return opt(a.s, f.sigla, a.n); }).join('')+'</select>';
+  // La AC elige solo entre SUS áreas (y si lleva una sola, no elige); la UO, entre todas.
+  var misAreas = S.rol==='area' ? AREAS.filter(function(a){ return S.siglas.indexOf(a.s)>=0; }) : AREAS;
+  var eligeArea = !(S.rol==='area' && S.siglas.length===1);
+  var areasSel = '<select id="f-sigla" class="'+(S.errores.sigla?'bad':'')+'"><option value="">— elige el área —</option>'+
+        misAreas.map(function(a){ return opt(a.s, f.sigla, a.n); }).join('')+'</select>';
 
-  /* Con sesión iniciada pero sin el flujo de accesos, el área todavía se
-     elige a mano. Se avisa para que no parezca que cualquiera puede
-     registrar en cualquier área a propósito: es algo pendiente, no el
-     diseño final. */
-  var avisoArea = (S.rol==='form' && msalCuenta)
-    ? '<div class="note warn" style="margin:0 0 14px">'+
-        '<b>Entraste como '+esc(msalCuenta.username||msalCuenta.name||'tu cuenta')+'.</b> '+
-        'Puedes registrar bienes con normalidad; lo que se envíe queda a tu nombre. '+
-        'Por ahora eliges tu área a mano porque falta que un administrador de '+
-        'Microsoft 365 autorice un permiso (está pedido, ver <b>PARA_IT.md</b>). '+
-        'Cuando lo aprueben, el área se llenará sola y no se podrá cambiar.</div>'
-    : '';
-
-  var tiposSel = '<select id="f-tipoContable"><option value="">— elige —</option>'+
+  var tiposSel = '<select id="f-tipoContable" class="'+(S.errores.tipoContable?'bad':'')+'"><option value="">— elige —</option>'+
     TIPOS.map(function(t){ return opt(t.c, f.tipoContable, t.c); }).join('')+'</select>';
   var tipoAyuda = f.tipoContable && TIPO_IX[f.tipoContable]
-    ? 'Ej.: '+esc(TIPO_IX[f.tipoContable].ej)+'. Vida útil <b>'+TIPO_IX[f.tipoContable].vida+' años</b>.'
-    : 'De aquí salen solas la vida útil, la depreciación, el tipo para el seguro y la letra final del código.';
+    ? 'Ej.: '+esc(TIPO_IX[f.tipoContable].ej)+'.'
+    : 'De aquí sale la última letra del código y la vida útil.';
 
   var proveedores=[], ubicaciones=[], descripciones=[], marcas=[];
   S.bienes.forEach(function(b){
     proveedores.push(b.proveedor); descripciones.push(b.descripcion); marcas.push(b.marca);
     if(!f.sigla || b.sigla===f.sigla) ubicaciones.push(b.ubicacion);
   });
+  var abrirMas = S.masAbierto || CAMPOS_MAS.some(function(k){ return S.errores[k]; });
 
-  var alertaHoja = c.valor>0
-    ? '<div class="note '+(c.hoja==='Activos'?'':'warn')+'" style="margin:0">'+
-        '<b>'+(c.hoja==='Activos'?'Activo fijo':'Bien de control')+'.</b> '+
-        (c.hoja==='Activos'
-          ? 'Vale '+money(c.valor)+', o sea $500 o más: va a la hoja <b>Activos</b> y se deprecia.'
-          : 'Vale '+money(c.valor)+', menos de $500: va a la hoja <b>Bienes control</b>. Igual se le hace seguimiento, pero no entra en la depreciación contable.')+
-      '</div>'
-    : '';
+  var esencial =
+    '<div class="panel">'+
+      avisoPrecarga()+
+      '<div class="ptitle">Lo esencial</div>'+
+      '<p class="psub">Con esto ya se puede registrar. El código, la clase y la depreciación salen solos.</p>'+
+      '<div class="grid">'+
+        (eligeArea?'<div class="fld s12">'+campo('sigla','Área protegida', areasSel, true)+'</div>':'')+
+        '<div class="fld">'+campo('descripcion','¿Qué es?',
+          inp('descripcion','list="dl-desc" placeholder="COMPUTADOR PORTÁTIL" autocomplete="off"')+datalist('dl-desc', descripciones), true)+'</div>'+
+        '<div class="fld">'+campo('tipoContable','Tipo de bien', tiposSel, true, tipoAyuda)+'</div>'+
+        campoOtro('tipoContableOtro', f.tipoContable, f.tipoContableOtro, 'Ej.: HERRAMIENTA MENOR')+
+        '<div class="fld s4">'+campo('valor','Valor con IVA', inp('valor','type="text" inputmode="decimal" placeholder="1265.60"','num'), true)+'</div>'+
+        '<div class="fld s4">'+campo('fechaCompra','Fecha de compra', inp('fechaCompra','type="date" max="'+todayISO()+'"'), true)+'</div>'+
+        '<div class="fld s4">'+campo('factura','N.º de factura', inp('factura','placeholder="001-100-000000158"'), true, 'O el n.º del acta de donación.')+'</div>'+
+        '<div class="fld">'+campo('proveedor','Proveedor', inp('proveedor','list="dl-prov" autocomplete="off"')+datalist('dl-prov',proveedores), true)+'</div>'+
+        '<div class="fld">'+campo('serie','N.º de serie', inp('serie','placeholder="Si no tiene, S/N"'), false, 'Con esto se reconoce el bien en la revisión física.')+'</div>'+
+      '</div>'+
+      '<div class="subt">Quién lo tiene y dónde</div>'+
+      '<div class="grid">'+
+        '<div class="fld s4">'+campo('cedula','Cédula del custodio', inp('cedula','inputmode="numeric" maxlength="10" placeholder="1714505904"'), false,
+          'Si ya custodia otro bien, el nombre se llena solo.')+'</div>'+
+        '<div class="fld s8">'+campo('custodio','Nombre del custodio',
+          inp('custodio','list="dl-cust" autocomplete="off"')+datalist('dl-cust', S.bienes.map(function(b){return b.custodio;})), true)+'</div>'+
+        '<div class="fld s12">'+campo('ubicacion','Ubicación exacta',
+          inp('ubicacion','list="dl-ubi" placeholder="Oficina administrativa, guardianía…" autocomplete="off"')+datalist('dl-ubi',ubicaciones), true)+'</div>'+
+        '<div class="fld s12">'+campo('estadoFisico','Estado físico', seg('estadoFisico', ESTADOS_FIS.map(function(e){ return [e, e.charAt(0)+e.slice(1).toLowerCase()]; })))+'</div>'+
+      '</div>'+
+    '</div>';
 
-  return ''+
-  '<div class="panel">'+
-    avisoArea+
-    '<div class="ptitle">Un bien nuevo, en un minuto</div>'+
-    '<p class="psub">La matriz nacional tiene 44 columnas. Aquí llenas <b>12</b>: el resto '+
-      '—código, hoja, vida útil, depreciación, datos de la póliza, estado de la garantía— se calcula solo '+
-      'y se ve abajo antes de enviar.</p>'+
+  var mas =
+    '<details class="mas" id="mas"'+(abrirMas?' open':'')+'>'+
+      '<summary>Más datos <span class="s">detalle, enlaces, seguro y garantía, si los tienes a mano</span>'+IC.abajo+'</summary>'+
+      '<div class="panel">'+
+        '<div class="subt">El bien</div>'+
+        '<div class="grid">'+
+          '<div class="fld s12">'+campo('detalle','Detalle',
+            '<textarea id="f-detalle" placeholder="Laptop DELL INSPIRON 3511, Core i5, 16 GB RAM, SSD 512 GB">'+esc(f.detalle)+'</textarea>',
+            false, 'Características y color: lo que sirva para reconocerlo.')+'</div>'+
+          '<div class="fld s4">'+campo('marca','Marca', inp('marca','list="dl-marca" autocomplete="off"')+datalist('dl-marca',marcas))+'</div>'+
+          '<div class="fld s4">'+campo('modelo','Modelo', inp('modelo'))+'</div>'+
+          '<div class="fld s4">'+campo('cantidad','Cantidad', inp('cantidad','type="number" min="1" step="1"'), false, 'Solo si son idénticos y van juntos.')+'</div>'+
+        '</div>'+
+        '<div class="subt">La compra</div>'+
+        '<div class="grid">'+
+          '<div class="fld s4">'+campo('donante','Donante','<select id="f-donante">'+DONANTES.map(function(d){return opt(d,f.donante);}).join('')+'</select>')+'</div>'+
+          campoOtro('donanteOtro', f.donante, f.donanteOtro, 'Ej.: GEF')+
+          '<div class="fld s4">'+campo('ruc','RUC del proveedor', inp('ruc','inputmode="numeric" placeholder="1713435038001"'))+'</div>'+
+          '<div class="fld s4">'+campo('institucion','Institución','<select id="f-institucion">'+INSTITUCIONES.map(function(i){return opt(i,f.institucion);}).join('')+'</select>')+'</div>'+
+          campoOtro('institucionOtro', f.institucion, f.institucionOtro, 'Ej.: GAD MUNICIPAL')+
+        '</div>'+
+        '<div class="subt">Enlaces de SharePoint</div>'+
+        '<div class="grid">'+
+          '<div class="fld s4">'+campo('facturaLink','Factura (PDF)', inp('facturaLink','type="url" placeholder="https://…"'))+'</div>'+
+          '<div class="fld s4">'+campo('acta','Acta de entrega', inp('acta','type="url" placeholder="https://…"'))+'</div>'+
+          '<div class="fld s4">'+campo('foto','Foto con la etiqueta', inp('foto','type="url" placeholder="https://…"'))+'</div>'+
+        '</div>'+
+        '<p class="psub" style="margin:8px 0 0">Si aún no los tienes, déjalos vacíos: la administradora de bienes los pedirá.</p>'+
+        '<div class="subt">Seguro y garantía</div>'+
+        '<div class="grid">'+
+          '<div class="fld">'+campo('asegurado','¿Va al seguro?', seg('asegurado',[['SI','Sí'],['NO','No']]), false,
+            f.asegurado==='SI'
+              ? (f.polizaOtra
+                  ? 'Con otra póliza. <a href="#" id="polizavolver">Volver a la vigente</a>.'
+                  : 'Póliza '+esc(pz.nro)+' de '+esc(pz.aseguradora)+', hasta el '+fdate(pz.fin)+'. <a href="#" id="polizaotra">¿Cambió? Usar otra</a>.')
+              : 'Quedará como no asegurado y saldrá en las alertas.')+'</div>'+
+          '<div class="fld">'+campo('garantia','¿Tiene garantía técnica?', seg('garantia',[['SI','Sí'],['NO','No'],['N/A','No aplica']]))+'</div>'+
+          (f.asegurado==='SI' && f.polizaOtra
+            ? '<div class="fld s3">'+campo('polizaAseguradora','Aseguradora', inp('polizaAseguradora','placeholder="'+esc(POLIZA.aseguradora)+'"'))+'</div>'+
+              '<div class="fld s3">'+campo('polizaNro','N.º de póliza', inp('polizaNro','placeholder="'+esc(POLIZA.nro)+'"'))+'</div>'+
+              '<div class="fld s3">'+campo('polizaInicio','Inicio de vigencia','<input id="f-polizaInicio" type="date" value="'+esc(f.polizaInicio||POLIZA.inicio)+'">')+'</div>'+
+              '<div class="fld s3">'+campo('polizaFin','Fin de vigencia','<input id="f-polizaFin" type="date" value="'+esc(f.polizaFin||POLIZA.fin)+'">')+'</div>'
+            : '')+
+          (f.garantia==='SI'
+            ? '<div class="fld">'+campo('inicioGarantia','Inicio de la garantía','<input id="f-inicioGarantia" type="date" value="'+esc(f.inicioGarantia||f.fechaCompra)+'">')+'</div>'+
+              '<div class="fld">'+campo('finGarantia','Fin de la garantía', inp('finGarantia','type="date"'), true)+'</div>'
+            : '')+
+          '<div class="fld s12">'+campo('observaciones','Observaciones','<textarea id="f-observaciones" placeholder="Algo que la administradora de bienes deba saber">'+esc(f.observaciones)+'</textarea>')+'</div>'+
+        '</div>'+
+      '</div>'+
+    '</details>';
 
-    '<div class="secline"><span class="n">1</span><span class="t">Qué compraste</span><span class="l"></span></div>'+
-    '<div class="grid">'+
-      '<div class="fld s4">'+campo('sigla','Área protegida', areasSel, true)+'</div>'+
-      '<div class="fld s4">'+campo('descripcion','¿Qué es?',
-        '<input id="f-descripcion" list="dl-desc" value="'+esc(f.descripcion)+'" placeholder="COMPUTADOR PORTÁTIL" class="'+(S.errores.descripcion?'bad':'')+'">'+
-        datalist('dl-desc', descripciones), true, 'El nombre corto y genérico del bien.')+'</div>'+
-      '<div class="fld s4">'+campo('tipoContable','Tipo de bien', tiposSel, true, tipoAyuda)+'</div>'+
-      campoOtro('tipoContableOtro', f.tipoContable, f.tipoContableOtro, 'Ej.: HERRAMIENTA MENOR')+
-      '<div class="fld s12">'+campo('detalle','Detalle',
-        '<textarea id="f-detalle" placeholder="Laptop DELL INSPIRON 3511, Core i5, 16 GB RAM, SSD 512 GB">'+esc(f.detalle)+'</textarea>',
-        false, 'Marca, características, color: lo que sirva para reconocerlo en una revisión física.')+'</div>'+
-      '<div class="fld s3">'+campo('marca','Marca','<input id="f-marca" list="dl-marca" value="'+esc(f.marca)+'">'+datalist('dl-marca',marcas))+'</div>'+
-      '<div class="fld s3">'+campo('modelo','Modelo','<input id="f-modelo" value="'+esc(f.modelo)+'">')+'</div>'+
-      '<div class="fld s3">'+campo('serie','N.º de serie','<input id="f-serie" value="'+esc(f.serie)+'" placeholder="Si no tiene, escribe S/N">')+'</div>'+
-      '<div class="fld s3">'+campo('cantidad','Cantidad','<input id="f-cantidad" type="number" min="1" step="1" value="'+esc(f.cantidad)+'">',false,'Un registro por bien. Solo sube esto si son idénticos y van juntos.')+'</div>'+
-    '</div>'+
-
-    '<div class="secline"><span class="n">2</span><span class="t">Cómo se compró</span><span class="l"></span></div>'+
-    '<div class="grid">'+
-      '<div class="fld s3">'+campo('valor','Valor con IVA',
-        '<input id="f-valor" type="text" inputmode="decimal" value="'+esc(f.valor)+'" placeholder="1265.60" class="'+(S.errores.valor?'bad':'')+'">', true)+'</div>'+
-      '<div class="fld s3">'+campo('fechaCompra','Fecha de compra',
-        '<input id="f-fechaCompra" type="date" max="'+todayISO()+'" value="'+esc(f.fechaCompra)+'" class="'+(S.errores.fechaCompra?'bad':'')+'">', true)+'</div>'+
-      '<div class="fld s3">'+campo('donante','Donante','<select id="f-donante">'+DONANTES.map(function(d){return opt(d,f.donante);}).join('')+'</select>')+'</div>'+
-      campoOtro('donanteOtro', f.donante, f.donanteOtro, 'Ej.: GEF')+
-      '<div class="fld s3">'+campo('factura','N.º de factura',
-        '<input id="f-factura" value="'+esc(f.factura)+'" placeholder="001-100-000000158" class="'+(S.errores.factura?'bad':'')+'">', true,
-        'O el número del acta de donación.')+'</div>'+
-      '<div class="fld s12">'+(c.valor>0?alertaHoja:'')+'</div>'+
-      '<div class="fld">'+campo('proveedor','Proveedor',
-        '<input id="f-proveedor" list="dl-prov" value="'+esc(f.proveedor)+'" class="'+(S.errores.proveedor?'bad':'')+'">'+datalist('dl-prov',proveedores), true)+'</div>'+
-      '<div class="fld">'+campo('ruc','RUC del proveedor',
-        '<input id="f-ruc" inputmode="numeric" value="'+esc(f.ruc)+'" placeholder="1713435038001" class="'+(S.errores.ruc?'bad':'')+'">')+'</div>'+
-      '<div class="fld s12">'+campo('facturaLink','Enlace a la factura digital',
-        '<input id="f-facturaLink" type="url" value="'+esc(f.facturaLink)+'" placeholder="https://fiasec-my.sharepoint.com/…">',
-        false,'Pega el enlace de SharePoint del PDF. Si aún no lo tienes, déjalo vacío y la administradora lo pedirá.')+'</div>'+
-    '</div>'+
-
-    '<div class="secline"><span class="n">3</span><span class="t">Quién lo tiene y dónde</span><span class="l"></span></div>'+
-    '<div class="grid">'+
-      '<div class="fld s4">'+campo('cedula','Cédula del custodio',
-        '<input id="f-cedula" inputmode="numeric" maxlength="10" value="'+esc(f.cedula)+'" placeholder="1714505904" class="'+(S.errores.cedula?'bad':'')+'">',
-        false,'Al escribirla completa se llena el nombre si ya es custodio de otro bien.')+'</div>'+
-      '<div class="fld s4">'+campo('custodio','Nombre del custodio',
-        '<input id="f-custodio" list="dl-cust" value="'+esc(f.custodio)+'" class="'+(S.errores.custodio?'bad':'')+'">'+
-        datalist('dl-cust', S.bienes.map(function(b){return b.custodio;})), true)+'</div>'+
-      '<div class="fld s4">'+campo('institucion','Institución','<select id="f-institucion">'+INSTITUCIONES.map(function(i){return opt(i,f.institucion);}).join('')+'</select>')+'</div>'+
-      campoOtro('institucionOtro', f.institucion, f.institucionOtro, 'Ej.: GAD MUNICIPAL')+
-      '<div class="fld">'+campo('ubicacion','Ubicación exacta',
-        '<input id="f-ubicacion" list="dl-ubi" value="'+esc(f.ubicacion)+'" placeholder="Oficina administrativa / Guardianía…" class="'+(S.errores.ubicacion?'bad':'')+'">'+datalist('dl-ubi',ubicaciones), true,
-        'Dónde está físicamente. Las opciones son las que ya usa tu área.')+'</div>'+
-      '<div class="fld">'+campo('estadoFisico','Estado físico','<select id="f-estadoFisico">'+ESTADOS_FIS.map(function(e){return opt(e,f.estadoFisico);}).join('')+'</select>')+'</div>'+
-      '<div class="fld">'+campo('acta','Enlace al acta de entrega-recepción',
-        '<input id="f-acta" type="url" value="'+esc(f.acta)+'" placeholder="https://fiasec-my.sharepoint.com/…">')+'</div>'+
-      '<div class="fld">'+campo('foto','Enlace a la fotografía del bien',
-        '<input id="f-foto" type="url" value="'+esc(f.foto)+'" placeholder="https://fiasec-my.sharepoint.com/…">',
-        false,'Una foto donde se vea el bien y su etiqueta de código.')+'</div>'+
-    '</div>'+
-
-    '<div class="secline"><span class="n">4</span><span class="t">Seguro y garantía</span><span class="l"></span></div>'+
-    '<div class="grid">'+
-      '<div class="fld s3">'+campo('asegurado','¿Va al seguro?',
-        '<select id="f-asegurado">'+opt('SI',f.asegurado,'Sí')+opt('NO',f.asegurado,'No')+'</select>', false,
-        f.asegurado==='SI'
-          ? (f.polizaOtra
-              ? 'Vas a guardar una póliza distinta a la vigente. <a href="#" id="polizavolver">Volver a la vigente</a>.'
-              : 'Entra a la póliza '+esc(pz.nro)+' de '+esc(pz.aseguradora)+', vigente hasta el '+fdate(pz.fin)+'. '+
-                '<a href="#" id="polizaotra">¿Cambió la aseguradora? Usar otra</a>.')
-          : 'Quedará marcado como no asegurado y saldrá en las alertas.')+'</div>'+
-      (f.asegurado==='SI' && f.polizaOtra
-        ? '<div class="fld s3">'+campo('polizaAseguradora','Aseguradora',
-            '<input id="f-polizaAseguradora" value="'+esc(f.polizaAseguradora)+'" placeholder="'+esc(POLIZA.aseguradora)+'">')+'</div>'+
-          '<div class="fld s3">'+campo('polizaNro','N.º de póliza',
-            '<input id="f-polizaNro" value="'+esc(f.polizaNro)+'" placeholder="'+esc(POLIZA.nro)+'">')+'</div>'+
-          '<div class="fld s3">'+campo('polizaInicio','Inicio de vigencia',
-            '<input id="f-polizaInicio" type="date" value="'+esc(f.polizaInicio||POLIZA.inicio)+'">')+'</div>'+
-          '<div class="fld s3">'+campo('polizaFin','Fin de vigencia',
-            '<input id="f-polizaFin" type="date" value="'+esc(f.polizaFin||POLIZA.fin)+'">')+'</div>'
-        : '')+
-      '<div class="fld s3">'+campo('garantia','¿Tiene garantía técnica?',
-        '<select id="f-garantia">'+opt('SI',f.garantia,'Sí')+opt('NO',f.garantia,'No')+opt('N/A',f.garantia,'No aplica')+'</select>')+'</div>'+
-      (f.garantia==='SI'
-        ? '<div class="fld s3">'+campo('inicioGarantia','Inicio de la garantía','<input id="f-inicioGarantia" type="date" value="'+esc(f.inicioGarantia||f.fechaCompra)+'">')+'</div>'+
-          '<div class="fld s3">'+campo('finGarantia','Fin de la garantía','<input id="f-finGarantia" type="date" value="'+esc(f.finGarantia)+'" class="'+(S.errores.finGarantia?'bad':'')+'">', true)+'</div>'
-        : '<div class="fld s6"></div>')+
-      '<div class="fld s12">'+campo('observaciones','Observaciones','<textarea id="f-observaciones" placeholder="Algo que la administradora de bienes deba saber">'+esc(f.observaciones)+'</textarea>')+'</div>'+
-    '</div>'+
-
-    tarjetaAutomatica(c)+
-
-    '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:18px">'+
-      '<button class="btn big" id="btn-enviar">Enviar a la matriz</button>'+
-      '<button class="btn line" id="btn-limpiar">Limpiar</button>'+
-      (FLOW_BIENES_URL?'':'<span style="align-self:center;font-size:12px;color:var(--muted)">El envío automático aún no está configurado: por ahora se descarga el registro.</span>')+
-    '</div>'+
-  '</div>';
+  return '<div class="reg"><div>'+esencial+mas+'</div><div class="resumen">'+tarjetaAutomatica(c)+'</div></div>';
 }
 
+function textoFaltan(){ var n=Object.keys(S.errores).length; return n ? 'Falta'+(n>1?'n '+n+' datos':' 1 dato')+': están marcados en rojo.' : ''; }
+// Lo que se corrige deja de marcarse y de contarse en el momento, sin esperar a «Registrar».
+function corregido(k){
+  if(!S.errores[k]) return;
+  delete S.errores[k];
+  var el=$('#f-'+k); if(el) el.classList.remove('bad');
+  var x=$('#faltan'); if(x) x.textContent=textoFaltan();
+}
+// Lo que sale solo, siempre a la vista: el código primero, que es lo que va en la etiqueta.
 function tarjetaAutomatica(c){
-  var d=c.dep, f=S.form, pz=polizaActual(f);
-  var it=function(k,v,cls){ return '<div class="ai"><div class="k">'+esc(k)+'</div><div class="v '+(cls||'')+'">'+v+'</div></div>'; };
-  var codigoHtml = c.codigo
-    ? '<span class="mono" style="'+(c.codigoOcupado?'color:var(--red)':'')+'">'+esc(c.codigo)+'</span>'+
-      (c.codigoOcupado?'<div style="color:var(--red);font-weight:700;font-size:11.5px;margin-top:3px">⚠ Ese código ya existe en la matriz — elige otro.</div>':'')
-    : '<span class="v mut" style="font-size:12.5px">falta área o tipo</span>';
-  return '<div class="auto" style="margin-top:20px">'+
-    '<h4>Lo que la herramienta llena por ti</h4>'+
-    '<p class="s">Estas 32 columnas de la matriz no se escriben: se calculan con lo de arriba. '+
-      'La depreciación queda con corte de <b>hoy ('+fdate(todayISO())+')</b> y el panel la vuelve a calcular cada vez que se abre, '+
-      'así que nunca más quedan filas cerradas a fechas distintas.</p>'+
-    '<div class="autogrid">'+
-      it('Código del bien', codigoHtml, 'big')+
-      // Sin valor no se puede decir la hoja: $0 caería en «Bienes control» y
-      // parecería una respuesta cuando en realidad todavía no hay dato.
-      it('Hoja de la matriz', c.valor>0 ? esc(c.hoja) : '<span class="mut">—</span>')+
-      it('Tipo para el seguro', c.tipoSeguros?esc(c.tipoSeguros):'<span class="mut">—</span>')+
-      it('Vida útil', c.vida?c.vida+' años':'<span class="mut">—</span>')+
-      it('Proyecto','FAP')+
-      it('Depreciación anual', d?money(d.anual):'<span class="mut">—</span>')+
-      it('Depreciación mensual', d?money(d.mensual):'<span class="mut">—</span>')+
-      it('Depreciación acumulada', d?money(d.acumulada):'<span class="mut">—</span>')+
-      it('Valor en libros hoy', d?money(d.residual):'<span class="mut">—</span>')+
-      it('Estado de la garantía', esc(c.estadoGarantia))+
-      it('Aseguradora', f.asegurado==='SI'?esc(pz.aseguradora):'N/A')+
-      it('Póliza', f.asegurado==='SI'?esc(pz.nro)+' · hasta '+fdate(pz.fin):'N/A')+
+  var d=c.dep, f=S.form;
+  var li=function(k,v){ return '<li><span>'+esc(k)+'</span><span>'+v+'</span></li>'; };
+  var codigo = c.codigo
+    ? '<div class="codigo'+(c.codigoOcupado?' mal':'')+'">'+esc(c.codigo)+'</div>'+
+      (c.codigoOcupado?'<div class="falta" style="color:var(--red)">Ese código ya existe en la matriz: elige otro.</div>':'')
+    : '<div class="codigo mut" style="font-size:15px;font-family:inherit">'+(c.sigla?'Elige el tipo de bien':'Elige el área y el tipo')+'</div>';
+  var nota = f.codigoManual
+      ? 'Escrito a mano. '+(c.codigoAutomaticoPosible?'<a href="#" id="codauto">Volver al automático</a>':'')
+      : c.codigoAutomatico
+        ? (S.bienes.length ? 'El siguiente libre del área. ' : '<b style="color:var(--amber-t)">Propuesta</b>: confírmalo contra la matriz. ')+'<a href="#" id="codman">Poner otro</a>'
+        : '<a href="#" id="codman">Escribirlo a mano</a>';
+  var clase = c.valor>0
+    ? '<div class="clase'+(c.hoja==='Activos'?'':' ctrl')+'"><div><b>'+(c.hoja==='Activos'?'Activo fijo':'Bien de control')+'.</b> '+
+        (c.hoja==='Activos'?'Vale $500 o más: se deprecia.':'Vale menos de $500: se controla, sin depreciación contable.')+'</div></div>'
+    : '';
+  return '<div class="panel">'+
+    '<div class="psub" style="margin:0 0 4px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;font-size:11px">Código del bien</div>'+
+    codigo+
+    '<div style="font-size:12px;color:var(--muted);margin-top:4px">'+nota+'</div>'+
+    clase+
+    '<ul class="rlist">'+
+      li('Área', c.sigla?esc(c.sigla):'<span class="mut">—</span>')+
+      li('Vida útil', c.vida?c.vida+' años':'<span class="mut">—</span>')+
+      (c.hoja==='Activos' ? li('Depreciación mensual', d?money(d.mensual):'<span class="mut">—</span>')+li('Valor en libros hoy', d?money(d.residual):'<span class="mut">—</span>') : '')+
+      li('Seguro', f.asegurado==='SI'?esc(polizaActual(f).aseguradora):'No')+
+      li('Garantía', esc(c.estadoGarantia))+
+    '</ul>'+
+    '<div class="acciones">'+
+      '<div class="falta" id="faltan">'+textoFaltan()+'</div>'+
+      '<button class="btn big" id="btn-enviar"'+(S.sb?'':' disabled')+'>Registrar el bien</button>'+
+      '<button class="btn line sm" id="btn-limpiar">Empezar de nuevo</button>'+
+      (S.sb?'':'<span style="font-size:12px;color:var(--muted)">Para registrar hay que entrar con la cuenta del FIAS.</span>')+
     '</div>'+
-    (f.codigoManual
-      ? '<div style="margin-top:12px;font-size:11.5px;color:var(--muted)">Código escrito a mano. '+
-        (c.codigoAutomaticoPosible?'<a href="#" id="codauto">Volver al automático</a>.':'')+'</div>'
-      : (c.codigoAutomatico
-        // Con la lista real de bienes cargada (sesión con el flujo de
-        // consulta, o matriz .xlsx abierta a mano) el número es confiable.
-        // Sin ella (modo formulario, mientras IT aprueba el permiso) es
-        // solo una propuesta a partir de nada — se avisa para que se
-        // revise contra la matriz antes de darlo por bueno.
-        ? '<div style="margin-top:12px;font-size:11.5px;color:var(--muted)">'+
-          (S.bienes.length
-            ? 'El código es el siguiente libre de tu área. '
-            : '<b style="color:var(--amber)">Es una propuesta</b> — no tenemos la lista completa de bienes cargada, así que confírmalo contra la matriz antes de guardar. ')+
-          '<a href="#" id="codman">Poner otro a mano</a>.</div>'
-        : '<div style="margin-top:12px;font-size:11.5px;color:var(--muted)">'+
-          '<a href="#" id="codman">Escribir el código a mano</a> (opcional — si no, lo asigna la administradora).</div>'))+
-    '<div style="margin-top:8px;font-size:11px;color:var(--muted)">'+
-      '<b>Qué significa la última letra del código:</b> '+esc(LEYENDA_SUFIJOS)+'.</div>'+
   '</div>';
 }
 
 /* ---------- vista: listado de bienes ---------- */
+function variasAreas(){ return S.rol==='cata' || S.siglas.length>1; }
 function bienesFiltrados(){
   var f=S.filtro, q=norm(f.q);
   return S.bienes.filter(function(b){
     if(f.area && b.sigla!==f.area) return false;
     if(f.hoja && b.hoja!==f.hoja) return false;
-    if(f.alerta && !alertasDe(b).some(function(a){return a.k===f.alerta;})) return false;
+    if(f.alerta==='completar'){ if(!porCompletar(b)) return false; }
+    else if(f.alerta && !alertasDe(b).some(function(a){return a.k===f.alerta;})) return false;
     if(!q) return true;
     return (norm(b.codigo)+' '+norm(b.descripcion)+' '+norm(b.detalle)+' '+norm(b.serie)+' '+
             norm(b.custodio)+' '+norm(b.ubicacion)+' '+norm(b.marca)+' '+norm(b.proveedor)).indexOf(q)>=0;
   });
 }
+// Lo que le toca a la AC resolver. La foto y el acta que faltan son casi toda la matriz:
+// se dicen en una línea tranquila, no en dos etiquetas de color por fila.
+var DOCS={sinfoto:'foto', sinacta:'acta'};
+var NO_ES_PENDIENTE={agotada:1, baja:1, nuevo:1};
+// Lo que pide atención de verdad (custodio, seguro, código repetido…); foto y acta van aparte.
+function porCompletar(b){ return alertasDe(b).some(function(a){ return !NO_ES_PENDIENTE[a.k] && !DOCS[a.k]; }); }
+function estadoCorto(b){
+  var al=alertasDe(b).filter(function(a){ return a.k!=='agotada'; });
+  var docs=al.filter(function(a){ return DOCS[a.k]; }).map(function(a){ return DOCS[a.k]; });
+  var otras=al.filter(function(a){ return !DOCS[a.k]; });
+  otras.sort(function(x,y){ return (y.cls==='b-r')-(x.cls==='b-r'); });
+  var h='';
+  if(otras.length) h+='<span class="badge '+otras[0].cls+'">'+esc(otras[0].t)+'</span>'+
+    (otras.length>1?' <span class="badge b-d" title="'+esc(otras.slice(1).map(function(a){return a.t;}).join(' · '))+'">+'+(otras.length-1)+'</span>':'');
+  if(docs.length) h+=(h?' ':'')+'<span class="falta">Falta '+docs.join(' y ')+'</span>';
+  return h || '<span class="aldia">Al día</span>';
+}
 function filaBien(b){
-  var al=alertasDe(b).filter(function(a){return a.k!=='agotada';});
-  return '<tr data-cod="'+esc(b.codigo)+'">'+
-    '<td><div style="font-weight:700" class="mono">'+esc(b.codigo||'—')+'</div>'+
-      '<div style="font-size:11.5px;color:var(--muted)">'+esc(trunc(b.descripcion,44))+'</div></td>'+
-    (S.rol==='cata'?'<td>'+esc(b.sigla)+'</td>':'')+
-    '<td>'+esc(trunc(b.custodio||'—',26))+'<div style="font-size:11.5px;color:var(--muted)">'+esc(trunc(b.ubicacion||'',30))+'</div></td>'+
-    '<td class="num">'+money(b.valor)+'</td>'+
-    '<td class="num">'+money(b.dep.residual)+'</td>'+
-    '<td>'+fdate(b.fechaCompra)+'</td>'+
-    '<td><span class="badge '+(b.hoja==='Activos'?'b-n':'b-d')+'">'+(b.hoja==='Activos'?'Activo':'Control')+'</span></td>'+
-    '<td>'+(al.length? al.slice(0,2).map(function(a){return '<span class="badge '+a.cls+'">'+esc(a.t)+'</span>';}).join(' ')+
-      (al.length>2?' <span class="badge b-d">+'+(al.length-2)+'</span>':'') : '<span class="badge b-g">Al día</span>')+'</td>'+
+  return '<tr data-cod="'+esc(b.codigo)+'" tabindex="0">'+
+    '<td class="c-cod"><div style="font-weight:700" class="mono">'+esc(b.codigo||'—')+'</div>'+
+      '<div style="font-size:12.5px">'+esc(trunc(b.descripcion,44))+'</div></td>'+
+    (variasAreas()?'<td class="c-hide">'+esc(b.sigla)+'</td>':'')+
+    '<td class="c-cust">'+esc(trunc(b.custodio||'Sin custodio',26))+'<div style="font-size:12px;color:var(--muted)">'+esc(trunc(b.ubicacion||'',30))+'</div></td>'+
+    '<td class="num c-val">'+money(b.valor)+'</td>'+
+    '<td class="num c-hide">'+(b.hoja==='Activos'?money(b.dep.residual):'<span class="mut">—</span>')+'</td>'+
+    '<td class="c-est">'+estadoCorto(b)+'</td>'+
   '</tr>';
 }
 // El vacío tiene dos causas muy distintas —no hay nada, o hay un filtro puesto—
@@ -1520,57 +1523,67 @@ function filaBien(b){
 function filaVacia(){
   var f=S.filtro, puestos=[];
   if(f.q) puestos.push('la búsqueda «'+esc(f.q)+'»');
-  if(f.alerta) puestos.push('el filtro «'+esc(nombreAlerta(f.alerta))+'»');
+  if(f.alerta) puestos.push('«'+esc(nombreAlerta(f.alerta))+'»');
   if(f.area) puestos.push('el área '+esc(f.area));
   if(f.hoja) puestos.push('«'+esc(f.hoja)+'»');
-  return '<tr><td colspan="8" class="empty">'+
+  return '<tr><td colspan="6" class="empty">'+
     (puestos.length ? 'Ningún bien cumple '+puestos.join(' y ')+'.' : 'Todavía no hay bienes registrados.')+
     '</td></tr>';
 }
 // Nombre legible de cada filtro de alerta, para poder mostrarlo y quitarlo.
 function nombreAlerta(k){
+  if(k==='completar') return 'Requieren atención';
   var g=GRUPOS_ALERTA.filter(function(x){return x.k===k;})[0];
   return g?g.t:k;
 }
 function vistaBienes(){
   var lista=bienesFiltrados();
   if(!S.bienes.length) return sinDatos();
-  var areasConBienes={}; S.bienes.forEach(function(b){ areasConBienes[b.sigla]=1; });
-  // Los filtros activos se ven y se quitan de a uno: si no, uno se queda puesto
-  // sin que se note y la lista aparece vacía sin explicación.
+  var f=S.filtro, areasConBienes={}, total=0, nAct=0, nComp=0;
+  S.bienes.forEach(function(b){ areasConBienes[b.sigla]=1; total+=Number(b.valor)||0; if(b.hoja==='Activos') nAct++; if(porCompletar(b)) nComp++; });
+  var donde = S.rol==='cata' ? 'en toda la matriz' : (S.siglas.length>1 ? 'en '+S.siglas.join(' y ') : 'en '+areaNombre(S.sigla));
+  // Las cifras son también los filtros: un toque y la lista muestra eso.
+  var cifra=function(id,n,l,on,cls){ return '<button class="cifra'+(on?' on':'')+(cls?' '+cls:'')+'" data-cifra="'+id+'" aria-pressed="'+!!on+'"><div class="n">'+n+'</div><div class="l">'+l+'</div></button>'; };
+  var sinFiltro=!f.hoja && !f.alerta;
   var chips=[];
-  if(S.filtro.alerta) chips.push('<button class="chip on" data-quita="alerta">'+esc(nombreAlerta(S.filtro.alerta))+' ✕</button>');
-  if(S.filtro.area)   chips.push('<button class="chip on" data-quita="area">'+esc(S.filtro.area)+' ✕</button>');
-  if(S.filtro.hoja)   chips.push('<button class="chip on" data-quita="hoja">'+esc(S.filtro.hoja)+' ✕</button>');
+  if(f.alerta && f.alerta!=='completar') chips.push('<button class="chip on" data-quita="alerta">'+esc(nombreAlerta(f.alerta))+' ✕</button>');
+  if(f.area && !variasAreas()) chips.push('<button class="chip on" data-quita="area">'+esc(f.area)+' ✕</button>');
   return ''+
+  '<div class="encab">'+
+    '<div class="sub">'+S.bienes.length+' bienes '+esc(donde)+' · valor de compra '+money0(total)+'</div>'+
+    '<button class="btn" data-v2="registrar">'+IC.mas+'Registrar un bien</button>'+
+  '</div>'+
+  '<div class="cifras">'+
+    cifra('todos', S.bienes.length, 'Todos', sinFiltro)+
+    cifra('activos', nAct, 'Activos fijos', f.hoja==='Activos')+
+    cifra('control', S.bienes.length-nAct, 'Bienes de control', f.hoja==='Bienes control')+
+    cifra('completar', nComp, 'Requieren atención', f.alerta==='completar', nComp?'aviso':'')+
+  '</div>'+
   (chips.length?'<div class="chips" style="margin-bottom:13px">'+chips.join('')+'</div>':'')+
   '<div class="toolbar">'+
-    '<div class="search"><input id="q" placeholder="Buscar por código, descripción, serie, custodio, ubicación…" value="'+esc(S.filtro.q)+'"></div>'+
-    (S.rol==='cata'
-      ? '<select class="f" id="fArea"><option value="">Todas las áreas</option>'+
-        AREAS.filter(function(a){return areasConBienes[a.s];}).map(function(a){return opt(a.s,S.filtro.area,a.s+' · '+trunc(a.n,34));}).join('')+'</select>'
+    '<div class="search"><input id="q" type="search" placeholder="Buscar por código, bien, serie, custodio o ubicación" value="'+esc(f.q)+'" aria-label="Buscar"></div>'+
+    (variasAreas()
+      ? '<select class="f" id="fArea" aria-label="Área"><option value="">Todas las áreas</option>'+
+        AREAS.filter(function(a){return areasConBienes[a.s];}).map(function(a){return opt(a.s,f.area,a.s+' · '+trunc(a.n,34));}).join('')+'</select>'
       : '')+
-    '<select class="f" id="fHoja">'+opt('',S.filtro.hoja,'Activos y bienes de control')+opt('Activos',S.filtro.hoja,'Solo activos fijos')+opt('Bienes control',S.filtro.hoja,'Solo bienes de control')+'</select>'+
-    '<button class="btn line sm" id="csv">Exportar CSV</button>'+
+    '<button class="btn line sm" id="csv">Descargar CSV</button>'+
   '</div>'+
   '<div class="tablewrap">'+
     '<table class="list"><thead><tr>'+
-      '<th>Código y bien</th>'+(S.rol==='cata'?'<th>Área</th>':'')+'<th>Custodio y ubicación</th>'+
-      '<th style="text-align:right">Valor</th><th style="text-align:right">En libros hoy</th>'+
-      '<th>Compra</th><th>Clase</th><th>Estado</th>'+
+      '<th>Código y bien</th>'+(variasAreas()?'<th>Área</th>':'')+'<th>Custodio y ubicación</th>'+
+      '<th style="text-align:right">Valor</th><th style="text-align:right">En libros hoy</th><th>Qué falta</th>'+
     '</tr></thead><tbody>'+
-      (lista.length? lista.slice(0,400).map(filaBien).join('')
-        : filaVacia())+
+      (lista.length? lista.slice(0,400).map(filaBien).join('') : filaVacia())+
     '</tbody></table>'+
   '</div>'+
-  (lista.length>400?'<p class="psub" style="margin-top:10px">Se muestran los primeros 400 de '+lista.length+'. Afina la búsqueda o exporta el CSV.</p>':
-   '<p class="psub" style="margin-top:10px">'+lista.length+' bien(es). Toca una fila para ver la ficha completa.</p>');
+  '<p class="psub" style="margin-top:10px">'+(lista.length>400
+    ? 'Se muestran los primeros 400 de '+lista.length+'. Afina la búsqueda o descarga el CSV.'
+    : lista.length+' bien(es). Toca uno para ver su ficha y su código QR.')+'</p>';
 }
 function sinDatos(){
   return '<div class="panel"><div class="ptitle">No hay bienes para mostrar</div>'+
-    '<p class="psub">Si acabas de iniciar sesión y esto no cambia, probablemente tu cuenta todavía no está en la '+
-    'lista de accesos — pídele a la administradora de bienes que te agregue. Mientras tanto, el formulario '+
-    'funciona igual.</p>'+
+    '<p class="psub">'+(S.sb ? 'Tus áreas todavía no tienen bienes en la matriz, o la copia de esta mañana aún no llegó. '+
+      'El formulario funciona igual.' : 'Abre la matriz .xlsx para verlos.')+'</p>'+
     (S.rol==='cata'?botonExcel():'')+'</div>';
 }
 function botonExcel(){
@@ -1588,7 +1601,7 @@ function vistaPanel(){
   var total=b.reduce(function(a,x){return a+x.valor;},0);
   var libros=b.reduce(function(a,x){return a+x.dep.residual;},0);
   var activos=b.filter(function(x){return x.hoja==='Activos';}).length;
-  var nuevos=b.filter(esNuevo).length;
+  var nuevos=pendientesRevision();
   var conAlerta=b.filter(function(x){return alertasDe(x).some(function(a){return a.cls==='b-r'||a.cls==='b-a';});}).length;
 
   // Concentración por área, de mayor a menor valor.
@@ -1646,7 +1659,54 @@ function vistaPanel(){
 }
 
 /* ---------- vista: revisión ---------- */
+// Lo que espera a la administradora: con la base, lo registrado y aún pendiente; con la
+// matriz abierta a mano, lo que apareció desde la última foto (esNuevo).
+function pendientesRevision(){
+  return S.sb ? S.nuevos.filter(function(e){ return e._estado==='pendiente'; }).length : S.bienes.filter(esNuevo).length;
+}
+function estadoBadge(e){
+  return e._estado==='revisado' ? '<span class="badge b-g">Revisado</span>'
+       : e._estado==='corregir' ? '<span class="badge b-r">Corregir</span>'
+       : '<span class="badge b-a">Por revisar</span>';
+}
+function vistaRevisionBase(){
+  var pend=S.nuevos.filter(function(e){ return e._estado==='pendiente'; });
+  var hechos=S.nuevos.filter(function(e){ return e._estado!=='pendiente'; }).slice(0,30);
+  var fila=function(e, conBotones){
+    return '<tr><td><b class="mono">'+esc(e.codigo||'—')+'</b>'+
+        '<div style="font-size:11.5px;color:var(--muted)">'+esc(trunc(e.descripcion,44))+'</div></td>'+
+      '<td>'+esc(e._sigla)+'</td>'+
+      '<td>'+esc(trunc(e._usuario||e._correo,26))+'<div style="font-size:11.5px;color:var(--muted)">'+esc(String(e._enviado||'').slice(0,10))+'</div></td>'+
+      '<td>'+esc(trunc(e.custodio||'—',22))+'<div style="font-size:11.5px;color:var(--muted)">'+esc(trunc((e.marca||'')+' '+(e.serie||''),24))+'</div></td>'+
+      '<td class="num">'+money(e.valor)+'</td>'+
+      (conBotones
+        ? '<td style="white-space:nowrap"><button class="btn sm" data-revok="'+e._id+'">Revisado</button> '+
+            '<button class="btn line sm" data-revmal="'+e._id+'">Pedir corrección</button>'+
+            '<div class="nota-corr" id="nc-'+e._id+'" style="display:none;margin-top:6px">'+
+              '<input class="f" id="nct-'+e._id+'" placeholder="¿Qué hay que corregir?" style="width:220px"> '+
+              '<button class="btn sm" data-revenv="'+e._id+'">Enviar</button></div></td>'
+        : '<td>'+estadoBadge(e)+(e._nota?'<div style="font-size:11.5px;color:var(--muted)">'+esc(trunc(e._nota,40))+'</div>':'')+'</td>')+
+    '</tr>';
+  };
+  var cab='<thead><tr><th>Código y bien</th><th>Área</th><th>Registró</th><th>Custodio</th><th style="text-align:right">Valor</th><th></th></tr></thead>';
+  return '<div class="panel">'+
+    '<div class="ptitle">'+(pend.length?pend.length+' bien(es) registrados por revisar':'Nada pendiente')+'</div>'+
+    '<p class="psub">Lo que las administradoras registraron en el formulario. Ya está en la matriz y te llegó el correo; '+
+      'aquí lo das por revisado o le pides a la AC que corrija algo (ella lo ve en «Lo que registré»).</p>'+
+    (pend.length?'<div class="tablewrap"><table class="list">'+cab+'<tbody>'+pend.map(function(e){return fila(e,true);}).join('')+'</tbody></table></div>':'')+
+  '</div>'+
+  (hechos.length?'<div class="panel"><div class="ptitle">Revisados hace poco</div>'+
+    '<div class="tablewrap"><table class="list">'+cab+'<tbody>'+hechos.map(function(e){return fila(e,false);}).join('')+'</tbody></table></div></div>':'');
+}
+async function marcarRevision(id, estado, nota){
+  var r=await clienteSb().from('bienes_nuevos').update({estado:estado, nota:nota||null}).eq('id',id).select().single();
+  if(r.error){ toast('No se pudo guardar: '+r.error.message, 6000); return; }
+  var nuevo=nuevoDeBase(r.data);
+  S.nuevos=S.nuevos.map(function(e){ return e._id===id ? nuevo : e; });
+  render(); toast(estado==='revisado'?'Marcado como revisado.':'Se le pidió la corrección a la AC.');
+}
 function vistaRevision(){
+  if(S.sb) return vistaRevisionBase();
   if(!S.bienes.length) return sinDatos();
   var nuevos=S.bienes.filter(esNuevo);
   var revs=revisados(), revisadosHoy=Object.keys(revs).length;
@@ -1691,6 +1751,7 @@ var GRUPOS_ALERTA=[
   {k:'dupfila',   t:'El mismo bien en las dos hojas', d:'La fila está copiada en «Activos» y en «Bienes control»: sobra una, y mientras esté el bien se cuenta dos veces en el patrimonio.'},
   {k:'sinseguro', t:'Bienes sin seguro', d:'No entran en la póliza: ante un robo o daño no hay cómo reponerlos.'},
   {k:'seguro',    t:'Seguro vencido o por vencer', d:'La póliza de estos bienes se acaba en 60 días o menos.'},
+  {k:'parabaja',  t:'Para dar de baja', d:'Están en la hoja «B. para baja APs»: siguen contando hasta que se registre la baja.'},
   {k:'dup',       t:'Códigos repetidos', d:'Dos bienes distintos con el mismo código: a uno de los dos hay que cambiarle el código.'},
   {k:'hoja',      t:'En la hoja equivocada', d:'El valor no cuadra con la hoja donde está: activo fijo desde $500.'},
   {k:'sincustodio',t:'Sin custodio', d:'Nadie responde por ellos en una constatación física.'},
@@ -1737,47 +1798,88 @@ function vistaAlertas(){
 // de este archivo, así que no hay nada que este archivo pueda romper.
 function vistaAreas(){
   var conBienes={}; S.bienes.forEach(function(b){ conBienes[b.sigla]=(conBienes[b.sigla]||0)+1; });
-  var filas=AREAS.map(function(a){
-    return '<tr><td><b class="mono">'+esc(a.s)+'</b><div style="font-size:11.5px;color:var(--muted)">'+esc(a.n)+'</div></td>'+
-      '<td class="num">'+(conBienes[a.s]||0)+'</td></tr>';
-  }).join('');
+  if(!S.sb){
+    return '<div class="panel"><div class="ptitle">Quién ve qué</div>'+
+      '<p class="psub">Se administra con la sesión iniciada: entra con tu cuenta del FIAS.</p></div>';
+  }
+  var porCorreo={};
+  S.accesos.forEach(function(a){ (porCorreo[a.correo]=porCorreo[a.correo]||[]).push(a.sigla); });
+  var correos=Object.keys(porCorreo).sort();
+  var cubiertas={}; S.accesos.forEach(function(a){ cubiertas[a.sigla]=1; });
+  var sinAc=AREAS.filter(function(a){ return conBienes[a.s] && !cubiertas[a.s]; });
+  var prop=S.propuesta;
   return '<div class="panel">'+
     '<div class="ptitle">Quién ve qué</div>'+
-    '<p class="psub">El acceso no es una frase ni un archivo: es la <b>Lista de accesos</b> en SharePoint, dos '+
-      'columnas — correo institucional y área (o «TODAS» para quien administra bienes). Cuando alguien inicia '+
-      'sesión, el flujo protegido busca su correo ahí antes de devolver un solo dato. Agregar, mover o quitar '+
-      'a alguien es editar esa lista — no hace falta tocar esta página ni volver a publicar nada.</p>'+
-    '<div class="note">Quien no esté en la lista puede iniciar sesión igual (es una cuenta válida de FIAS), pero '+
-      'no ve ningún bien — solo el formulario de registro. Ver «Sin acceso todavía» abajo.</div>'+
-    (SP_ACCESOS_URL
-      ? '<a class="btn line sm" href="'+esc(SP_ACCESOS_URL)+'" target="_blank" rel="noopener" style="margin-top:8px">Abrir la Lista de accesos</a>'
-      : '<p class="psub" style="margin-top:8px">Falta pegar el enlace a la lista en <code>SP_ACCESOS_URL</code> (una línea, ver CONECTAR.md).</p>')+
+    '<p class="psub">Cada administradora ve los bienes de las áreas que tiene aquí, y registra solo en ellas. '+
+      'La Unidad Operativa ve todo. Lo hace cumplir la base, no esta página.</p>'+
+    '<div class="tablewrap"><table class="list"><thead><tr><th>Administradora</th><th>Áreas</th></tr></thead><tbody>'+
+    (correos.length ? correos.map(function(c){
+      return '<tr><td>'+esc(c)+'</td><td><div style="display:flex;flex-wrap:wrap;gap:6px">'+porCorreo[c].sort().map(function(s){
+        return '<span class="chip" style="cursor:default">'+esc(s)+' <a href="#" data-quitarea="'+esc(c)+'|'+esc(s)+'" title="Quitar '+esc(s)+'" style="color:var(--red)">✕</a></span>';
+      }).join('')+'</div></td></tr>';
+    }).join('') : '<tr><td colspan="2" style="color:var(--muted)">Todavía nadie tiene áreas asignadas.</td></tr>')+
+    '</tbody></table></div>'+
+    '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;align-items:center">'+
+      '<input class="f" id="accCorreo" placeholder="correo@fias.org.ec" style="width:220px">'+
+      '<select class="f" id="accSigla"><option value="">— área —</option>'+AREAS.map(function(a){ return opt(a.s,'',a.s+' · '+trunc(a.n,34)); }).join('')+'</select>'+
+      '<button class="btn sm" id="accAgregar">Asignar</button>'+
+      '<button class="btn line sm" id="accProponer">Proponer desde los contratos</button>'+
+    '</div>'+
+    (prop ? '<div class="note" style="margin-top:12px">'+
+      (prop.pares.length
+        ? '<b>'+prop.pares.length+' asignación(es) salen de los contratos:</b> '+prop.pares.map(function(x){return esc(x.correo)+' → '+esc(x.sigla);}).join(' · ')+
+          '<div style="margin-top:8px"><button class="btn sm" id="accAplicar">Asignar estas '+prop.pares.length+'</button></div>'
+        : 'Los contratos no traen ninguna asignación que falte.')+
+      (prop.sinSigla.length?'<div style="margin-top:8px">Estas áreas de los contratos no se reconocen y van a mano: '+prop.sinSigla.map(esc).join(' · ')+'</div>':'')+
+    '</div>' : '')+
   '</div>'+
-  '<div class="panel">'+
-    '<div class="ptitle">Bienes por área</div>'+
-    '<p class="psub">Para saber a quién dar acceso: cuántos bienes tiene cada área hoy.</p>'+
-    '<div class="tablewrap"><table class="list"><thead><tr><th>Área</th><th style="text-align:right">Bienes</th></tr></thead>'+
-    '<tbody>'+filas+'</tbody></table></div>'+
-  '</div>';
+  (sinAc.length?'<div class="panel"><div class="ptitle">Áreas con bienes y sin administradora</div>'+
+    '<p class="psub">Sus bienes solo los ve la Unidad Operativa hasta que se asigne a alguien.</p>'+
+    '<div style="display:flex;flex-wrap:wrap;gap:6px">'+sinAc.map(function(a){ return '<span class="chip" style="cursor:default" title="'+esc(a.n)+'">'+esc(a.s)+' · '+conBienes[a.s]+'</span>'; }).join('')+'</div></div>':'');
+}
+// Qué área lleva cada AC ya lo dicen sus contratos (correo y área). Se propone, no se asigna solo.
+async function proponerDesdeContratos(){
+  var r=await clienteSb().from('contratos').select('correo,area');
+  if(r.error){ toast('No pude leer los contratos: '+r.error.message, 6000); return; }
+  var ya={}; S.accesos.forEach(function(a){ ya[a.correo+'|'+a.sigla]=1; });
+  var pares=[], sinSigla={}, vistos={};
+  (r.data||[]).forEach(function(c){
+    var sig=siglaDeTexto(c.area), k=c.correo+'|'+sig;
+    if(!sig){ if(c.area) sinSigla[c.area]=1; return; }
+    if(ya[k]||vistos[k]) return;
+    vistos[k]=1; pares.push({correo:c.correo, sigla:sig});
+  });
+  S.propuesta={pares:pares, sinSigla:Object.keys(sinSigla).sort()};
+  render();
+}
+async function asignarAreas(pares){
+  var r=await clienteSb().from('ac_areas').insert(pares).select();
+  if(r.error){ toast('No se pudo asignar: '+r.error.message, 6000); return; }
+  S.accesos=S.accesos.concat(r.data||[]); S.propuesta=null;
+  render(); toast(pares.length+' asignación(es) guardadas.');
+}
+async function quitarArea(correo, sigla){
+  var r=await clienteSb().from('ac_areas').delete().eq('correo',correo).eq('sigla',sigla);
+  if(r.error){ toast('No se pudo quitar: '+r.error.message, 6000); return; }
+  S.accesos=S.accesos.filter(function(a){ return !(a.correo===correo && a.sigla===sigla); });
+  render();
 }
 
 /* ---------- vista: enviados ---------- */
 function vistaEnviados(){
-  var cola=lsGet(LS_COLA,[]);
   if(!S.enviados.length){
-    return '<div class="panel"><div class="ptitle">Todavía no has registrado nada desde este navegador</div>'+
-      '<p class="psub">Aquí queda la lista de los bienes que envías, para que tengas el respaldo de lo que mandaste '+
-      'aunque el correo se pierda.</p></div>';
+    return '<div class="panel"><div class="ptitle">Todavía no has registrado nada</div>'+
+      '<p class="psub">Aquí queda lo que registras, con lo que dice la administradora de bienes al revisarlo.</p></div>';
   }
-  return (cola.length?'<div class="note warn"><b>'+cola.length+' registro(s) esperando internet.</b> Se envían solos cuando vuelva la conexión.</div>':'')+
-  '<div class="tablewrap"><table class="list"><thead><tr>'+
-    '<th>Código</th><th>Bien</th><th>Área</th><th style="text-align:right">Valor</th><th>Enviado</th><th></th>'+
+  return '<div class="tablewrap"><table class="list"><thead><tr>'+
+    '<th>Código</th><th>Bien</th><th>Área</th><th style="text-align:right">Valor</th><th>Registrado</th><th>Revisión</th><th></th>'+
   '</tr></thead><tbody>'+
   S.enviados.map(function(e,i){
     return '<tr><td class="mono">'+esc(e.codigo||'—')+'</td>'+
       '<td>'+esc(trunc(e.descripcion,40))+'</td><td>'+esc(e._sigla||'')+'</td>'+
       '<td class="num">'+money(e.valor)+'</td>'+
       '<td>'+esc(String(e._enviado||'').slice(0,10))+'</td>'+
+      '<td>'+estadoBadge(e)+(e._nota?'<div style="font-size:11.5px;color:var(--red)">'+esc(e._nota)+'</div>':'')+'</td>'+
       '<td><button class="btn line sm" data-dl="'+i+'">Descargar</button></td></tr>';
   }).join('')+
   '</tbody></table></div>';
@@ -1900,8 +2002,34 @@ function enlazar(){
   document.querySelectorAll('.navitem').forEach(function(b){
     b.addEventListener('click', function(){ S.vista=b.dataset.v; render(); });
   });
-  bind('#salir','click', function(){
-    if(msalCuenta) msalSalir(); else location.reload();
+  bind('#salir','click', function(){ if(S.sb) salirMicrosoft(); else location.reload(); });
+  /* ---- lo que trajo La Mágica ---- */
+  bind('#preSaltar','click', function(){ S.precargaI++; aplicarUnidad(); render(); });
+  bind('#preSoltar','click', function(){ soltarPrecarga(); nuevoFormulario(); render(); });
+  /* ---- revisión con la base ---- */
+  document.querySelectorAll('[data-revok]').forEach(function(b){
+    b.addEventListener('click', function(){ b.disabled=true; marcarRevision(+b.dataset.revok, 'revisado'); });
+  });
+  document.querySelectorAll('[data-revmal]').forEach(function(b){
+    b.addEventListener('click', function(){ var n=$('#nc-'+b.dataset.revmal); n.style.display='block'; $('#nct-'+b.dataset.revmal).focus(); });
+  });
+  document.querySelectorAll('[data-revenv]').forEach(function(b){
+    b.addEventListener('click', function(){
+      var t=$('#nct-'+b.dataset.revenv).value.trim();
+      if(!t){ toast('Escribe qué hay que corregir.'); return; }
+      b.disabled=true; marcarRevision(+b.dataset.revenv, 'corregir', t);
+    });
+  });
+  /* ---- accesos ---- */
+  bind('#accAgregar','click', function(){
+    var c=$('#accCorreo').value.trim().toLowerCase(), s=$('#accSigla').value;
+    if(!/^[^@\s]+@[^@\s]+$/.test(c) || !s){ toast('Escribe el correo y elige el área.'); return; }
+    asignarAreas([{correo:c, sigla:s}]);
+  });
+  bind('#accProponer','click', proponerDesdeContratos);
+  bind('#accAplicar','click', function(){ asignarAreas(S.propuesta.pares); });
+  document.querySelectorAll('[data-quitarea]').forEach(function(a){
+    a.addEventListener('click', function(e){ e.preventDefault(); var x=a.dataset.quitarea.split('|'); quitarArea(x[0], x[1]); });
   });
 
   /* ---- formulario ---- */
@@ -1909,7 +2037,8 @@ function enlazar(){
     var el=$('#f-'+k); if(!el) return;
     var ev = (el.tagName==='SELECT') ? 'change' : 'input';
     el.addEventListener(ev, function(){
-      S.form[k] = (el.type==='number') ? el.value : el.value;
+      S.form[k] = el.value;
+      corregido(k);
       if(k==='cedula' && /^\d{10}$/.test(el.value.trim())) autocompletarCustodio(el.value.trim());
       if(k==='garantia' && el.value==='SI' && !S.form.inicioGarantia) S.form.inicioGarantia=S.form.fechaCompra;
       // Solo se vuelve a dibujar cuando el cambio mueve los cálculos.
@@ -1932,6 +2061,14 @@ function enlazar(){
       }
     });
   });
+  document.querySelectorAll('[data-seg]').forEach(function(b){
+    b.addEventListener('click', function(){
+      var k=b.dataset.seg; S.form[k]=b.dataset.val; delete S.errores[k];
+      if(k==='garantia' && b.dataset.val==='SI' && !S.form.inicioGarantia) S.form.inicioGarantia=S.form.fechaCompra;
+      render(); var again=$('[data-seg="'+k+'"][data-val="'+b.dataset.val+'"]'); if(again) again.focus();
+    });
+  });
+  bind('#mas','toggle', function(e){ S.masAbierto=e.target.open; });
   bind('#btn-enviar','click', enviar);
   bind('#btn-limpiar','click', function(){ var s=S.form.sigla; nuevoFormulario(); S.form.sigla=s; render(); });
   bind('#codman','click', function(e){
@@ -1970,7 +2107,17 @@ function enlazar(){
     filasClicables();
   });
   bind('#fArea','change', function(e){ S.filtro.area=e.target.value; render(); });
-  bind('#fHoja','change', function(e){ S.filtro.hoja=e.target.value; render(); });
+  document.querySelectorAll('[data-cifra]').forEach(function(b){
+    b.addEventListener('click', function(){
+      var k=b.dataset.cifra, f=S.filtro;
+      f.hoja = k==='activos' ? (f.hoja==='Activos'?'':'Activos') : k==='control' ? (f.hoja==='Bienes control'?'':'Bienes control') : '';
+      f.alerta = k==='completar' ? (f.alerta==='completar'?'':'completar') : (k==='todos'?'':f.alerta);
+      render();
+    });
+  });
+  document.querySelectorAll('[data-v2]').forEach(function(b){
+    b.addEventListener('click', function(){ S.vista=b.dataset.v2; render(); window.scrollTo(0,0); });
+  });
   bind('#csv','click', function(){ csvDe(bienesFiltrados(), 'bienes_FAP_'+todayISO()+'.csv'); });
   bind('#csvTodo','click', function(){ csvDe(S.bienes, 'matriz_bienes_FAP_'+todayISO()+'.csv'); });
   bind('#csvNuevos','click', function(){ csvDe(S.bienes.filter(esNuevo), 'bienes_nuevos_'+todayISO()+'.csv'); });
@@ -2039,6 +2186,7 @@ function filasClicables(){
   document.querySelectorAll('tr[data-cod],td[data-cod]').forEach(function(el){
     el.style.cursor='pointer';
     el.addEventListener('click', function(){ abrirFicha(el.dataset.cod); });
+    el.addEventListener('keydown', function(e){ if(e.key==='Enter') abrirFicha(el.dataset.cod); });
   });
 }
 // Con la cédula ya escrita, el nombre del custodio sale del catálogo.
@@ -2051,7 +2199,7 @@ function autocompletarCustodio(ced){
 }
 
 /* ================= GO ================= */
-boot().then(vaciarCola);
+boot();
 </script>
 </body>
 </html>

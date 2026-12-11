@@ -1,6 +1,6 @@
 -- CLM FAP · prueba de las reglas de acceso, con personas INVENTADAS
 --
--- Se pega entero en Supabase → SQL Editor → Run, después de 01, 06, 07 y 08.
+-- Se pega entero en Supabase → SQL Editor → Run, después de 01, 06, 07, 08 y 09.
 -- Crea dos administradoras y una de la unidad operativa de mentira, intenta lo que no
 -- deben poder hacer, y al final lo DESHACE TODO (rollback): no deja ni una fila.
 -- Si una regla falla, se detiene con un error que dice cuál. Si llega al final, muestra
@@ -26,6 +26,15 @@ insert into public.obligaciones (contrato_nro, grupo, descripcion) values
 insert into public.magica (dueno, clave, datos) values
   ('ana.prueba@ejemplo.invalid',  'exp:e1', '{"de":"Ana"}'),
   ('rosa.prueba@ejemplo.invalid', 'exp:e1', '{"de":"Rosa"}');
+
+-- Bienes: Ana lleva dos áreas (AAA y BBB), Rosa una (CCC).
+insert into public.ac_areas (correo, sigla) values
+  ('ana.prueba@ejemplo.invalid', 'AAA'), ('ana.prueba@ejemplo.invalid', 'BBB'), ('rosa.prueba@ejemplo.invalid', 'CCC');
+insert into public.bienes (clave, codigo, sigla, hoja, datos, corrida) values
+  ('A|02-AAA-001-EC|1', '02-AAA-001-EC', 'AAA', 'Activos', '{}', 'r'),
+  ('A|02-BBB-001-EC|1', '02-BBB-001-EC', 'BBB', 'Activos', '{}', 'r'),
+  ('A|02-CCC-001-EC|1', '02-CCC-001-EC', 'CCC', 'Activos', '{}', 'r');
+insert into public.bienes_nuevos (correo, sigla, datos) values ('rosa.prueba@ejemplo.invalid', 'CCC', '{"de":"Rosa"}');
 
 create or replace function pg_temp.como(correo text, rol text) returns void language plpgsql as $$
 begin
@@ -197,6 +206,49 @@ begin
   begin insert into public.magica (dueno, clave, datos) values ('rosa.prueba@ejemplo.invalid', 'exp:e3', '{}'::jsonb); falla := false;
   exception when insufficient_privilege then falla := true; end;
   perform pg_temp.esperar('ni crearlos a nombre de otra', falla);
+
+  -- ---- bienes (09_bienes.sql)
+  perform pg_temp.como(null, 'anon');
+  begin perform count(*) from public.bienes; falla := false; exception when insufficient_privilege then falla := true; end;
+  perform pg_temp.esperar('sin sesión no lee los bienes', falla);
+  perform pg_temp.como('ana.prueba@ejemplo.invalid', 'authenticated');
+  select count(*) into n from public.bienes where codigo like '02-___-001-EC';
+  perform pg_temp.esperar('Ana ve los bienes de sus DOS áreas', n = 2);
+  select count(*) into n from public.bienes where sigla = 'CCC';
+  perform pg_temp.esperar('Ana NO ve los bienes del área de Rosa', n = 0);
+  begin update public.bienes set hoja = 'x' where sigla = 'AAA'; falla := false; exception when insufficient_privilege then falla := true; end;
+  perform pg_temp.esperar('Ana no cambia la copia de la matriz', falla);
+  begin insert into public.ac_areas (correo, sigla) values ('ana.prueba@ejemplo.invalid', 'CCC'); falla := false;
+  exception when insufficient_privilege then falla := true; end;
+  perform pg_temp.esperar('Ana no se da a sí misma otra área', falla);
+  insert into public.bienes_nuevos (correo, sigla, datos) values ('ana.prueba@ejemplo.invalid', 'BBB', '{"de":"Ana"}');
+  perform pg_temp.esperar('Ana registra un bien en un área suya', true);
+  begin insert into public.bienes_nuevos (correo, sigla, datos) values ('ana.prueba@ejemplo.invalid', 'CCC', '{}'); falla := false;
+  exception when insufficient_privilege then falla := true; end;
+  perform pg_temp.esperar('pero no en el área de Rosa', falla);
+  begin insert into public.bienes_nuevos (correo, sigla, datos) values ('rosa.prueba@ejemplo.invalid', 'BBB', '{}'); falla := false;
+  exception when insufficient_privilege then falla := true; end;
+  perform pg_temp.esperar('ni a nombre de otra', falla);
+  begin insert into public.bienes_nuevos (correo, sigla, datos, estado) values ('ana.prueba@ejemplo.invalid', 'BBB', '{}', 'revisado'); falla := false;
+  exception when insufficient_privilege then falla := true; end;
+  perform pg_temp.esperar('ni lo registra ya revisado', falla);
+  select count(*) into n from public.bienes_nuevos;
+  perform pg_temp.esperar('Ana ve solo lo que ella registró', n = 1);
+  update public.bienes_nuevos set estado = 'revisado';
+  get diagnostics n = row_count;
+  perform pg_temp.esperar('Ana no se revisa a sí misma', n = 0);
+
+  perform pg_temp.como('uo.prueba@ejemplo.invalid', 'authenticated');
+  select count(*) into n from public.bienes where codigo like '02-___-001-EC';
+  perform pg_temp.esperar('la UO ve los bienes de todas las áreas', n = 3);
+  update public.bienes_nuevos set estado = 'corregir', nota = 'Falta la serie' where correo = 'ana.prueba@ejemplo.invalid';
+  select count(*) into n from public.bienes_nuevos where revisado_por = 'uo.prueba@ejemplo.invalid' and revisado_en is not null;
+  perform pg_temp.esperar('la UO revisa, y la base firma quién y cuándo', n = 1);
+  begin update public.bienes_nuevos set datos = '{"cambiado":true}' where correo = 'ana.prueba@ejemplo.invalid'; falla := false;
+  exception when raise_exception then falla := true; end;
+  perform pg_temp.esperar('ni la UO cambia lo que la AC registró', falla);
+  insert into public.ac_areas (correo, sigla) values ('rosa.prueba@ejemplo.invalid', 'AAA');
+  perform pg_temp.esperar('la UO asigna áreas', true);
 
   raise notice '=========== TODAS LAS REGLAS FUNCIONAN ===========';
 end
