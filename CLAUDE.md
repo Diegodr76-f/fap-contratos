@@ -906,6 +906,8 @@ detalle, enlaces, seguro y garantía en «Más datos»; el código y lo que sale
 (`tarjetaAutomatica()`), con el botón de registrar. Sí/No y el estado físico son botones (`seg()`).
 **Foto y acta que faltan no cuentan como «requiere atención»** (`porCompletar()`, `estadoCorto()`): son
 casi toda la matriz y se dicen en una línea, no en etiquetas de color. Sección 8 de `probar_bienes.js`.
+**La etiqueta QR sale al registrar** (`abrirEtiqueta()`) y desde «Lo que registré»: lo recién registrado no
+está en la copia de la matriz hasta el día siguiente, y la etiqueta se pega con el bien en la mano. Sección 9.
 
 ## Datos de contratos
 

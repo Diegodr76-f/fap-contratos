@@ -10,6 +10,7 @@ try { JSDOM = require('jsdom').JSDOM; } catch (e) { console.error('Falta jsdom: 
 const supabaseFalso = require('./supabase_falso.js');
 const RAIZ = path.join(__dirname, '..');
 const HTML = fs.readFileSync(path.join(RAIZ, 'bienes', 'index.html'), 'utf8');
+const QR = fs.readFileSync(path.join(RAIZ, 'clm', 'vendor', 'qrcode.js'), 'utf8');
 let fallos = 0, n = 0;
 const ok = (c, m, x) => { n++; if (c) console.log('  ✓ ' + m); else { fallos++; console.log('  ✗ ' + m + (x !== undefined ? ' → ' + JSON.stringify(x) : '')); } };
 const pausa = ms => new Promise(r => setTimeout(r, ms));
@@ -45,6 +46,7 @@ async function abrir(correo, op) {
       win.supabase = supabaseFalso(bd, correo);
       win.fetch = (u, o) => { flujo.push({ u: String(u), o }); return op.flujoFalla ? Promise.reject(new Error('sin red')) : Promise.resolve({ ok: true, status: 202 }); };
       win.scrollTo = () => {}; win.open = () => {};
+      win.eval(QR);   // la página lo carga con <script src>, que jsdom no sigue
       Object.keys(op.ls || {}).forEach(k => win.localStorage.setItem(k, op.ls[k]));
     } });
   const w = dom.window;
@@ -186,6 +188,16 @@ import copiar_bienes as c; a=c.alias_de_la_pagina(); print(json.dumps([c.sigla_d
   campo.value = '001-001-1'; campo.dispatchEvent(new w.Event('input'));
   ok(antes > 1 && Object.keys(w.eval('S').errores).length === antes - 1 && !campo.classList.contains('bad') && /Faltan? /.test(w.document.querySelector('#faltan').textContent),
     'lo que se corrige deja de marcarse y de contarse al momento');
+
+  console.log('\n9. La etiqueta QR sale al registrar');
+  w = await abrir('ana@fias.org.ec');
+  await registrar(w, {});
+  const cod = w.eval('S').enviados[0] && w.eval('S').enviados[0].codigo;
+  ok(cod && w.document.querySelector('#modal .etiqueta .cod') && w.document.querySelector('#modal .etiqueta .cod').textContent === cod && !!w.document.querySelector('#modal svg'),
+    'al registrar aparece la etiqueta con el QR del código nuevo', cod);
+  w.eval('cerrarModal')(); w.document.querySelector('.navitem[data-v="enviados"]').click();
+  w.document.querySelector('[data-qr="0"]').click();
+  ok(w.document.querySelector('#modal .etiqueta .cod').textContent === cod, 'y se vuelve a sacar desde «Lo que registré»');
 
   console.log(`\n${n - fallos}/${n} comprobaciones bien.`); process.exit(fallos ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });
