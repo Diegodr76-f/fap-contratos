@@ -1161,11 +1161,12 @@ async function enviar(){
   S.enviados.unshift(reg); S.nuevos.unshift(reg);
   // Después, la fila en la matriz y el correo a la administradora. Si eso falla, el registro
   // ya está en la base y ella lo ve igual en su Revisión: no se encola ni se reintenta.
+  var avisado=true;
   try{
     var r=await postFlujoBienes(fila);
     if(!r.ok) throw new Error('HTTP '+r.status);
-    toast('Listo. El bien '+(fila.codigo||'')+' entró a la matriz y ya le avisamos a la administradora.', 5000);
   }catch(e){
+    avisado=false;
     toast('Quedó registrado. El correo a la administradora no salió ('+(e.message||e)+'), pero lo ve en su lista de revisión.', 7000);
   }
   var sigla=S.form.sigla;
@@ -1174,6 +1175,7 @@ async function enviar(){
   S.vista='registrar';
   render();
   window.scrollTo({top:0, behavior:'smooth'});
+  if(reg.codigo) abrirEtiqueta(reg, avisado?'avisado':'sinaviso');
 }
 
 /* ================= LO QUE TRAE LA MÁGICA =================
@@ -1880,7 +1882,7 @@ function vistaEnviados(){
       '<td class="num">'+money(e.valor)+'</td>'+
       '<td>'+esc(String(e._enviado||'').slice(0,10))+'</td>'+
       '<td>'+estadoBadge(e)+(e._nota?'<div style="font-size:11.5px;color:var(--red)">'+esc(e._nota)+'</div>':'')+'</td>'+
-      '<td><button class="btn line sm" data-dl="'+i+'">Descargar</button></td></tr>';
+      '<td>'+(e.codigo?'<button class="btn line sm" data-qr="'+i+'">Etiqueta QR</button>':'')+'</td></tr>';
   }).join('')+
   '</tbody></table></div>';
 }
@@ -1908,16 +1910,7 @@ function abrirFicha(cod){
       '<button class="iconbtn" id="cerrar" style="font-size:18px">✕</button></div>'+
     (al.length?'<div style="margin-top:12px;display:flex;gap:6px;flex-wrap:wrap">'+
       al.map(function(a){return '<span class="badge '+a.cls+'">'+esc(a.t)+'</span>';}).join('')+'</div>':'')+
-    '<div class="qrbox" style="margin-top:14px">'+qrSvg(b.codigo,4)+
-      '<div class="t"><b>Etiqueta del bien.</b> Se genera aquí mismo, sin internet — '+
-      'imprímela y pégala en el bien; al escanearla se lee el código.<br>'+
-      '<button class="btn line sm noprint" id="qrDescargar" style="margin-top:8px">Descargar QR</button> '+
-      '<button class="btn line sm noprint" id="qrImprimir" style="margin-top:8px">Imprimir etiqueta</button></div>'+
-    '</div>'+
-    '<div class="etiqueta">'+qrSvg(b.codigo,6)+
-      '<div class="cod">'+esc(b.codigo)+'</div>'+
-      '<div class="desc">'+esc(b.descripcion)+(b.marca?' · '+esc(b.marca):'')+(b.modelo?' '+esc(b.modelo):'')+'</div>'+
-    '</div>'+
+    bloqueQR(b.codigo, b.descripcion, [b.marca,b.modelo].filter(Boolean).join(' '))+
     '<dl class="dl">'+
       '<dt>Detalle</dt><dd>'+esc(b.detalle||'—')+'</dd>'+
       '<dt>Marca / modelo / serie</dt><dd>'+esc([b.marca,b.modelo,b.serie].filter(Boolean).join(' · ')||'—')+'</dd>'+
@@ -1938,10 +1931,43 @@ function abrirFicha(cod){
       (b.fechaBaja?'<dt>Baja</dt><dd>'+fdate(b.fechaBaja)+' · '+esc(b.motivoBaja||'')+'</dd>':'')+
     '</dl>'+
   '</div></div>';
+  enlazarQR(b.codigo);
+}
+// La etiqueta del bien: el QR en pantalla y, al imprimir, solo la etiqueta (ver @media print).
+function bloqueQR(cod, desc, marca){
+  return '<div class="qrbox" style="margin-top:14px">'+qrSvg(cod,4)+
+      '<div class="t"><b>Etiqueta del bien.</b> Se genera aquí mismo, sin internet: '+
+      'imprímela y pégala en el bien; al escanearla se lee el código.<br>'+
+      '<button class="btn line sm noprint" id="qrDescargar" style="margin-top:8px">Descargar QR</button> '+
+      '<button class="btn line sm noprint" id="qrImprimir" style="margin-top:8px">Imprimir etiqueta</button></div>'+
+    '</div>'+
+    '<div class="etiqueta">'+qrSvg(cod,6)+
+      '<div class="cod">'+esc(cod)+'</div>'+
+      '<div class="desc">'+esc(desc||'')+(marca?' · '+esc(marca):'')+'</div>'+
+    '</div>';
+}
+function enlazarQR(cod){
+  $('#qrImprimir').addEventListener('click', function(){ window.print(); });
+  $('#qrDescargar').addEventListener('click', function(){ descargarQR(cod); });
   $('#cerrar').addEventListener('click', cerrarModal);
   $('#mwrap').addEventListener('click', function(e){ if(e.target.id==='mwrap') cerrarModal(); });
-  $('#qrImprimir').addEventListener('click', function(){ window.print(); });
-  $('#qrDescargar').addEventListener('click', function(){ descargarQR(b.codigo); });
+}
+// Lo recién registrado no está aún en la copia de la matriz (llega mañana), pero su etiqueta
+// se necesita hoy, cuando el bien está en la mano: sale al registrar y desde «Lo que registré».
+function abrirEtiqueta(e, recien){
+  $('#modal').innerHTML='<div class="modal" id="mwrap"><div class="box" style="max-width:520px">'+
+    '<div style="display:flex;align-items:flex-start;gap:12px">'+
+      '<div style="flex:1">'+(recien==='avisado'?'<div class="aldia" style="font-size:13px">Quedó registrado y ya le avisamos a la administradora de bienes.</div>'
+       :recien?'<div class="falta" style="font-size:13px">Quedó registrado. El aviso no salió, pero la administradora lo ve en su revisión.</div>':'')+
+      '<h3 class="mono" style="margin-top:4px">'+esc(e.codigo||'—')+'</h3>'+
+      '<div style="color:var(--muted);font-size:13px">'+esc(e.descripcion||'')+' · '+esc(areaNombre(e._sigla))+'</div></div>'+
+      '<button class="iconbtn" id="cerrar" aria-label="Cerrar">✕</button></div>'+
+    bloqueQR(e.codigo, e.descripcion, [e.marca,e.modelo].filter(Boolean).join(' '))+
+    (recien?'<div style="margin-top:16px;display:flex;justify-content:flex-end"><button class="btn noprint" id="seguir">'+
+      (S.precarga?'Seguir con la unidad '+(S.precargaI+1)+' de '+S.precarga.unidades.length:'Registrar otro bien')+'</button></div>':'')+
+  '</div></div>';
+  enlazarQR(e.codigo);
+  bind('#seguir','click', cerrarModal);
 }
 function cerrarModal(){ $('#modal').innerHTML=''; }
 // El QR se dibuja como SVG (nítido a cualquier tamaño); para descargarlo como
@@ -2155,11 +2181,8 @@ function enlazar(){
   });
 
   /* ---- enviados ---- */
-  document.querySelectorAll('[data-dl]').forEach(function(b){
-    b.addEventListener('click', function(){
-      var e=S.enviados[+b.dataset.dl];
-      download(JSON.stringify(e,null,2), 'BIEN_'+String(e.codigo||'nuevo').replace(/[^\w-]+/g,'_')+'.json','application/json');
-    });
+  document.querySelectorAll('[data-qr]').forEach(function(b){
+    b.addEventListener('click', function(){ abrirEtiqueta(S.enviados[+b.dataset.qr]); });
   });
 
   /* ---- abrir matriz .xlsx ---- */
