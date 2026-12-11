@@ -1041,7 +1041,7 @@ function mySolicitudes(){
 // En pantalla angosta (celular) el listado de 8 columnas no se puede leer: se
 // arranca en tarjetas. La AC puede cambiarlo igual con el botón de siempre.
 let ST={view:"panel",cur:null,q:"",filter:"all",catFilter:"all",areaFilter:"all",sort:"recientes",viewMode:(window.innerWidth&&window.innerWidth<700)?"cards":"table",repQ:"",sinCarpeta:false,modif:"",from:null,fromY:0,prov:null,provQ:"",provFiltro:"all",provSort:"monto"};
-const VIEWS={panel:"Panel de control",pipeline:"Etapas del ciclo de vida",contratos:"Repositorio de contratos",solicitudes:"Solicitudes precontractuales",alertas:"Alertas y renovaciones",reportes:"Reportes y analítica",mapa:"Mapa de áreas protegidas",actividad:"Bitácora de actividad",proveedores:"Proveedores",proveedor:"Ficha del proveedor",calificacion:"Calificador de ofertas · selección",magica:"La Mágica · documentos precontractuales",crmx:"CRM clásico",detalle:"Detalle del contrato"};
+const VIEWS={panel:"Panel de control",pipeline:"Etapas del ciclo de vida",contratos:"Repositorio de contratos",solicitudes:"Solicitudes precontractuales",alertas:"Alertas y renovaciones",reportes:"Reportes y analítica",mapa:"Mapa de áreas protegidas",actividad:"Bitácora de actividad",proveedores:"Proveedores",proveedor:"Ficha del proveedor",calificacion:"Calificador de ofertas · selección",magica:"La Mágica · documentos precontractuales",detalle:"Detalle del contrato"};
 /* El enlace del detalle lleva el NÚMERO del contrato, no su posición en la lista.
    La posición cambia cada mañana, cuando el robot rehace la base desde el Excel:
    un enlace guardado o enviado por correo abría al día siguiente OTRO contrato,
@@ -1105,7 +1105,6 @@ function render(){
     clock:'<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg>',
     map:'<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 3 3 5.5v15L9 18l6 3 6-2.5v-15L15 6z"/><path d="M9 3v15M15 6v15"/></svg>',
     magic:'<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m3 21 9-9"/><path d="M15 4V2M15 16v-2M8 9h2M20 9h2M17.8 11.8 19 13M17.8 6.2 19 5M12.2 6.2 11 5"/></svg>',
-    grid:'<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M8 4v16"/></svg>',
     people:'<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.2a6.5 6.5 0 0 1 3.5 5.8"/></svg>',
     scale:'<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v18M7 21h10M6 7h12l-3 5a3 3 0 0 1-6 0zM6 7 3 12a3 3 0 0 0 6 0zM18 7l3 5a3 3 0 0 1-6 0z"/></svg>'
   };
@@ -1127,7 +1126,6 @@ function render(){
       <div class="navgrp">Herramientas integradas</div>
       ${nav("calificacion","Calificador de ofertas",I.scale)}
       ${nav("magica","La Mágica",I.magic)}
-      ${nav("crmx","CRM clásico",I.grid)}
       <div class="side-foot">
         <div class="avatar">${esc(SES.user.split(" ").map(w=>w[0]).slice(0,2).join("").toUpperCase())}</div>
         <div style="min-width:0"><div class="n">${esc(SES.user)}</div><div class="r">${SES.rol==="uo"?"Unidad Operativa":SES.rol==="area"?"Área protegida":"Administradora (AC)"}</div></div>
@@ -1145,7 +1143,7 @@ function render(){
           <div class="gresults" id="gres" style="display:none"></div>
         </div>
       </div>
-      <div class="content ${ST.view==="magica"||ST.view==="crmx"||ST.view==="calificacion"?"full":""}" id="view"></div>
+      <div class="content ${ST.view==="magica"||ST.view==="calificacion"?"full":""}" id="view"></div>
     </main>
   </div>`;
   app.querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>go(b.dataset.go));
@@ -1156,7 +1154,7 @@ function render(){
   const side=$("aside.side",app),on=$(".navitem.on",app);
   if(side&&on&&side.scrollWidth>side.clientWidth)side.scrollLeft=Math.max(0,on.offsetLeft-70);
   bindGlobalSearch();
-  const V={panel:vPanel,pipeline:vPipeline,contratos:vContratos,detalle:vDetalle,solicitudes:vSolicitudes,alertas:vAlertas,reportes:vReportes,mapa:vMapa,actividad:vActividad,proveedores:vProveedores,proveedor:vProveedor,calificacion:()=>vFrame("../calificacion/index.html","Calcula y ordena las ofertas de cada convocatoria (consultorías por puntos o bienes Cumple/No cumple) y genera el acta de calificación."),magica:()=>{const h=ST.magicaHash||"";ST.magicaHash="";vFrame("../generador/index.html"+h,"La Mágica funciona completa aquí dentro (plantillas Word, momentos 1–4, envío a la Unidad Operativa).");},crmx:()=>vFrame("../crm/index.html","El CRM original, tal cual lo conocen las ACs.")};
+  const V={panel:vPanel,pipeline:vPipeline,contratos:vContratos,detalle:vDetalle,solicitudes:vSolicitudes,alertas:vAlertas,reportes:vReportes,mapa:vMapa,actividad:vActividad,proveedores:vProveedores,proveedor:vProveedor,calificacion:()=>vFrame("../calificacion/index.html","Calcula y ordena las ofertas de cada convocatoria (consultorías por puntos o bienes Cumple/No cumple) y genera el acta de calificación."),magica:()=>{const h=ST.magicaHash||"";ST.magicaHash="";vFrame("../generador/index.html"+h,"La Mágica funciona completa aquí dentro (plantillas Word, momentos 1–4, envío a la Unidad Operativa).");}};
   (V[ST.view]||vPanel)();
 }
 
@@ -2262,7 +2260,7 @@ function avisoProvHTML(c){
     <small>${esc(notaRegistro(true))}</small></div>`;
 }
 const VOLVER_A={panel:"al panel",pipeline:"a las etapas",contratos:"al repositorio",proveedores:"a los proveedores",proveedor:"a la ficha del proveedor",solicitudes:"a las solicitudes",alertas:"a las alertas",
-  reportes:"a los reportes",mapa:"al mapa",actividad:"a la bitácora",calificacion:"al calificador",magica:"a La Mágica",crmx:"al CRM clásico"};
+  reportes:"a los reportes",mapa:"al mapa",actividad:"a la bitácora",calificacion:"al calificador",magica:"a La Mágica"};
 function contractTimeline(c){
   const o=ov(c),ev=[];
   if(c.firma)ev.push({d:c.firma,t:"✍️ Contrato firmado",s:longDate(c.firma)});
@@ -2794,7 +2792,7 @@ async function reintentarEnvios(){
   finally{reintentarEnvios.corriendo=false;}
   if(n){toast(`${n} calificación${n===1?"":"es"} enviada${n===1?"":"s"} al Registro`);
     const a=document.activeElement;
-    if(SES&&!document.querySelector(".overlay")&&!(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))&&!["magica","crmx","calificacion"].includes(ST.view))render();}
+    if(SES&&!document.querySelector(".overlay")&&!(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))&&!["magica","calificacion"].includes(ST.view))render();}
   return n;
 }
 window.addEventListener("online",()=>{reintentarEnvios();});
@@ -3640,7 +3638,7 @@ async function boot(){
   reg.then(()=>reintentarEnvios());   // lo que quedó sin enviar en este navegador
   if(tarde)reg.then(()=>{
     const a=document.activeElement;
-    if(!SES||document.querySelector(".overlay")||(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))||["magica","crmx","calificacion"].includes(ST.view))return;
+    if(!SES||document.querySelector(".overlay")||(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))||["magica","calificacion"].includes(ST.view))return;
     render();
   });
 }
