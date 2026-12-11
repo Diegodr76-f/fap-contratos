@@ -200,5 +200,22 @@ import copiar_bienes as c; a=c.alias_de_la_pagina(); print(json.dumps([c.sigla_d
   w.document.querySelector('[data-qr="0"]').click();
   ok(w.document.querySelector('#modal .etiqueta .cod').textContent === cod, 'y se vuelve a sacar desde «Lo que registré»');
 
+  console.log('\n10. El mapa del panel de la UO');
+  w = await abrir('uo@fias.org.ec');
+  const pts = [...w.document.querySelectorAll('.map-pt')].map(c => c.dataset.area).sort();
+  ok(pts.join() === 'PNC,PNS,REEA', 'un círculo por área con bienes', pts);
+  w.document.querySelector('.map-pt[data-area="REEA"]').dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Enter' }));
+  ok(w.eval('S').vista === 'bienes' && w.eval('S').filtro.area === 'REEA', 'tocar un área (o Enter) abre la lista de esa área');
+  // Los puntos son los del mapa del CLM: si uno se mueve allá, se mueve aquí.
+  const CLM = fs.readFileSync(path.join(__dirname, '..', 'clm', 'index.html'), 'utf8');
+  const clave = t => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  const geoClm = {}; for (const m of CLM.matchAll(/\{n:"([^"]+)",\s*lat:\s*(-?[\d.]+),\s*lon:\s*(-?[\d.]+)/g)) geoClm[clave(m[1])] = [+m[2], +m[3]];
+  geoClm[clave('Refugio de Vida Silvestre Estuario del Río Esmeraldas')] = geoClm[clave('Refugio de Vida Silvestre Estuario Río Esmeraldas')];
+  geoClm[clave('Parque Nacional Río Negro Sopladora')] = geoClm[clave('Parque Nacional Río Negro Sopladora Tinajillas Río Gualaceño')];
+  const GEO = w.eval('GEO'), AREAS = w.eval('AREAS');
+  const distintos = AREAS.filter(a => a.s !== 'RPFMS' && String(geoClm[clave(a.n)]) !== String(GEO[a.s])).map(a => a.s);
+  ok(!distintos.length && AREAS.every(a => GEO[a.s]), 'cada área tiene su punto, el mismo del mapa del CLM', distintos);
+  ok(w.eval('MAP_PATHS').ec === (CLM.match(/ec:"([^"]+)"/) || [])[1], 'y la misma silueta del Ecuador');
+
   console.log(`\n${n - fallos}/${n} comprobaciones bien.`); process.exit(fallos ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

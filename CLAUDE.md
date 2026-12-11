@@ -910,6 +910,9 @@ detalle, enlaces, seguro y garantía en «Más datos»; el código y lo que sale
 casi toda la matriz y se dicen en una línea, no en etiquetas de color. Sección 8 de `probar_bienes.js`.
 **La etiqueta QR sale al registrar** (`abrirEtiqueta()`) y desde «Lo que registré»: lo recién registrado no
 está en la copia de la matriz hasta el día siguiente, y la etiqueta se pega con el bien en la mano. Sección 9.
+**El panel de la UO lleva el mapa del CLM** (`mapaAreas()`): un círculo por sigla —su área crece con el valor,
+rojo si hay algo urgente— que abre la lista de esa área, como las filas. Encuadre, silueta y puntos (`MAP_VIEW`,
+`MAP_PATHS`, `GEO`) son copia de los del CLM por sigla; la sección 10 comprueba que no se separen.
 
 ## Datos de contratos
 
