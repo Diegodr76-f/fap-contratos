@@ -137,7 +137,6 @@
 
   /* ===== Mis bienes: cifras y acción arriba, lista abajo ===== */
   .encab{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:16px}
-  .encab h2{margin:0;font-size:20px;font-weight:700;letter-spacing:-.2px}
   .encab .sub{font-size:13px;color:var(--muted);margin-top:2px}
   .cifras{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px}
   .cifra{all:unset;box-sizing:border-box;background:#fff;border:1px solid var(--line2);border-radius:13px;padding:13px 16px;display:block}
@@ -178,8 +177,6 @@
   .resumen .acciones .btn{width:100%}
   .clase{display:flex;gap:10px;align-items:flex-start;margin-top:12px;padding:10px 12px;border-radius:10px;background:var(--tint);font-size:12.5px;line-height:1.45}
   .clase.ctrl{background:var(--amberbg)}
-  .grid.dos .fld{grid-column:span 6}
-  @media(max-width:760px){.grid.dos .fld{grid-column:span 12}}
   /* Sí / No y el estado físico: un toque, sin abrir una lista. */
   .seg{display:flex;gap:6px;flex-wrap:wrap}
   .seg button{all:unset;box-sizing:border-box;cursor:pointer;flex:1 1 0;min-width:64px;text-align:center;padding:10px 10px;border:1.5px solid var(--line);border-radius:10px;font-size:13.5px;font-weight:600;color:var(--ink);background:#fff}
@@ -209,21 +206,7 @@
   .fld input:focus,.fld select:focus,.fld textarea:focus{outline:none;border-color:var(--navy);box-shadow:0 0 0 3px rgba(0,36,156,.08)}
   .fld input.bad,.fld select.bad{border-color:var(--red);background:#FFF8F8}
   .fld textarea{resize:vertical;min-height:62px}
-  .secline{display:flex;align-items:center;gap:10px;margin:22px 0 14px}
-  .secline .n{width:24px;height:24px;border-radius:7px;background:var(--navy);color:#fff;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;flex:0 0 auto}
-  .secline .t{font-weight:700;font-size:14px}
-  .secline .l{flex:1;height:1px;background:var(--line2)}
-
-  /* tarjeta de campos automáticos */
-  .auto{background:linear-gradient(160deg,#F7F9FF,#EEF2FD);border:1.5px solid #DCE4F8;border-radius:14px;padding:16px 18px}
-  .auto h4{margin:0 0 3px;font-size:13px;font-weight:700;color:var(--navy)}
-  .auto p.s{margin:0 0 12px;font-size:11.5px;color:var(--muted);line-height:1.45}
-  .autogrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(122px,1fr));gap:11px}
-  .ai .k{font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.4px}
-  .ai .v{font-size:14px;font-weight:700;margin-top:2px;word-break:break-word}
-  .ai .v.big{font-size:16px;color:var(--navy)}
-  .ai .v.mut,.mut{color:var(--muted);font-weight:600}
-
+  .mut{color:var(--muted);font-weight:600}
   .note{border-left:3px solid var(--navy);background:var(--tint);border-radius:0 10px 10px 0;padding:11px 14px;font-size:12.5px;line-height:1.55;margin:12px 0}
   .note.warn{border-color:var(--amber);background:var(--amberbg)}
   .note.err{border-color:var(--red);background:var(--redbg)}
@@ -1446,11 +1429,18 @@ function vistaRegistrar(){
   return '<div class="reg"><div>'+esencial+mas+'</div><div class="resumen">'+tarjetaAutomatica(c)+'</div></div>';
 }
 
+function textoFaltan(){ var n=Object.keys(S.errores).length; return n ? 'Falta'+(n>1?'n '+n+' datos':' 1 dato')+': están marcados en rojo.' : ''; }
+// Lo que se corrige deja de marcarse y de contarse en el momento, sin esperar a «Registrar».
+function corregido(k){
+  if(!S.errores[k]) return;
+  delete S.errores[k];
+  var el=$('#f-'+k); if(el) el.classList.remove('bad');
+  var x=$('#faltan'); if(x) x.textContent=textoFaltan();
+}
 // Lo que sale solo, siempre a la vista: el código primero, que es lo que va en la etiqueta.
 function tarjetaAutomatica(c){
   var d=c.dep, f=S.form;
   var li=function(k,v){ return '<li><span>'+esc(k)+'</span><span>'+v+'</span></li>'; };
-  var falta=Object.keys(S.errores).length;
   var codigo = c.codigo
     ? '<div class="codigo'+(c.codigoOcupado?' mal':'')+'">'+esc(c.codigo)+'</div>'+
       (c.codigoOcupado?'<div class="falta" style="color:var(--red)">Ese código ya existe en la matriz: elige otro.</div>':'')
@@ -1477,7 +1467,7 @@ function tarjetaAutomatica(c){
       li('Garantía', esc(c.estadoGarantia))+
     '</ul>'+
     '<div class="acciones">'+
-      (falta?'<div class="falta">Falta'+(falta>1?'n '+falta+' datos':' 1 dato')+': están marcados en rojo.</div>':'')+
+      '<div class="falta" id="faltan">'+textoFaltan()+'</div>'+
       '<button class="btn big" id="btn-enviar"'+(S.sb?'':' disabled')+'>Registrar el bien</button>'+
       '<button class="btn line sm" id="btn-limpiar">Empezar de nuevo</button>'+
       (S.sb?'':'<span style="font-size:12px;color:var(--muted)">Para registrar hay que entrar con la cuenta del FIAS.</span>')+
@@ -2046,7 +2036,8 @@ function enlazar(){
     var el=$('#f-'+k); if(!el) return;
     var ev = (el.tagName==='SELECT') ? 'change' : 'input';
     el.addEventListener(ev, function(){
-      S.form[k] = (el.type==='number') ? el.value : el.value;
+      S.form[k] = el.value;
+      corregido(k);
       if(k==='cedula' && /^\d{10}$/.test(el.value.trim())) autocompletarCustodio(el.value.trim());
       if(k==='garantia' && el.value==='SI' && !S.form.inicioGarantia) S.form.inicioGarantia=S.form.fechaCompra;
       // Solo se vuelve a dibujar cuando el cambio mueve los cálculos.
@@ -2071,7 +2062,7 @@ function enlazar(){
   });
   document.querySelectorAll('[data-seg]').forEach(function(b){
     b.addEventListener('click', function(){
-      var k=b.dataset.seg; S.form[k]=b.dataset.val;
+      var k=b.dataset.seg; S.form[k]=b.dataset.val; delete S.errores[k];
       if(k==='garantia' && b.dataset.val==='SI' && !S.form.inicioGarantia) S.form.inicioGarantia=S.form.fechaCompra;
       render(); var again=$('[data-seg="'+k+'"][data-val="'+b.dataset.val+'"]'); if(again) again.focus();
     });

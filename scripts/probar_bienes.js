@@ -181,5 +181,11 @@ import copiar_bienes as c; a=c.alias_de_la_pagina(); print(json.dumps([c.sigla_d
   w.document.querySelector('[data-seg="garantia"][data-val="SI"]').click();
   ok(w.eval('S').form.garantia === 'SI' && !!w.document.querySelector('#f-finGarantia'), 'Sí/No es un toque, y con garantía aparece hasta cuándo');
 
+  w.eval('S').errores = {}; w.document.querySelector('#btn-enviar').click(); await new Promise(r => setTimeout(r, 50));
+  const antes = Object.keys(w.eval('S').errores).length, campo = w.document.querySelector('#f-factura');
+  campo.value = '001-001-1'; campo.dispatchEvent(new w.Event('input'));
+  ok(antes > 1 && Object.keys(w.eval('S').errores).length === antes - 1 && !campo.classList.contains('bad') && /Faltan? /.test(w.document.querySelector('#faltan').textContent),
+    'lo que se corrige deja de marcarse y de contarse al momento');
+
   console.log(`\n${n - fallos}/${n} comprobaciones bien.`); process.exit(fallos ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });
