@@ -1066,7 +1066,7 @@ seccion('24 · Califica la AC, confirma, y la calificación llega sola al Regist
   // Los flujos van por Cloudflare (worker.js): ninguna dirección firmada en las páginas.
   ok(/var FLOW_CALIF_URL = API_FLUJO \+ 'calif';/.test(HTML) && /var FLOW_DOCS_URL = API_FLUJO \+ 'docs';/.test(HTML) && /var API_FLUJO = 'https:\/\/[^/']+\/api\/flujo\/';/.test(HTML),
      'calificaciones y documentos van al intermediario de Cloudflare, cada uno a su flujo');
-  ['clm','generador','registro','instrumentos','calificacion'].forEach(d=>{
+  ['clm','generador','registro','instrumentos','calificacion','bienes'].forEach(d=>{
     const h=fs.readFileSync(path.join(__dirname,'..',d,'index.html'),'utf8');
     ok(!/powerplatform|[?&]sig=/.test(h),d+'/index.html no lleva la dirección firmada de ningún flujo');
   });

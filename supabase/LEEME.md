@@ -15,3 +15,11 @@ Los archivos 01 y 02 se probaron contra un Postgres 16 real con los roles `anon`
 `authenticated` creados como en Supabase (30 comprobaciones). Lo que no se probó es el
 inicio de sesión con Microsoft: ahí el correo llega dentro del token, y las reglas
 dependen de que ese correo sea el mismo que está en `contratos.correo`.
+
+## Bienes: `09_bienes.sql`
+
+Las tablas de la plataforma de bienes (`bienes/`): la copia de la matriz, qué áreas lleva cada
+administradora (`ac_areas`; puede llevar varias) y lo que se registra en el formulario
+(`bienes_nuevos`). Se corre **después de 01**, y antes de volver a correr `02`, que ya prueba
+también estas reglas. La copia de la matriz la escribe el robot cada mañana
+(`scripts/copiar_bienes.py`) si existe el secreto `BIENES_URL`: el Excel sigue mandando.

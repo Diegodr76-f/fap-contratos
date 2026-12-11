@@ -1,0 +1,103 @@
+-- Bienes FAP · activos fijos y bienes de control en la base
+--
+-- Se pega en Supabase → SQL Editor → Run, DESPUÉS de 01 (usa mi_correo() y es_uo()).
+-- Se puede repetir.
+--
+-- La matriz de bienes sigue siendo el Excel de la administradora de bienes: manda él.
+--   · bienes        : copia de la matriz. La escribe SOLO el robot cada mañana
+--                     (scripts/copiar_bienes.py, llave secreta). Una fila por fila del Excel.
+--   · ac_areas      : qué áreas lleva cada administradora. Una AC puede llevar varias.
+--                     La administra la UO desde la página de bienes («Accesos»).
+--   · bienes_nuevos : lo que una AC registró en el formulario. El flujo de Power Automate
+--                     ya lo escribe en el Excel y avisa a la administradora de bienes; esta
+--                     tabla es el rastro, y la lista que ella revisa.
+-- Quién ve qué:
+--   · UO (Cata, Fer, coordinación): todo.
+--   · AC: los bienes de SUS áreas, y lo que ella misma registró.
+--   · Cualquier otra cuenta, o sin sesión: nada.
+
+create table if not exists public.bienes (
+  clave       text primary key,          -- hoja|código|vez: la matriz trae códigos repetidos
+  codigo      text not null,
+  sigla       text not null,             -- el área, sacada del código (02-REEA-028-MA → REEA)
+  hoja        text not null,             -- la hoja del Excel de donde vino
+  datos       jsonb not null,            -- la fila, con los nombres de bienes/index.html
+  corrida     text not null,             -- la mañana en que el robot la vio por última vez
+  actualizado timestamptz not null default now()
+);
+create index if not exists bienes_sigla on public.bienes (sigla);
+
+create table if not exists public.ac_areas (
+  correo text not null check (correo = lower(correo)),
+  sigla  text not null,
+  primary key (correo, sigla)
+);
+
+create table if not exists public.bienes_nuevos (
+  id           bigint generated always as identity primary key,
+  creado       timestamptz not null default now(),
+  correo       text not null default public.mi_correo(),
+  sigla        text not null,
+  datos        jsonb not null,
+  estado       text not null default 'pendiente' check (estado in ('pendiente','revisado','corregir')),
+  nota         text,                      -- lo que la administradora de bienes le dice a la AC
+  revisado_por text,
+  revisado_en  timestamptz
+);
+create index if not exists bienes_nuevos_correo on public.bienes_nuevos (correo);
+
+-- ¿Puede la persona de la sesión ver esta área?
+create or replace function public.ve_area(s text) returns boolean
+language sql stable security definer set search_path = public as $$
+  select public.es_uo() or exists (select 1 from public.ac_areas a where a.correo = public.mi_correo() and a.sigla = s)
+$$;
+
+alter table public.bienes        enable row level security;
+alter table public.ac_areas      enable row level security;
+alter table public.bienes_nuevos enable row level security;
+
+revoke all on public.bienes, public.ac_areas, public.bienes_nuevos from anon, authenticated;
+grant select on public.bienes to authenticated;
+grant select, insert, delete on public.ac_areas to authenticated;
+grant select, insert, update on public.bienes_nuevos to authenticated;
+grant usage on all sequences in schema public to authenticated;
+-- El robot: copia la matriz y borra lo que ya no está en ella (solo en esta tabla).
+grant select, insert, update, delete on public.bienes to service_role;
+
+drop policy if exists bienes_ver on public.bienes;
+create policy bienes_ver on public.bienes for select to authenticated
+  using (public.ve_area(sigla));
+
+drop policy if exists ac_areas_ver on public.ac_areas;
+create policy ac_areas_ver on public.ac_areas for select to authenticated
+  using (public.es_uo() or correo = public.mi_correo());
+drop policy if exists ac_areas_uo on public.ac_areas;
+create policy ac_areas_uo on public.ac_areas for all to authenticated
+  using (public.es_uo()) with check (public.es_uo());
+
+drop policy if exists bienes_nuevos_ver on public.bienes_nuevos;
+create policy bienes_nuevos_ver on public.bienes_nuevos for select to authenticated
+  using (public.es_uo() or correo = public.mi_correo());
+-- La AC registra a su nombre y solo en un área suya; nace pendiente.
+drop policy if exists bienes_nuevos_registra on public.bienes_nuevos;
+create policy bienes_nuevos_registra on public.bienes_nuevos for insert to authenticated
+  with check (correo = public.mi_correo() and public.ve_area(sigla) and estado = 'pendiente');
+-- Revisar es de la UO.
+drop policy if exists bienes_nuevos_revisa on public.bienes_nuevos;
+create policy bienes_nuevos_revisa on public.bienes_nuevos for update to authenticated
+  using (public.es_uo()) with check (public.es_uo());
+
+-- Quién revisó y cuándo lo pone la base, no la página.
+create or replace function public.firma_revision() returns trigger
+language plpgsql as $$
+begin
+  if (new.correo, new.sigla, new.datos, new.creado) is distinct from (old.correo, old.sigla, old.datos, old.creado) then
+    raise exception 'Lo registrado no se cambia: se pide corregir';
+  end if;
+  new.revisado_por := public.mi_correo();
+  new.revisado_en  := now();
+  return new;
+end $$;
+drop trigger if exists bienes_nuevos_firma on public.bienes_nuevos;
+create trigger bienes_nuevos_firma before update on public.bienes_nuevos
+  for each row execute function public.firma_revision();

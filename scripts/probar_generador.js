@@ -1557,7 +1557,24 @@ let msg='';await wf.postFlujo(wf.FLOW_DOCS_URL,'{}').catch(e=>{msg=e.message;});
 ok(/entrar con tu cuenta Microsoft/.test(msg),'y el envío de documentos dice qué hacer',msg);
 };
 
-return seccion35().then(seccion36).then(()=>{
+const seccion37=async()=>{
+seccion('37 · Al entregar un bien, «Registrar en Bienes» lleva lo comprado al registro de bienes');
+const wb=nuevoDom();let abierto='';wb.open=u=>{abierto=u;};
+wb.newExp('Equipos de campo');
+Object.assign(wb.D(),{areaId:'a1',tipoProceso:'Comparación de precios',bienServicio:'Bien',tipoBien:'Bien de control',
+  adjudicado:'Equipos del Norte S.A.',fechaRecepcion:'2026-10-01',
+  items:[{desc:'GPS',unidad:'Unidad',cantidad:'2',punit:'200',iva:'15'},{desc:'Brújula',unidad:'Unidad',cantidad:'1',punit:'40',iva:'0'},{desc:'',cantidad:'3',punit:'9'}]});
+wb.D().provs[0]={razon:'Equipos del Norte S.A.',ruc:'1791234567001',monto:'500'};
+wb.registrarEnBienes();
+const pb=JSON.parse(wb.localStorage.getItem('fap_bienes_precarga')||'null');
+ok(pb&&pb.unidades.length===3,'una unidad por cada cosa comprada (2 GPS y 1 brújula; el ítem vacío no)',pb&&pb.unidades);
+ok(pb&&pb.unidades[0].valor===230&&pb.unidades[2].valor===40,'cada una con su valor con IVA, según la tarifa de su ítem',pb&&pb.unidades.map(u=>u.valor));
+ok(pb&&pb.proveedor==='Equipos del Norte S.A.'&&pb.ruc==='1791234567001'&&pb.fechaCompra==='2026-10-01'&&pb.tipoBien==='Bien de control','con el proveedor, su RUC, la fecha y el tipo de bien');
+ok(abierto==='../bienes/','y abre el registro de bienes',abierto);
+ok(/registrarEnBienes\(\)/.test(wb.renderDocumentos.toString())&&/x\.id==='entrega'&&x\.ready/.test(wb.renderDocumentos.toString()),'el botón va en la tarjeta del acta de entrega, cuando está lista');
+};
+
+return seccion35().then(seccion36).then(seccion37).then(()=>{
 console.log('\n'+(fallos?('✗ '+fallos+' fallo(s) de '+pruebas):('✓ '+pruebas+' comprobaciones, todas pasan')));
   process.exit(fallos?1:0);
 });

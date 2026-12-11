@@ -57,3 +57,13 @@ jobs:
             echo "La copia a Supabase falló (el archivo de siempre sí se publicó). Mira el AVISO del paso del robot."
             exit 1
           fi
+
+      # La matriz de bienes (otro Excel, el de la administradora de bienes) a la tabla `bienes`.
+      # Va al final: si falla, los contratos ya se publicaron. Sin el secreto BIENES_URL, no hace nada.
+      - name: Copiar la matriz de bienes a Supabase
+        if: ${{ !cancelled() }}
+        env:
+          BIENES_URL: ${{ secrets.BIENES_URL }}
+          SUPABASE_URL: https://ydbjbrxfejcvtlhcslza.supabase.co
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+        run: python scripts/copiar_bienes.py
