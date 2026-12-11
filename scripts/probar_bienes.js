@@ -138,6 +138,18 @@ async function registrar(w, campos) {
   w = await abrir('ana@fias.org.ec', { bd: bd4 });
   await ir(w, 'enviados');
   ok(/Corregir/.test(texto(w)) && /Falta la serie/.test(texto(w)), 'la AC ve en «Lo que registré» qué tiene que corregir');
+  // Aprobar escribe en la matriz: primero el flujo y, si responde, la base.
+  w = await abrir('uo@fias.org.ec', { bd: bd4 }); await ir(w, 'revision');
+  bd4.bienes_nuevos.push({ id: 2, creado: '2026-12-10T11:00:00Z', correo: 'ana@fias.org.ec', sigla: 'PNS', estado: 'pendiente',
+    datos: { codigo: '02-PNS-004-MA', descripcion: 'GPS', valor: 300, _id: '02-PNS-004-MA|1' } });
+  w = await abrir('uo@fias.org.ec', { bd: bd4, flujoFalla: true }); await ir(w, 'revision');
+  w.document.querySelector('[data-revok="2"]').click(); await pausa(30);
+  ok(bd4.bienes_nuevos[1].estado === 'pendiente', 'si el flujo de la matriz falla, no se marca revisado');
+  w = await abrir('uo@fias.org.ec', { bd: bd4 }); await ir(w, 'revision');
+  w.document.querySelector('[data-revok="2"]').click(); await pausa(30);
+  const aMatriz = w._flujo.find(f => /api\/flujo\/bienesmatriz$/.test(f.u));
+  ok(bd4.bienes_nuevos[1].estado === 'revisado' && aMatriz && JSON.parse(aMatriz.o.body)._id === '02-PNS-004-MA|1' && JSON.parse(aMatriz.o.body)._aprobadoPor === 'uo@fias.org.ec',
+    'al aprobar, la fila va a la matriz con su _id original y se marca revisado', aMatriz && aMatriz.o.body);
 
   console.log('\n5. Lo que trae La Mágica');
   const pre = { proceso: 'Compra de equipos', siglas: 'REEA', area: 'Reserva Ecológica El Ángel', proveedor: 'Ferretería X', ruc: '1790000000001',

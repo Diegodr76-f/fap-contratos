@@ -305,6 +305,7 @@ var SB_URL='https://ydbjbrxfejcvtlhcslza.supabase.co', SB_KEY='sb_publishable_V4
 // El flujo que escribe el bien nuevo en la matriz y avisa a la administradora de bienes. Su
 // dirección firmada vive en el Worker (secreto FLUJO_BIENES), nunca en esta página.
 var API_FLUJO_BIENES='https://fap-contratos.drodriguez-97d.workers.dev/api/flujo/bienes';
+var API_FLUJO_MATRIZ='https://fap-contratos.drodriguez-97d.workers.dev/api/flujo/bienesmatriz';
 // Lo que La Mágica deja al pulsar «Registrar en Bienes» en el acta de entrega (mismo sitio).
 var LS_PRECARGA='fap_bienes_precarga';
 
@@ -464,6 +465,7 @@ function nuevoDeBase(r){
   var e=Object.assign({}, r.datos||{});
   e._id=r.id; e._estado=r.estado; e._nota=r.nota||''; e._correo=r.correo; e._sigla=r.sigla;
   e._enviado=r.creado; e._revisadoPor=r.revisado_por||'';
+  e._datos=r.datos||{};   // tal como se registró: es lo que recibe el flujo de la matriz al aprobar
   return e;
 }
 /* Devuelve null sin sesión. Con sesión, el rol y las áreas los dice la base (personas,
@@ -496,10 +498,11 @@ async function cargarDeLaBase(){
     nuevos: r[3].map(nuevoDeBase)
   };
 }
-// El aviso a la administradora (y la fila en la matriz) por el Worker, con la sesión.
-async function postFlujoBienes(fila){
+// Por el Worker, con la sesión: al registrar, el correo a la administradora (API_FLUJO_BIENES);
+// al aprobarlo ella, la fila en la matriz (API_FLUJO_MATRIZ, solo la Unidad Operativa).
+async function postFlujoBienes(fila, url){
   var s=(await clienteSb().auth.getSession()).data.session;
-  return fetch(API_FLUJO_BIENES, {method:'POST',
+  return fetch(url||API_FLUJO_BIENES, {method:'POST',
     headers:{'Content-Type':'application/json', Authorization:'Bearer '+(s?s.access_token:'')},
     body:JSON.stringify(fila)});
 }
@@ -1754,19 +1757,28 @@ function vistaRevisionBase(){
   var cab='<thead><tr><th>Código y bien</th><th>Área</th><th>Registró</th><th>Custodio</th><th style="text-align:right">Valor</th><th></th></tr></thead>';
   return '<div class="panel">'+
     '<div class="ptitle">'+(pend.length?pend.length+' bien(es) registrados por revisar':'Nada pendiente')+'</div>'+
-    '<p class="psub">Lo que las administradoras registraron en el formulario. Ya está en la matriz y te llegó el correo; '+
-      'aquí lo das por revisado o le pides a la AC que corrija algo (ella lo ve en «Lo que registré»).</p>'+
+    '<p class="psub">Lo que las administradoras registraron en el formulario; te llegó el correo. '+
+      'Al darlo por revisado se escribe en la matriz; o le pides a la AC que corrija algo (ella lo ve en «Lo que registré»).</p>'+
     (pend.length?'<div class="tablewrap"><table class="list">'+cab+'<tbody>'+pend.map(function(e){return fila(e,true);}).join('')+'</tbody></table></div>':'')+
   '</div>'+
   (hechos.length?'<div class="panel"><div class="ptitle">Revisados hace poco</div>'+
     '<div class="tablewrap"><table class="list">'+cab+'<tbody>'+hechos.map(function(e){return fila(e,false);}).join('')+'</tbody></table></div></div>':'');
 }
 async function marcarRevision(id, estado, nota){
+  // Aprobar es lo que escribe en el Excel: primero el flujo y, solo si respondió, la base. Si el
+  // flujo falla no se marca revisado y se puede reintentar; el flujo no repite una fila con el mismo _id.
+  if(estado==='revisado'){
+    var reg=S.nuevos.filter(function(e){ return e._id===id; })[0];
+    try{
+      var f=await postFlujoBienes(Object.assign({}, reg._datos, {_aprobadoPor:S.correo}), API_FLUJO_MATRIZ);
+      if(!f.ok) throw new Error('HTTP '+f.status);
+    }catch(e){ toast('No se pudo escribir en la matriz ('+(e.message||e)+'). No se marcó como revisado: prueba otra vez.', 7000); render(); return; }
+  }
   var r=await clienteSb().from('bienes_nuevos').update({estado:estado, nota:nota||null}).eq('id',id).select().single();
   if(r.error){ toast('No se pudo guardar: '+r.error.message, 6000); return; }
   var nuevo=nuevoDeBase(r.data);
   S.nuevos=S.nuevos.map(function(e){ return e._id===id ? nuevo : e; });
-  render(); toast(estado==='revisado'?'Marcado como revisado.':'Se le pidió la corrección a la AC.');
+  render(); toast(estado==='revisado'?'Revisado y escrito en la matriz.':'Se le pidió la corrección a la AC.');
 }
 function vistaRevision(){
   if(S.sb) return vistaRevisionBase();
