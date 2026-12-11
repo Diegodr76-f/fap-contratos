@@ -109,6 +109,17 @@
   .chip{all:unset;cursor:pointer;font-size:12.5px;font-weight:600;color:var(--muted);padding:7px 13px;border:1.5px solid var(--line);border-radius:99px;background:#fff}
   .chip.on{background:var(--ink);color:#fff;border-color:var(--ink)}
   .chips{display:flex;gap:8px;flex-wrap:wrap}
+  .mapa-areas{display:grid;grid-template-columns:minmax(260px,400px) 1fr;gap:18px;align-items:start}
+  @media(max-width:900px){.mapa-areas{grid-template-columns:1fr}.mapa-areas .mapbox{max-width:420px;width:100%;margin:0 auto;position:static}}
+  .mapbox{background:#DDE7F2;border:1px solid var(--line2);border-radius:15px;overflow:hidden;position:sticky;top:12px}
+  .map-svg{width:100%;height:auto;display:block}
+  .map-ec{fill:#FBFCFE;stroke:#B9C6D8;stroke-width:2;stroke-linejoin:round}
+  .map-nb{fill:#E7EDF4;stroke:#CDD8E5;stroke-width:1.5;stroke-linejoin:round}
+  .map-pt{cursor:pointer;stroke:#fff;stroke-width:1.6;fill-opacity:.82}
+  .map-pt:hover,.map-pt:focus-visible{fill-opacity:1;stroke:var(--ink);stroke-width:2.5;outline:none}
+  .map-lbl{font-family:'Titillium Web',sans-serif;font-size:32px;font-weight:700;fill:var(--ink);paint-order:stroke;stroke:#FBFCFE;stroke-width:7px;stroke-linejoin:round;pointer-events:none}
+  .map-ley{display:flex;flex-wrap:wrap;gap:6px 14px;padding:8px 12px;font-size:12px;color:var(--muted);background:#fff;border-top:1px solid var(--line2)}
+  .map-ley i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px}
   .kpis{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin-bottom:18px}
   @media(max-width:1000px){.kpis{grid-template-columns:repeat(3,1fr)}}
   @media(max-width:560px){.kpis{grid-template-columns:repeat(2,1fr)}}
@@ -380,6 +391,12 @@ var SIGLA_ALIAS = {
   'REMCHU':'REMCH',
   'RECM':'RCM'
 };
+/* Mapa del panel de la UO. El encuadre, la silueta y los puntos son los del mapa del CLM
+   (clm/index.html: MAP_VIEW, MAP_PATHS, AREAS_GEO; fuentes en MAPA_AREAS.md), por sigla.
+   probar_bienes.js comprueba que no se separen. RPFMS no está en el CLM: es referencial (Guayaquil). */
+var MAP_VIEW={lon0:-81.30,lon1:-75.05,lat0:-5.20,lat1:1.60,w:1000,h:1088};
+var MAP_PATHS={ec:"M395.5 26.5L404.7 33.0L421.4 53.3L431.8 53.8L437.0 64.6L450.2 65.2L468.1 84.1L488.2 92.7L509.0 108.7L541.2 116.0L543.5 123.0L552.2 126.5L571.7 121.1L580.4 124.9L581.5 136.5L585.0 141.4L601.1 151.1L613.2 151.9L618.4 186.5L624.2 194.0L654.7 202.4L666.2 199.2L674.9 200.3L680.6 207.0L696.7 210.0L706.5 217.5L720.4 215.9L730.7 218.6L731.9 211.6L747.4 214.6L757.8 221.3L782.6 215.4L781.4 191.6L789.5 190.8L799.8 182.2L811.9 190.8L826.3 192.4L828.6 199.7L839.6 197.8L855.7 223.5L877.0 240.0L887.4 244.3L907.6 243.5L933.5 262.4L962.9 273.2L955.4 279.1L939.2 282.1L922.0 275.1L908.1 272.9L905.3 276.7L908.7 284.8L915.6 285.4L928.9 293.2L943.3 326.7L966.3 342.9L966.9 357.2L961.7 361.0L960.6 375.6L967.5 405.3L971.5 411.3L952.5 412.1L942.7 402.3L916.2 502.0L833.3 596.6L824.0 603.9L741.1 666.3L549.3 734.4L537.2 744.7L511.3 775.2L504.4 787.6L496.3 794.1L496.3 797.6L503.2 804.6L502.1 812.5L491.7 817.1L487.1 801.7L472.1 798.4L463.5 831.1L464.0 844.9L460.0 846.2L461.7 859.5L452.5 868.9L448.5 887.8L438.1 892.7L435.8 911.9L418.5 948.4L420.3 960.3L426.0 965.7L420.8 974.8L419.1 986.7L391.5 1000.2L384.0 1007.0L379.4 1015.6L384.0 1031.0L382.2 1034.3L371.3 1035.9L366.7 1049.7L358.0 1057.8L351.1 1052.9L319.5 1049.7L313.7 1040.8L295.8 1025.6L283.7 994.8L287.8 982.7L263.0 966.2L240.5 973.5L234.8 972.7L223.3 959.7L210.6 958.1L185.8 941.3L173.7 944.9L167.4 957.8L146.7 972.1L139.7 971.3L129.4 962.1L153.0 927.8L132.8 930.0L125.9 909.5L129.4 898.4L133.4 894.1L139.7 893.0L155.9 898.4L166.8 887.0L181.8 878.4L172.6 859.2L173.7 838.7L172.0 830.6L168.0 828.4L169.7 818.1L164.5 813.8L165.7 804.1L153.6 799.0L153.6 794.9L158.8 787.3L157.6 796.3L162.2 787.3L166.8 791.7L186.4 788.4L198.5 768.7L202.0 769.2L201.4 780.9L215.8 767.6L218.7 754.4L227.9 736.8L226.7 730.3L234.2 705.2L244.0 681.4L251.5 670.9L248.6 654.4L241.7 653.1L233.6 636.3L233.6 609.6L229.0 601.7L230.2 593.4L245.7 576.9L234.8 583.1L234.2 587.1L227.9 588.0L223.8 600.9L230.2 623.6L224.4 663.1L220.4 667.9L208.3 673.3L197.9 668.5L196.8 665.8L207.7 652.8L216.9 655.8L219.2 653.3L218.1 650.1L217.5 653.3L211.7 649.0L202.5 651.7L201.4 649.6L206.6 633.3L211.7 631.7L215.8 625.2L206.0 628.2L195.6 649.3L180.1 669.8L170.8 676.6L163.4 674.1L163.4 679.8L169.1 687.9L167.4 692.8L156.4 689.8L133.4 674.9L102.9 642.5L79.3 636.0L70.0 628.7L62.0 627.1L58.5 617.7L45.9 602.8L56.2 605.8L59.1 610.6L68.9 608.5L89.1 592.5L90.2 583.1L86.2 571.7L90.8 568.5L90.8 560.7L82.7 533.9L71.2 512.6L71.8 508.3L77.5 504.5L77.0 496.1L85.6 490.4L85.6 478.5L89.1 471.0L66.6 439.4L62.6 423.1L75.8 408.0L92.5 405.0L97.7 408.0L103.5 403.7L109.2 406.7L116.7 402.1L120.2 398.3L125.3 374.8L134.6 354.0L140.3 351.8L143.2 359.4L159.9 362.1L159.9 359.9L145.5 356.1L138.0 345.3L128.8 317.0L138.6 310.2L148.4 291.6L156.4 283.7L159.3 286.2L162.8 284.5L180.6 268.1L192.2 249.7L197.3 247.5L201.4 236.2L200.2 205.1L202.0 198.9L207.1 204.0L209.4 197.6L200.8 182.7L205.4 166.5L202.0 155.9L193.3 151.6L191.0 147.3L192.2 131.1L200.8 121.6L211.2 122.7L230.2 115.7L245.7 103.3L263.0 95.4L260.7 108.7L269.3 120.8L264.2 110.8L265.3 100.6L269.3 96.5L276.3 98.7L298.1 83.5L324.6 81.1L328.1 83.3L341.3 80.0L358.6 61.1L366.1 65.2L369.6 76.8L374.2 72.7L375.3 62.7L379.4 57.1L384.0 58.1L388.6 49.8L397.8 51.7L386.8 44.9L394.9 34.9L395.5 26.5ZM198.5 682.0L205.4 682.2L223.3 692.0L208.9 703.6L187.0 739.2L175.5 741.4L165.7 739.0L166.2 710.6L174.3 692.0L198.5 682.0ZM384.0 36.3L385.1 46.0L382.2 56.8L378.2 54.9L374.8 58.1L369.0 50.0L384.0 36.3ZM237.1 653.9L244.6 662.8L235.4 670.6L234.8 677.6L227.9 680.1L226.7 676.3L237.1 653.9Z",co:"M395.5 26.5L397.8 25.2L391.5 17.6L390.3 6.5L384.0 8.7L364.4 -6.2L392.6 -35.3L406.4 -37.0L436.4 -29.1L438.7 -40.0L1040.0 -40.0L1040.0 289.5L1036.0 283.2L1026.8 291.6L1015.3 288.1L1006.6 279.1L999.7 277.5L985.3 262.9L972.6 261.3L969.8 268.1L962.9 273.2L933.5 262.4L907.6 243.5L881.6 242.4L855.7 223.5L839.6 197.8L828.6 199.7L826.3 192.4L811.9 190.8L799.8 182.2L789.5 190.8L781.4 191.6L782.6 215.4L757.8 221.3L747.4 214.6L731.9 211.6L730.7 218.6L720.4 215.9L706.5 217.5L696.7 210.0L680.6 207.0L674.9 200.3L666.2 199.2L654.7 202.4L624.2 194.0L618.4 186.5L613.2 151.9L601.1 151.1L585.0 141.4L581.5 136.5L580.4 124.9L571.7 121.1L552.2 126.5L543.5 123.0L541.2 116.0L509.0 108.7L488.2 92.7L468.1 84.1L450.2 65.2L437.0 64.6L431.8 53.8L421.4 53.3L404.7 33.0L395.5 26.5Z",pe:"M1040.0 1128.0L57.0 1128.0L36.6 1107.0L26.8 1104.0L16.5 1089.4L21.7 1082.4L19.4 1078.9L22.2 1076.2L20.5 1069.9L27.4 1066.4L29.7 1069.1L34.9 1068.6L37.8 1059.4L34.3 1051.8L24.0 1042.7L-6.0 1004.6L-0.8 998.9L-1.4 981.6L-4.8 972.1L3.2 959.4L0.9 946.7L5.5 936.5L21.7 924.6L30.3 913.2L37.8 909.7L53.9 886.2L68.9 875.7L78.7 854.3L109.8 834.6L122.5 816.8L146.7 812.5L153.6 799.0L165.7 804.1L164.5 813.8L169.7 818.1L168.0 828.4L172.0 830.6L173.7 838.7L172.6 859.2L181.8 878.4L166.8 887.0L155.9 898.4L139.7 893.0L133.4 894.1L129.4 898.4L125.9 909.5L132.8 930.0L153.0 927.8L130.0 959.4L130.5 965.4L139.7 971.3L146.7 972.1L167.4 957.8L173.7 944.9L185.8 941.3L210.6 958.1L223.3 959.7L234.8 972.7L240.5 973.5L263.0 966.2L287.8 982.7L283.7 994.8L295.8 1025.6L313.7 1040.8L319.5 1049.7L351.1 1052.9L358.0 1057.8L366.7 1049.7L371.3 1035.9L382.2 1034.3L384.0 1031.0L379.4 1020.0L384.0 1007.0L391.5 1000.2L419.1 986.7L420.8 974.8L426.0 965.7L420.3 960.3L418.5 948.4L435.8 911.9L438.1 892.7L448.5 887.8L452.5 868.9L461.7 859.5L460.0 846.2L464.0 844.9L463.5 831.1L472.1 798.4L487.1 801.7L491.7 817.1L502.1 812.5L503.2 804.6L496.3 797.6L496.3 794.1L504.4 787.6L511.3 775.2L537.2 744.7L549.3 734.4L723.8 673.1L748.0 662.0L833.3 596.6L916.2 502.0L942.7 402.3L952.5 412.1L971.5 410.2L967.5 405.3L960.6 375.6L961.7 361.0L966.9 357.2L966.3 342.9L943.3 326.7L935.8 313.7L930.6 295.6L915.6 285.4L908.7 284.8L905.3 276.7L908.1 272.9L923.7 275.6L935.2 281.8L953.1 280.0L969.8 268.1L972.6 261.3L978.4 261.0L988.8 264.6L999.7 277.5L1006.6 279.1L1015.3 288.1L1028.5 291.6L1034.3 283.7L1039.5 286.2L1040.0 287.2Z"};
+var GEO={PNA:[-0.5000,-78.1400],PNCC:[-0.3500,-77.9500],PNCCa:[0.5833,-78.6833],PNC:[-0.6800,-78.4400],PNLL:[-1.1500,-78.2000],PNM:[-1.5500,-80.7500],PNP:[-4.1200,-79.1000],PNRNS:[-2.7339,-78.5441],PNS:[-2.0000,-78.3333],PNSNG:[-0.3833,-77.5500],PNYCI:[-4.7060,-79.3650],PNY:[-0.9500,-75.9000],REAR:[-3.5380,-80.1370],RECB:[0.3170,-77.3121],REEA:[0.7167,-77.9500],REI:[-0.7000,-78.8000],REMACH:[0.4772,-79.7856],RCM:[1.2200,-78.9300],REMCH:[-2.4200,-79.6500],RBCP:[-4.6000,-78.7667],RBCC:[-0.9500,-77.9500],RBEC:[-3.4476,-78.1979],RBEQ:[-3.5000,-78.3800],RBL:[-0.4167,-76.5833],RGP:[0.0333,-78.5000],RMEP:[-1.9362,-80.7889],RMGSF:[0.7500,-80.1200],RMISC:[-3.1700,-80.4400],RPFCH:[-1.4700,-78.8200],RPFC:[0.0000,-76.1800],RMPSE:[-2.2000,-80.9800],RVSEP:[0.5000,-79.3000],RVSEZ:[-3.8000,-78.5000],RVSMERE:[0.9800,-79.6500],REVISICOF:[-0.6600,-80.3800],RVSCH:[1.2200,-78.7800],RVSMT:[-2.7500,-79.0500],REVISMEM:[-2.6800,-80.3100],RVSMERM:[0.6000,-80.0200],RVSMCP:[-1.0330,-80.7900],RVSP:[-0.4667,-78.4833],ANRB:[-0.6000,-78.5000],ANRIS:[-2.2170,-79.8500],ANRPL:[-2.6600,-80.3500],DAPOFC:[-0.1807,-78.4678],RPFMS:[-2.2200,-79.9500]};
 var AREA_IX = (function(){ var m={}; AREAS.forEach(function(a){m[a.s]=a;}); return m; })();
 function areaNombre(s){ var a=AREA_IX[s]; return a?a.n:(s||'—'); }
 
@@ -1600,6 +1617,45 @@ function botonExcel(){
 }
 
 /* ---------- vista: panel ---------- */
+/* El mapa del panel: un círculo por área, su ÁREA crece con el valor (r ∝ √v), en rojo si
+   tiene algo urgente. Tocarlo abre la lista de esa área (data-area, como las filas). */
+function mapaAreas(filas){
+  var V=MAP_VIEW, maxV=Math.max(1, Math.max.apply(null, filas.map(function(r){ return r.d.v; })));
+  var pts=filas.filter(function(r){ return GEO[r.s]; }).map(function(r){
+    var g=GEO[r.s];
+    return {r:r, x:(g[1]-V.lon0)/(V.lon1-V.lon0)*V.w, y:(V.lat1-g[0])/(V.lat1-V.lat0)*V.h,
+            rad:Math.max(10, 46*Math.sqrt(r.d.v/maxV))};
+  }).sort(function(a,b){ return b.rad-a.rad; });   // los grandes debajo: los chicos siguen tocables
+  var marcas=pts.map(function(p){
+    var d=p.r.d, t=areaNombre(p.r.s)+' · '+d.n+' bien'+(d.n===1?'':'es')+' · '+money0(d.v)+(d.alert?' · '+d.alert+' urgente'+(d.alert===1?'':'s'):'');
+    return '<circle class="map-pt" tabindex="0" role="button" aria-label="'+esc(t)+'" data-area="'+esc(p.r.s)+'" cx="'+p.x.toFixed(1)+'" cy="'+p.y.toFixed(1)+
+      '" r="'+p.rad.toFixed(1)+'" fill="'+(d.alert?'var(--red)':'var(--navy2)')+'"><title>'+esc(t)+'</title></circle>';
+  }).join('');
+  // Se rotulan, de mayor a menor, las siglas que caben sin pisar otra etiqueta ni otro círculo.
+  var puestas=[], etq=[];
+  pts.forEach(function(p){
+    if(etq.length>=12) return;
+    var w=p.r.s.length*20, h=34;
+    [[p.x+p.rad+6,'start'],[p.x-p.rad-6,'end']].some(function(c){
+      var x0=c[1]==='start'?c[0]:c[0]-w, b={x0:x0-2,y0:p.y-h/2-2,x1:x0+w+2,y1:p.y+h/2+2};
+      if(b.x0<4||b.x1>V.w-4) return false;
+      var pisa=function(o){ return !(b.x1<o.x0||b.x0>o.x1||b.y1<o.y0||b.y0>o.y1); };
+      if(puestas.some(pisa) || pts.some(function(q){ return q!==p && pisa({x0:q.x-q.rad,y0:q.y-q.rad,x1:q.x+q.rad,y1:q.y+q.rad}); })) return false;
+      puestas.push(b);
+      etq.push('<text class="map-lbl" x="'+c[0].toFixed(1)+'" y="'+(p.y+11).toFixed(1)+'" text-anchor="'+c[1]+'">'+esc(p.r.s)+'</text>');
+      return true;
+    });
+  });
+  return '<svg class="map-svg" viewBox="0 0 '+V.w+' '+V.h+'" role="group" aria-label="Mapa del Ecuador con los bienes por área">'+
+    '<path class="map-nb" d="'+MAP_PATHS.co+'"/><path class="map-nb" d="'+MAP_PATHS.pe+'"/><path class="map-ec" d="'+MAP_PATHS.ec+'"/>'+
+    marcas+etq.join('')+'</svg>';
+}
+
+function sinPunto(filas){
+  var f=filas.filter(function(r){ return !GEO[r.s]; });
+  return f.length ? '<span>Sin punto en el mapa: '+f.map(function(r){ return esc(r.s)+' ('+r.d.n+')'; }).join(', ')+'</span>' : '';
+}
+
 function vistaPanel(){
   if(!S.bienes.length) return sinDatos();
   var b=S.bienes;
@@ -1632,7 +1688,9 @@ function vistaPanel(){
   '<div class="panel">'+
     '<div class="ptitle">Cómo se reparte el patrimonio</div>'+
     '<p class="psub">'+activos+' activos fijos y '+(b.length-activos)+' bienes de control, en '+filas.length+' áreas. '+
-      'El valor en libros se recalcula al abrir esta página, no queda congelado en el Excel.</p>'+
+      'Toca un área en el mapa o en la tabla para ver sus bienes.</p>'+
+    '<div class="mapa-areas"><div class="mapbox">'+mapaAreas(filas)+
+      '<div class="map-ley"><span><i style="background:var(--navy2)"></i>Al día</span><span><i style="background:var(--red)"></i>Con algo urgente</span><span>El tamaño es el valor</span>'+sinPunto(filas)+'</div></div>'+
     '<div class="tablewrap"><table class="list"><thead><tr>'+
       '<th>Área</th><th style="text-align:right">Bienes</th><th style="text-align:right">Valor</th><th>Peso</th><th style="text-align:right">Urgentes</th>'+
     '</tr></thead><tbody>'+
@@ -1647,14 +1705,14 @@ function vistaPanel(){
         '<td class="num">'+(r.d.alert?'<span class="badge b-r">'+r.d.alert+'</span>':'—')+'</td>'+
       '</tr>';
     }).join('')+
-    '</tbody></table></div>'+
+    '</tbody></table></div></div>'+
   '</div>'+
 
   '<div class="panel">'+
     '<div class="ptitle">Datos</div>'+
     '<p class="psub">'+(S.fuente==='excel'
       ? 'Estás viendo la matriz que abriste en este navegador. No se guardó en ningún lado.'
-      : 'Consultado en vivo a la Lista de SharePoint al iniciar sesión — no es una copia guardada en ningún lado.')+'</p>'+
+      : 'Es la copia de la matriz que el robot trae del Excel cada mañana; el Excel sigue mandando.')+'</p>'+
     '<div style="display:flex;gap:10px;flex-wrap:wrap">'+
       '<button class="btn line sm" id="csvTodo">Exportar toda la matriz (CSV)</button>'+
       '<button class="btn line sm" id="abrirXlsx">Abrir otra matriz (.xlsx)</button>'+
@@ -2156,6 +2214,7 @@ function enlazar(){
     tr.addEventListener('click', function(){
       S.filtro={q:'', area:tr.dataset.area, hoja:'', alerta:''}; S.vista='bienes'; render();
     });
+    tr.addEventListener('keydown', function(e){ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); tr.dispatchEvent(new Event('click')); } });
   });
   document.querySelectorAll('[data-verk]').forEach(function(b){
     b.addEventListener('click', function(){
