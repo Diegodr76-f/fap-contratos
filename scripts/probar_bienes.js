@@ -168,5 +168,18 @@ async function registrar(w, campos) {
 import copiar_bienes as c; a=c.alias_de_la_pagina(); print(json.dumps([c.sigla_de_codigo(x,u,a) for x,u in json.loads(sys.argv[1])]))`, JSON.stringify(casos)]).toString());
   ok(JSON.stringify(js) === JSON.stringify(py), 'los mismos casos dan la misma sigla en las dos', { js, py });
 
+  console.log('\n8. Lo que ve primero la AC');
+  w = await abrir('ana@fias.org.ec');
+  S = w.eval('S');
+  ok(S.vista === 'bienes' && !!w.document.querySelector('[data-v2="registrar"]'), 'abre en sus bienes, con «Registrar un bien» a un toque');
+  const sinDocs = { codigo: 'X', foto: '', acta: '', custodio: 'A', asegurado: 'SI', finSeguro: '2099-01-01', fechaCompra: '2026-01-01', valor: 100, hoja: 'Bienes control', dep: {} };
+  ok(!w.eval('porCompletar')(sinDocs) && /Falta foto y acta/.test(w.eval('estadoCorto')(sinDocs)), 'sin foto ni acta: una línea tranquila, no «requiere atención»');
+  ok(w.eval('porCompletar')(Object.assign({}, sinDocs, { custodio: '' })), 'sin custodio sí requiere atención');
+  w.document.querySelector('[data-cifra="completar"]').click();
+  ok(w.eval('S').filtro.alerta === 'completar', 'la cifra «Requieren atención» filtra la lista');
+  w.document.querySelector('[data-v2="registrar"]').click();
+  w.document.querySelector('[data-seg="garantia"][data-val="SI"]').click();
+  ok(w.eval('S').form.garantia === 'SI' && !!w.document.querySelector('#f-finGarantia'), 'Sí/No es un toque, y con garantía aparece hasta cuándo');
+
   console.log(`\n${n - fallos}/${n} comprobaciones bien.`); process.exit(fallos ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

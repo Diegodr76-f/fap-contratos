@@ -898,6 +898,15 @@ de un bien ofrece «Registrar en Bienes» (`registrarEnBienes()`): deja `localSt
 ['fap_bienes_precarga']` con una unidad por cosa comprada y su valor con IVA. Pruebas:
 `node scripts/probar_bienes.js` y la sección 37 de `probar_generador.js`.
 
+**Se ve y se usa como el CLM** (diciembre de 2026): misma letra (`instrumentos/fuentes/`), mismos colores
+y los íconos del CLM (`IC`), y en el teléfono el menú es una fila que se desliza. La AC abre en **Mis
+bienes** —cifras que son filtros, y en el teléfono cada bien es una tarjeta— con «Registrar un bien» a
+un toque; desde La Mágica abre directo el formulario. El formulario pide primero **lo esencial** y deja
+detalle, enlaces, seguro y garantía en «Más datos»; el código y lo que sale solo van al lado
+(`tarjetaAutomatica()`), con el botón de registrar. Sí/No y el estado físico son botones (`seg()`).
+**Foto y acta que faltan no cuentan como «requiere atención»** (`porCompletar()`, `estadoCorto()`): son
+casi toda la matriz y se dicen en una línea, no en etiquetas de color. Sección 8 de `probar_bienes.js`.
+
 ## Datos de contratos
 
 **Nunca publiques datos de contratos en claro.** El sitio es público y estático:
