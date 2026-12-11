@@ -2564,6 +2564,8 @@ function gen(id){var doc=documents().find(function(x){return x.id===id;});if(doc
 // vive como secreto en Cloudflare (worker.js). Se llega con la sesión de Microsoft (la de NUBE).
 var API_FLUJO = 'https://fap-contratos.drodriguez-97d.workers.dev/api/flujo/';
 var FLOW_DOCS_URL = API_FLUJO + 'docs';
+// Cloudflare acepta hasta 100 MB por envío, y los archivos viajan en base64 (un tercio más).
+var MAX_ENVIO = 70 * 1024 * 1024;
 function postFlujo(url,cuerpo){
   var h={'Content-Type':'application/json'};
   var ses=NUBE.db?NUBE.db.auth.getSession().then(function(r){ return r&&r.data&&r.data.session; },function(){ return null; }):Promise.resolve(null);
@@ -2571,6 +2573,7 @@ function postFlujo(url,cuerpo){
     .then(function(r){
       if(r.status===401) throw new Error('falta entrar con tu cuenta Microsoft del FIAS: pulsa «Entrar» arriba');
       if(r.status===403) throw new Error('tu cuenta no tiene permiso para este envío');
+      if(r.status===413) throw new Error('los archivos pesan demasiado: envíalos en dos partes');
       if(!r.ok) throw new Error('HTTP '+r.status);
       return true;
     });
@@ -2724,7 +2727,7 @@ function renderUnidad(){
      +"<div style='margin-top:16px'><label class='fl'>Observaciones (opcional)</label><textarea class='inp' id='uoObs' rows='2' placeholder='Notas para la Unidad Operativa'></textarea></div>"
      +"<div style='margin-top:16px'><label class='fl'>Adjunte los archivos del proceso</label>"
        +"<input type='file' id='uoFiles' multiple accept='.doc,.docx,.xls,.xlsx,.ppt,.pptx,.pdf,image/*,video/*,audio/*' style='display:block;width:100%;padding:10px;border:1.5px dashed #C7D0EC;border-radius:9px;background:#F7F8FC' onchange='uoListFiles()'>"
-       +"<div class='help'>Hasta 10 archivos, 100 MB cada uno. Word, Excel, PPT, PDF, imagen, video o audio.</div>"
+       +"<div class='help'>Hasta 10 archivos, unos 70 MB entre todos. Word, Excel, PPT, PDF, imagen, video o audio.</div>"
        +"<div id='uoFileList' style='margin-top:8px;font-size:13px'><span style='color:#9AA0B2'>Ning\u00fan archivo seleccionado.</span></div>"
      +"</div>"
      +"<div style='margin-top:14px;padding:10px 12px;border-radius:8px;background:#F7F9FD;border:1px dashed #DCE2F7;color:#00249C;font-weight:600;font-size:13px'>Carpeta sugerida en SharePoint/OneDrive: "+esc(uoCarpeta())+"</div>"
@@ -2768,7 +2771,8 @@ function enviarUnidad(){
   var files=filesEl?filesEl.files:null;
   if(!files||!files.length){ setS('Adjunta al menos un archivo del proceso.','#B23B3B'); toast('Adjunta al menos un archivo del proceso.'); return; }
   if(files.length>10){ setS('El l\u00edmite es de 10 archivos por env\u00edo.','#B23B3B'); toast('M\u00e1ximo 10 archivos.'); return; }
-  for(var k=0;k<files.length;k++){ if(files[k].size>100*1024*1024){ setS('El archivo \u00ab'+files[k].name+'\u00bb supera los 100 MB.','#B23B3B'); toast('Un archivo supera los 100 MB.'); return; } }
+  var peso=0; for(var k=0;k<files.length;k++) peso+=files[k].size;
+  if(peso>MAX_ENVIO){ setS('Los archivos pesan m\u00e1s de 70 MB entre todos: env\u00edalos en dos partes.','#B23B3B'); toast('Los archivos pesan demasiado.'); return; }
   var val=function(id){ var e=document.getElementById(id); return e?String(e.value).trim():''; };
   var meta={
     idEnvio:(cur()?cur().id:'')+'|'+new Date().toISOString(),

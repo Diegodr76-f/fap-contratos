@@ -494,6 +494,8 @@
 var API_FLUJO = 'https://fap-contratos.drodriguez-97d.workers.dev/api/flujo/';
 // Envío de documentos a revisión de la Unidad Operativa (el mismo flujo que usa La Mágica).
 var FLOW_DOCS_URL = API_FLUJO + 'docs';
+// Cloudflare acepta hasta 100 MB por envío, y los archivos viajan en base64 (un tercio más).
+var MAX_ENVIO = 70 * 1024 * 1024;
 async function postFlujo(url,cuerpo,opc){
   const h={"Content-Type":"application/json"};
   // Con la base nueva el conector ya está cargado; en el salvavidas (?fuente=excel) no hay sesión.
@@ -501,6 +503,7 @@ async function postFlujo(url,cuerpo,opc){
   const r=await fetch(url,Object.assign({method:"POST",headers:h,body:cuerpo},opc||{}));
   if(r.status===401)throw new Error("falta entrar con tu cuenta Microsoft del FIAS");
   if(r.status===403)throw new Error("tu cuenta no tiene permiso para este envío");
+  if(r.status===413)throw new Error("los archivos pesan demasiado: envíalos en dos partes");
   if(!r.ok)throw new Error("HTTP "+r.status);
   return r;
 }
@@ -2928,7 +2931,7 @@ function modalEnvioUO(c,ctx){
     <div class="frow"><label>Instrumento</label><input value="${esc(ctx.instrumento||"—")}" disabled style="background:var(--bg)"></div></div>
     <div class="frow"><label>Objeto</label><input id="uoObjeto" value="${esc(c.detalle||"")}"></div>
     <div class="frow"><label>Observaciones para la Unidad Operativa</label><textarea id="uoObs" placeholder="Notas o contexto del envío…"></textarea></div>
-    <div class="frow"><label>Archivos (borrador + contrato firmado; máx. 10 · 100 MB c/u)</label>
+    <div class="frow"><label>Archivos (borrador + contrato firmado; máx. 10, unos 70 MB entre todos)</label>
       <input id="uoFiles" type="file" multiple>
       <div id="uoStatus" style="font-size:12.5px;font-weight:700;margin-top:8px;color:var(--muted)"></div></div>
     <div class="modal-foot"><button class="btn line" id="cancel">Cancelar</button><button class="btn" id="send">Enviar a la Unidad Operativa</button></div>`);
@@ -2940,7 +2943,7 @@ function modalEnvioUO(c,ctx){
     const files=$("#uoFiles",o).files;
     if(!files||!files.length){setS("Adjunta al menos un archivo.","var(--red)");return;}
     if(files.length>10){setS("El límite es de 10 archivos por envío.","var(--red)");return;}
-    for(let i=0;i<files.length;i++)if(files[i].size>100*1024*1024){setS(`«${files[i].name}» supera los 100 MB.`,"var(--red)");return;}
+    if([...files].reduce((s,f)=>s+f.size,0)>MAX_ENVIO){setS("Los archivos pesan más de 70 MB entre todos: envíalos en dos partes.","var(--red)");return;}
     const val=id=>String($("#"+id,o).value).trim();
     const meta={origen:"CLM",idEnvio:(c.nro||"")+"|"+new Date().toISOString(),codigoProceso:c.nro||"",
       area:val("uoArea"),siglas:"",ac:val("uoAc"),acCorreo:val("uoCorreo"),
