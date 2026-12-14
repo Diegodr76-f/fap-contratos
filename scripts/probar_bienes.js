@@ -96,6 +96,9 @@ async function registrar(w, campos) {
   ok(!/powerplatform|[?&]sig=/.test(HTML), 'la página ya no lleva ninguna dirección de Power Automate');
   ok(S.form.descripcion === '' && S.form.sigla === 'REEA', 'el formulario queda limpio y en la misma área');
   ok(S.enviados.length === 1, '«Lo que registré» lo muestra');
+  const recien = S.bienes.find(b => b.codigo === reg.datos.codigo);
+  ok(recien && recien.recien === 'pendiente' && w.eval('alertasDe')(recien).some(a => a.t === 'Registrado, por revisar'),
+    'y ya está en la lista de sus bienes, marcado «Registrado, por revisar», sin esperar la copia de mañana');
 
   console.log('\n3. Si algo falla, no se pierde nada');
   w = await abrir('ana@fias.org.ec', { flujoFalla: true });
@@ -119,7 +122,10 @@ async function registrar(w, campos) {
     datos: { codigo: '02-PNS-003-MA', descripcion: 'MOTOSIERRA', valor: 640, _usuario: 'Ana' } });
   w = await abrir('uo@fias.org.ec', { bd: bd4 });
   S = w.eval('S');
-  ok(S.rol === 'cata' && S.bienes.length === 5, 've los bienes de todas las áreas');
+  ok(S.rol === 'cata' && S.bienes.length === 6, 've los bienes de todas las áreas, y lo registrado que aún no llega en la copia');
+  const bdCopia = nuevaBd(); bdCopia.bienes_nuevos = bd4.bienes_nuevos.slice(); bdCopia.bienes.push(fila('02-PNS-003-MA', 'PNS', 'Activos ', 'MOTOSIERRA', 640));
+  const Sc = (await abrir('uo@fias.org.ec', { bd: bdCopia })).eval('S');
+  ok(Sc.bienes.filter(b => b.codigo === '02-PNS-003-MA').length === 1 && !Sc.bienes.some(b => b.recien), 'cuando la copia ya lo trae, sale una sola vez, la de la matriz');
   ok(/Revisión\s*1/.test(w.document.querySelector('.navitem[data-v="revision"]').textContent), 'el menú cuenta lo que espera revisión');
   await ir(w, 'revision');
   w.document.querySelector('tr[data-nuevo="1"] td').click();
@@ -131,6 +137,10 @@ async function registrar(w, campos) {
   w.document.querySelector('[data-revenv="1"]').click(); await pausa(10);
   ok(bd4.bienes_nuevos[0].estado === 'corregir' && bd4.bienes_nuevos[0].nota === 'Falta la serie' && bd4.bienes_nuevos[0].revisado_por === 'uo@fias.org.ec',
     'pide una corrección con su nota', bd4.bienes_nuevos[0]);
+  const aCorr = w._flujo.find(f => /api\/flujo\/bienescorreccion$/.test(f.u));
+  const cuerpoC = aCorr && JSON.parse(aCorr.o.body);
+  ok(cuerpoC && cuerpoC._registradoPor === 'ana@fias.org.ec' && cuerpoC.nota === 'Falta la serie' && cuerpoC.codigo === '02-PNS-003-MA',
+    'y a la AC le va un correo (por el flujo) con el bien y lo que hay que corregir', cuerpoC);
   await ir(w, 'areas');
   await pausa(20);
   ok(/Por sus contratos/.test(texto(w)) && /RBEC/.test(texto(w)), 'Accesos muestra las áreas que salen de los contratos', texto(w).slice(0, 400));
@@ -154,6 +164,7 @@ async function registrar(w, campos) {
   const aMatriz = w._flujo.find(f => /api\/flujo\/bienesmatriz$/.test(f.u));
   ok(bd4.bienes_nuevos[1].estado === 'revisado' && aMatriz && JSON.parse(aMatriz.o.body)._id === '02-PNS-004-MA|1' && JSON.parse(aMatriz.o.body)._aprobadoPor === 'uo@fias.org.ec',
     'al aprobar, la fila va a la matriz con su _id original y se marca revisado', aMatriz && aMatriz.o.body);
+  ok(JSON.parse(aMatriz.o.body)._registradoPor === 'ana@fias.org.ec', 'y con el correo de la AC que lo registró, para que el flujo le avise');
 
   console.log('\n5. Lo que trae La Mágica');
   const pre = { proceso: 'Compra de equipos', siglas: 'REEA', area: 'Reserva Ecológica El Ángel', proveedor: 'Ferretería X', ruc: '1790000000001',
@@ -180,7 +191,7 @@ async function registrar(w, campos) {
 
   console.log('\n7. La sigla del robot es la de la página');
   const casos = [['02-REEA-028-MA', ''], ['02-RVSMEM-004-EC', ''], ['02 RPFMS-026-001-EO', ''], ['02-RVSP-010-ME', 'Pambilar, oficina'],
-                 ['02-RVSP-010-ME', 'Pasochoa'], ['02-REMCHU-001-ME', ''], ['', ''], ['02-PNSNG-013-BC-EC', '']];
+                 ['02-RVSP-010-ME', 'Pasochoa'], ['02-REMCHU-001-ME', ''], ['', ''], ['02-PNSNG-013-BC-EC', ''], ['02-ANRPV-001-EC', ''], ['02-FAP-094-EC', '']];
   w = await abrir(null);
   const js = casos.map(c => w.eval('siglaDeCodigo')(c[0], c[1]));
   const py = JSON.parse(execFileSync('python3', ['-c', `import sys,json; sys.path.insert(0,${JSON.stringify(path.join(RAIZ, 'scripts'))})
@@ -229,9 +240,63 @@ import copiar_bienes as c; a=c.alias_de_la_pagina(); print(json.dumps([c.sigla_d
   geoClm[clave('Refugio de Vida Silvestre Estuario del Río Esmeraldas')] = geoClm[clave('Refugio de Vida Silvestre Estuario Río Esmeraldas')];
   geoClm[clave('Parque Nacional Río Negro Sopladora')] = geoClm[clave('Parque Nacional Río Negro Sopladora Tinajillas Río Gualaceño')];
   const GEO = w.eval('GEO'), AREAS = w.eval('AREAS');
-  const distintos = AREAS.filter(a => a.s !== 'RPFMS' && String(geoClm[clave(a.n)]) !== String(GEO[a.s])).map(a => a.s);
-  ok(!distintos.length && AREAS.every(a => GEO[a.s]), 'cada área tiene su punto, el mismo del mapa del CLM', distintos);
+  const distintos = AREAS.filter(a => a.s !== 'RPFMS' && a.s !== 'FAP' && String(geoClm[clave(a.n)]) !== String(GEO[a.s])).map(a => a.s);
+  ok(!distintos.length && AREAS.every(a => GEO[a.s] || a.s === 'FAP'), 'cada área tiene su punto, el mismo del mapa del CLM', distintos);
   ok(w.eval('MAP_PATHS').ec === (CLM.match(/ec:"([^"]+)"/) || [])[1], 'y la misma silueta del Ecuador');
+
+  console.log('\n11. El script que acomoda la fila en su área de la matriz');
+  // Se corre el .ts de verdad (sin tipos) contra una hoja de mentira: lo que importa es no
+  // desordenar la matriz de la administradora, sobre todo los números de la columna A.
+  const vm = require('vm');
+  const TS = require('node:module').stripTypeScriptTypes(fs.readFileSync(path.join(RAIZ, 'bienes', 'acomodar_en_su_area.ts'), 'utf8'));
+  const col = l => l.split('').reduce((a, c) => a * 26 + c.charCodeAt(0) - 64, 0) - 1;
+  const hojaFalsa = (nombre, celdas) => {
+    const ws = { getName: () => nombre };
+    const rango = dir => {
+      let m = dir.match(/^(\d+):(\d+)$/), f0, f1, c0, c1;
+      if (m) { f0 = +m[1] - 1; f1 = +m[2] - 1; c0 = 0; c1 = 45; }
+      else { m = dir.match(/^([A-Z]+)(\d+):([A-Z]+)(\d+)$/); c0 = col(m[1]); f0 = +m[2] - 1; c1 = col(m[3]); f1 = +m[4] - 1; }
+      const fila = i => { while (celdas.length <= i) celdas.push(Array(46).fill('')); return celdas[i]; };
+      return {
+        getValues: () => { const r = []; for (let i = f0; i <= f1; i++) r.push(fila(i).slice(c0, c1 + 1)); return r; },
+        setValues: v => v.forEach((r, i) => r.forEach((x, j) => { fila(f0 + i)[c0 + j] = x; })),
+        insert: () => celdas.splice(f0, 0, Array(46).fill('')),
+        delete: () => celdas.splice(f0, 1),
+        copyFrom: o => o.getValues().forEach((r, i) => r.forEach((x, j) => { fila(f0 + i)[c0 + j] = x; })),
+        getRowIndex: () => f0, getRowCount: () => f1 - f0 + 1,
+        getFormat: () => ({ getRowHeight: () => 13.5, setRowHeight: () => {} })
+      };
+    };
+    ws.getRange = rango; ws.getUsedRange = () => rango('A1:AT' + celdas.length);
+    return ws;
+  };
+  const ctx = vm.createContext({ ExcelScript: { InsertShiftDirection: { down: 'down' }, DeleteShiftDirection: { up: 'up' }, RangeCopyType: { formulas: 'f' } } });
+  vm.runInContext(TS, ctx);
+  w = await abrir(null);
+  ok(JSON.stringify(vm.runInContext('SIGLA_ALIAS', ctx)) === JSON.stringify(w.eval('SIGLA_ALIAS')), 'las abreviaturas viejas son las de la página');
+  const casosTs = casos.map(c => ctx.siglaDeCodigo(c[0], c[1]));
+  ok(JSON.stringify(casosTs) === JSON.stringify(js), 'y la sigla sale igual que en la página', casosTs);
+  const filaM = (a, area, cod, desc, ubic) => { const r = Array(46).fill(''); r[0] = a; r[1] = area; r[2] = cod; r[3] = desc; r[22] = ubic || ''; return r; };
+  const matriz = () => [filaM('NÚMERO SECUENCIAL', 'NOMBRE DEL ÁREA', 'CODIGO', 'DESCRIPCIÓN', 'UBICACIÓN'),
+    filaM(1, 'RESERVA ECOLÓGICA EL ÁNGEL', '02-REEA-001-MA', 'A'), filaM(2, 'RESERVA ECOLÓGICA EL ÁNGEL', '02-REEA-002-MA', 'B'),
+    filaM('', '', '', ''),
+    filaM(3, 'PARQUE NACIONAL COTOPAXI', 'FIAS-PNC-001-EO', 'C'), filaM(4, 'PARQUE NACIONAL COTOPAXI', '02-PNC-002-ME ', 'D'),
+    filaM('', '', '', ''),
+    filaM(5, 'FAP UO', '02-FAP-001-EC', 'E')];
+  let cel = matriz(); cel.push(filaM('', '', '02-REEA-003-MA', 'NUEVO'));
+  let r = ctx.main({ getWorksheets: () => [hojaFalsa('Activos ', cel)] }, 'Activos', '02-REEA-003-MA', 'REEA', 'Reserva Ecológica El Ángel');
+  ok(cel[3][3] === 'NUEVO' && cel[3][0] === 3 && cel[3][1] === 'RESERVA ECOLÓGICA EL ÁNGEL', 'la fila nueva va debajo del último bien de su área, con su número y el nombre de la matriz', r);
+  ok(cel.length === 9 && cel[4][2] === '' && cel.map(f => f[0]).slice(5).join() === '4,5,,6', 'la fila de color sigue en su sitio y los de abajo corren su número', cel.map(f => f[0]));
+  ok(ctx.main({ getWorksheets: () => [hojaFalsa('Activos ', cel)] }, 'Activos', '02-REEA-003-MA', 'REEA', '') === 'Ya estaba en su área' && cel.map(f => f[0]).slice(5).join() === '4,5,,6', 'correrlo dos veces no mueve ni renumera nada');
+  cel = matriz(); cel.push(filaM('', '', '02-DAPOFC-009-EC', 'IPAD'));
+  ctx.main({ getWorksheets: () => [hojaFalsa('Bienes control', cel)] }, 'Bienes control', '02-DAPOFC-009-EC', 'DAPOFC', 'Dirección de Áreas Protegidas');
+  ok(cel.length === 10 && cel[9][3] === 'IPAD' && cel[9][0] === 6 && cel[9][1] === 'DIRECCIÓN DE ÁREAS PROTEGIDAS' && cel[8].every(x => x === ''),
+    'un área sin bienes en esa hoja va al final, con su número, su nombre y una fila de color encima', cel.slice(8).map(f => f.slice(0, 4)));
+  ok(ctx.main({ getWorksheets: () => [hojaFalsa('Bienes control', cel)] }, 'Bienes control', '02-DAPOFC-009-EC', 'DAPOFC', '') === 'Ya estaba en su área' && cel.length === 10,
+    'y correrlo otra vez no añade otra fila de color');
+  cel = matriz(); cel.push(filaM('', '', '02-FAP-002-EC', 'F'));
+  ctx.main({ getWorksheets: () => [hojaFalsa('Activos ', cel)] }, 'Activos', '02-FAP-002-EC', 'FAP', '');
+  ok(cel.length === 9 && cel[8][0] === 6 && cel[8][1] === 'FAP UO', 'si su área es la última, se queda al final y toma su nombre');
 
   console.log(`\n${n - fallos}/${n} comprobaciones bien.`); process.exit(fallos ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

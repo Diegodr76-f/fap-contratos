@@ -32,8 +32,21 @@ es la de Supabase y las áreas salen de los contratos (`area_siglas`).
      a la hoja que dice `_hoja` (columnas como en `CONECTAR.md`, parte 2). Antes de agregar, que busque el
      `CODIGO` en esa hoja: si ya está, que no repita la fila (Cata puede apretar dos veces si el flujo tardó).
      Si falla, la página no marca el bien como revisado y se puede reintentar.
+     **Que caiga en su área.** «Agregar una fila» solo sabe ponerla al final. Después de la Condición, una
+     acción **Excel Online (Business) → Ejecutar script** sobre el mismo archivo, con el script
+     `bienes/acomodar_en_su_area.ts` (en Excel para la web: Automatizar → Nuevo script, pegarlo y guardarlo
+     como «Acomodar bien en su área»). Parámetros: `hoja` ← `_hoja`, `codigo` ← `codigo`, `sigla` ← `_sigla`,
+     `area` ← `_area`. Lleva la fila debajo del último bien de su área, pone el número (A) y el nombre del
+     área (B) y corre en uno los números de abajo; si el área no tiene bienes en esa hoja, la deja al final.
+     En la Respuesta 200, «Configurar ejecución posterior»: después del script, **Es correcto** y **Ha
+     fallado** — si no se pudo acomodar, la fila ya está en el Excel (al final) y la aprobación vale.
+     **Aviso a la AC.** Después del script, «Office 365 Outlook → Enviar un correo electrónico (V2)» a
+     `_registradoPor` (el correo de quien lo registró): «Tu bien `codigo` — `descripcion` ya está en la matriz».
 4. **Quién ve qué.** Nada que hacer: sale de los contratos, como en el CLM. Solo revisar en
    «Accesos» si avisa de algún área de contrato sin sigla.
+   - **Corrección** (`FLUJO_BIENES_CORRECCION`, un tercer flujo, solo correo): llega cuando ella pide que
+     la AC corrija algo. Manda un correo a `_registradoPor` con `codigo`, `descripcion` y `nota` («Cata te pidió
+     corregir…»). Si falla, la corrección igual queda en «Lo que registré».
 
 Después de eso, el circuito completo funciona: la AC registra → a la administradora le llega
 el correo → lo revisa en «Revisión»: si está bien, la fila entra al Excel; si falta algo, la AC lo ve
