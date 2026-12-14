@@ -96,6 +96,9 @@ async function registrar(w, campos) {
   ok(!/powerplatform|[?&]sig=/.test(HTML), 'la página ya no lleva ninguna dirección de Power Automate');
   ok(S.form.descripcion === '' && S.form.sigla === 'REEA', 'el formulario queda limpio y en la misma área');
   ok(S.enviados.length === 1, '«Lo que registré» lo muestra');
+  const recien = S.bienes.find(b => b.codigo === reg.datos.codigo);
+  ok(recien && recien.recien === 'pendiente' && w.eval('alertasDe')(recien).some(a => a.t === 'Registrado, por revisar'),
+    'y ya está en la lista de sus bienes, marcado «Registrado, por revisar», sin esperar la copia de mañana');
 
   console.log('\n3. Si algo falla, no se pierde nada');
   w = await abrir('ana@fias.org.ec', { flujoFalla: true });
@@ -119,7 +122,10 @@ async function registrar(w, campos) {
     datos: { codigo: '02-PNS-003-MA', descripcion: 'MOTOSIERRA', valor: 640, _usuario: 'Ana' } });
   w = await abrir('uo@fias.org.ec', { bd: bd4 });
   S = w.eval('S');
-  ok(S.rol === 'cata' && S.bienes.length === 5, 've los bienes de todas las áreas');
+  ok(S.rol === 'cata' && S.bienes.length === 6, 've los bienes de todas las áreas, y lo registrado que aún no llega en la copia');
+  const bdCopia = nuevaBd(); bdCopia.bienes_nuevos = bd4.bienes_nuevos.slice(); bdCopia.bienes.push(fila('02-PNS-003-MA', 'PNS', 'Activos ', 'MOTOSIERRA', 640));
+  const Sc = (await abrir('uo@fias.org.ec', { bd: bdCopia })).eval('S');
+  ok(Sc.bienes.filter(b => b.codigo === '02-PNS-003-MA').length === 1 && !Sc.bienes.some(b => b.recien), 'cuando la copia ya lo trae, sale una sola vez, la de la matriz');
   ok(/Revisión\s*1/.test(w.document.querySelector('.navitem[data-v="revision"]').textContent), 'el menú cuenta lo que espera revisión');
   await ir(w, 'revision');
   w.document.querySelector('tr[data-nuevo="1"] td').click();
@@ -232,6 +238,56 @@ import copiar_bienes as c; a=c.alias_de_la_pagina(); print(json.dumps([c.sigla_d
   const distintos = AREAS.filter(a => a.s !== 'RPFMS' && String(geoClm[clave(a.n)]) !== String(GEO[a.s])).map(a => a.s);
   ok(!distintos.length && AREAS.every(a => GEO[a.s]), 'cada área tiene su punto, el mismo del mapa del CLM', distintos);
   ok(w.eval('MAP_PATHS').ec === (CLM.match(/ec:"([^"]+)"/) || [])[1], 'y la misma silueta del Ecuador');
+
+  console.log('\n11. El script que acomoda la fila en su área de la matriz');
+  // Se corre el .ts de verdad (sin tipos) contra una hoja de mentira: lo que importa es no
+  // desordenar la matriz de la administradora, sobre todo los números de la columna A.
+  const vm = require('vm');
+  const TS = require('node:module').stripTypeScriptTypes(fs.readFileSync(path.join(RAIZ, 'bienes', 'acomodar_en_su_area.ts'), 'utf8'));
+  const col = l => l.split('').reduce((a, c) => a * 26 + c.charCodeAt(0) - 64, 0) - 1;
+  const hojaFalsa = (nombre, celdas) => {
+    const ws = { getName: () => nombre };
+    const rango = dir => {
+      let m = dir.match(/^(\d+):(\d+)$/), f0, f1, c0, c1;
+      if (m) { f0 = +m[1] - 1; f1 = +m[2] - 1; c0 = 0; c1 = 45; }
+      else { m = dir.match(/^([A-Z]+)(\d+):([A-Z]+)(\d+)$/); c0 = col(m[1]); f0 = +m[2] - 1; c1 = col(m[3]); f1 = +m[4] - 1; }
+      const fila = i => { while (celdas.length <= i) celdas.push(Array(46).fill('')); return celdas[i]; };
+      return {
+        getValues: () => { const r = []; for (let i = f0; i <= f1; i++) r.push(fila(i).slice(c0, c1 + 1)); return r; },
+        setValues: v => v.forEach((r, i) => r.forEach((x, j) => { fila(f0 + i)[c0 + j] = x; })),
+        insert: () => celdas.splice(f0, 0, Array(46).fill('')),
+        delete: () => celdas.splice(f0, 1),
+        copyFrom: o => o.getValues().forEach((r, i) => r.forEach((x, j) => { fila(f0 + i)[c0 + j] = x; })),
+        getRowIndex: () => f0, getRowCount: () => f1 - f0 + 1
+      };
+    };
+    ws.getRange = rango; ws.getUsedRange = () => rango('A1:AT' + celdas.length);
+    return ws;
+  };
+  const ctx = vm.createContext({ ExcelScript: { InsertShiftDirection: { down: 'down' }, DeleteShiftDirection: { up: 'up' }, RangeCopyType: { formulas: 'f' } } });
+  vm.runInContext(TS, ctx);
+  w = await abrir(null);
+  ok(JSON.stringify(vm.runInContext('SIGLA_ALIAS', ctx)) === JSON.stringify(w.eval('SIGLA_ALIAS')), 'las abreviaturas viejas son las de la página');
+  const casosTs = casos.map(c => ctx.siglaDeCodigo(c[0], c[1]));
+  ok(JSON.stringify(casosTs) === JSON.stringify(js), 'y la sigla sale igual que en la página', casosTs);
+  const filaM = (a, area, cod, desc, ubic) => { const r = Array(46).fill(''); r[0] = a; r[1] = area; r[2] = cod; r[3] = desc; r[22] = ubic || ''; return r; };
+  const matriz = () => [filaM('NÚMERO SECUENCIAL', 'NOMBRE DEL ÁREA', 'CODIGO', 'DESCRIPCIÓN', 'UBICACIÓN'),
+    filaM(1, 'RESERVA ECOLÓGICA EL ÁNGEL', '02-REEA-001-MA', 'A'), filaM(2, 'RESERVA ECOLÓGICA EL ÁNGEL', '02-REEA-002-MA', 'B'),
+    filaM('', '', '', ''),
+    filaM(3, 'PARQUE NACIONAL COTOPAXI', 'FIAS-PNC-001-EO', 'C'), filaM(4, 'PARQUE NACIONAL COTOPAXI', '02-PNC-002-ME ', 'D'),
+    filaM('', '', '', ''),
+    filaM(5, 'FAP UO', '02-FAP-001-EC', 'E')];
+  let cel = matriz(); cel.push(filaM('', '', '02-REEA-003-MA', 'NUEVO'));
+  let r = ctx.main({ getWorksheets: () => [hojaFalsa('Activos ', cel)] }, 'Activos', '02-REEA-003-MA', 'REEA', 'Reserva Ecológica El Ángel');
+  ok(cel[3][3] === 'NUEVO' && cel[3][0] === 3 && cel[3][1] === 'RESERVA ECOLÓGICA EL ÁNGEL', 'la fila nueva va debajo del último bien de su área, con su número y el nombre de la matriz', r);
+  ok(cel.length === 9 && cel[4][2] === '' && cel.map(f => f[0]).slice(5).join() === '4,5,,6', 'la fila de color sigue en su sitio y los de abajo corren su número', cel.map(f => f[0]));
+  ok(ctx.main({ getWorksheets: () => [hojaFalsa('Activos ', cel)] }, 'Activos', '02-REEA-003-MA', 'REEA', '') === 'Ya estaba en su área' && cel.map(f => f[0]).slice(5).join() === '4,5,,6', 'correrlo dos veces no mueve ni renumera nada');
+  cel = matriz(); cel.push(filaM('', '', '02-DAPOFC-009-EC', 'IPAD'));
+  ctx.main({ getWorksheets: () => [hojaFalsa('Bienes control', cel)] }, 'Bienes control', '02-DAPOFC-009-EC', 'DAPOFC', 'Dirección de Áreas Protegidas');
+  ok(cel.length === 9 && cel[8][3] === 'IPAD' && cel[8][0] === 6 && cel[8][1] === 'DIRECCIÓN DE ÁREAS PROTEGIDAS', 'un área sin bienes en esa hoja se queda al final, con su número y su nombre', cel[8].slice(0, 4));
+  cel = matriz(); cel.push(filaM('', '', '02-FAP-002-EC', 'F'));
+  ctx.main({ getWorksheets: () => [hojaFalsa('Activos ', cel)] }, 'Activos', '02-FAP-002-EC', 'FAP', '');
+  ok(cel.length === 9 && cel[8][0] === 6 && cel[8][1] === 'FAP UO', 'si su área es la última, se queda al final y toma su nombre');
 
   console.log(`\n${n - fallos}/${n} comprobaciones bien.`); process.exit(fallos ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

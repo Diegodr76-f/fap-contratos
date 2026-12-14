@@ -897,7 +897,10 @@ por el Worker (`/api/flujo/bienes`), al flujo que le avisa por correo a la admin
 aviso falla, el registro ya está en la base y ella lo ve en «Revisión». **El Excel se escribe al
 aprobar, no al registrar**: «Revisado» manda la fila a `/api/flujo/bienesmatriz` (solo la UO,
 secreto `FLUJO_BIENES_MATRIZ`) y solo si el flujo responde marca el estado (`marcarRevision()`), para
-no dejar un «revisado» que no llegó al Excel; el flujo no repite una fila con el mismo código. El
+no dejar un «revisado» que no llegó al Excel; el flujo no repite una fila con el mismo código. Después, el
+Office Script `bienes/acomodar_en_su_area.ts` (lo corre el flujo) lleva la fila al bloque de su área y
+renumera la columna A; su regla de sigla es copia de la página (sección 11). Lo registrado que la copia
+aún no trae se ve ya en la lista con su estado (`recienRegistrados()`), y deja de sumarse cuando llega. El
 código propuesto cuenta también lo registrado y aún no copiado. Desde La Mágica, el acta de entrega
 de un bien ofrece «Registrar en Bienes» (`registrarEnBienes()`): deja `localStorage
 ['fap_bienes_precarga']` con una unidad por cosa comprada y su valor con IVA. Pruebas:

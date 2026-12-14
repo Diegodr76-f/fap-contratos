@@ -624,6 +624,7 @@ function marcarRevisado(cod){ var r=revisados(); r[cod]={f:todayISO()}; lsSet(LS
 function alertasDe(b){
   var a=[];
   if(esNuevo(b)) a.push({k:'nuevo', t:'Nuevo, por revisar', cls:'b-n'});
+  if(b.recien) a.push({k:'recien', cls:'b-n', t:{pendiente:'Registrado, por revisar', revisado:'Aprobado: entra a la matriz mañana', corregir:'Registrado, por corregir'}[b.recien]||'Recién registrado'});
   if(!b.fechaCompra) a.push({k:'sinfecha', t:'Sin fecha de compra', cls:'b-a'});
   if(!b.foto) a.push({k:'sinfoto', t:'Sin fotografía', cls:'b-a'});
   if(!b.acta) a.push({k:'sinacta', t:'Sin acta de entrega', cls:'b-a'});
@@ -704,6 +705,17 @@ function normalizaBien(o){
      y mientras tanto el bien se cuenta dos veces en el patrimonio;
    · dos bienes DISTINTOS con el mismo código → hay que recodificar uno.
    Mezclarlos deja a quien revisa sin saber qué hacer, así que se marcan aparte. */
+/* Lo registrado que todavía no está en la copia de la matriz (el robot la trae cada mañana): se ve
+   ya en la lista, con su estado, y deja de sumarse el día que su código llega en la copia. */
+function recienRegistrados(){
+  if(!S.sb) return [];
+  var hay={}; (S.copia||[]).forEach(function(b){ hay[b.codigo]=1; });
+  return S.nuevos.filter(function(e){ return !hay[String(e.codigo||'').trim()]; }).map(function(e){
+    var b=normalizaBien(Object.assign({}, e._datos, {hoja:(e._datos||{})._hoja, sigla:e._sigla}));
+    b.recien=e._estado; return b;
+  });
+}
+function juntarRecien(){ S.bienes=marcaDuplicados((S.copia||[]).concat(recienRegistrados())); }
 function marcaDuplicados(lista){
   var grupos={};
   lista.forEach(function(b){ (grupos[b.codigo]=grupos[b.codigo]||[]).push(b); });
@@ -1021,9 +1033,9 @@ function pantallaAcceso(msg, conSesion){
 }
 
 function entrar(rol, sigla, bienes){
-  S.rol=rol; S.sigla=sigla; S.bienes=marcaDuplicados(bienes||[]);
+  S.rol=rol; S.sigla=sigla; S.copia=bienes||[]; juntarRecien();
   S.fuente = S.bienes.length ? 'en vivo' : 'ninguna';
-  if(rol==='cata' && !vistosSet()) marcarTodoVisto(S.bienes.map(function(b){return b.codigo;}));
+  if(rol==='cata' && !vistosSet()) marcarTodoVisto(S.copia.map(function(b){return b.codigo;}));
   nuevoFormulario();
   // La administradora entra al panel; la AC, a sus bienes (con «Registrar» a un toque).
   // Si llega desde La Mágica, tomarPrecarga() la lleva directo al formulario.
@@ -1187,7 +1199,7 @@ async function enviar(){
     return;
   }
   var reg=nuevoDeBase(ins.data);
-  S.enviados.unshift(reg); S.nuevos.unshift(reg);
+  S.enviados.unshift(reg); S.nuevos.unshift(reg); juntarRecien();
   // Después, la fila en la matriz y el correo a la administradora. Si eso falla, el registro
   // ya está en la base y ella lo ve igual en su Revisión: no se encola ni se reintenta.
   var avisado=true;
@@ -1524,7 +1536,7 @@ function bienesFiltrados(){
 // Lo que le toca a la AC resolver. La foto y el acta que faltan son casi toda la matriz:
 // se dicen en una línea tranquila, no en dos etiquetas de color por fila.
 var DOCS={sinfoto:'foto', sinacta:'acta'};
-var NO_ES_PENDIENTE={agotada:1, baja:1, nuevo:1};
+var NO_ES_PENDIENTE={agotada:1, baja:1, nuevo:1, recien:1};
 // Lo que pide atención de verdad (custodio, seguro, código repetido…); foto y acta van aparte.
 function porCompletar(b){ return alertasDe(b).some(function(a){ return !NO_ES_PENDIENTE[a.k] && !DOCS[a.k]; }); }
 function estadoCorto(b){
@@ -1783,7 +1795,7 @@ async function marcarRevision(id, estado, nota){
   var r=await clienteSb().from('bienes_nuevos').update({estado:estado, nota:nota||null}).eq('id',id).select().single();
   if(r.error){ toast('No se pudo guardar: '+r.error.message, 6000); return; }
   var nuevo=nuevoDeBase(r.data);
-  S.nuevos=S.nuevos.map(function(e){ return e._id===id ? nuevo : e; });
+  S.nuevos=S.nuevos.map(function(e){ return e._id===id ? nuevo : e; }); juntarRecien();
   render(); toast(estado==='revisado'?'Revisado y escrito en la matriz.':'Se le pidió la corrección a la AC.');
 }
 function vistaRevision(){
@@ -2283,7 +2295,7 @@ function enlazar(){
       try{
         var lista=leerXlsx(fr.result);
         if(!lista.length) throw new Error('No encontré ninguna hoja con columnas CODIGO y DESCRIPCIÓN.');
-        S.bienes=lista; S.fuente='excel';
+        S.copia=S.bienes=lista; S.fuente='excel';
         if(!vistosSet()) marcarTodoVisto(lista.map(function(b){return b.codigo;}));
         S.vista='panel'; render();
         toast(lista.length+' bienes leídos de la matriz.');
