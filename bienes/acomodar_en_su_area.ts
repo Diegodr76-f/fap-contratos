@@ -18,7 +18,8 @@ const SIGLA_ALIAS: { [s: string]: string } = {
   'RVSMEM': 'REVISMEM',
   'RPFMCPSE': 'RMPSE',
   'REMCHU': 'REMCH',
-  'RECM': 'RCM'
+  'RECM': 'RCM',
+  'ANRPV': 'ANRPL'
 };
 
 function siglaDeCodigo(cod: string, ubicacion: string): string {

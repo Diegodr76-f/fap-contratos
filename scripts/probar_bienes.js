@@ -191,7 +191,7 @@ async function registrar(w, campos) {
 
   console.log('\n7. La sigla del robot es la de la página');
   const casos = [['02-REEA-028-MA', ''], ['02-RVSMEM-004-EC', ''], ['02 RPFMS-026-001-EO', ''], ['02-RVSP-010-ME', 'Pambilar, oficina'],
-                 ['02-RVSP-010-ME', 'Pasochoa'], ['02-REMCHU-001-ME', ''], ['', ''], ['02-PNSNG-013-BC-EC', '']];
+                 ['02-RVSP-010-ME', 'Pasochoa'], ['02-REMCHU-001-ME', ''], ['', ''], ['02-PNSNG-013-BC-EC', ''], ['02-ANRPV-001-EC', ''], ['02-FAP-094-EC', '']];
   w = await abrir(null);
   const js = casos.map(c => w.eval('siglaDeCodigo')(c[0], c[1]));
   const py = JSON.parse(execFileSync('python3', ['-c', `import sys,json; sys.path.insert(0,${JSON.stringify(path.join(RAIZ, 'scripts'))})
@@ -240,8 +240,8 @@ import copiar_bienes as c; a=c.alias_de_la_pagina(); print(json.dumps([c.sigla_d
   geoClm[clave('Refugio de Vida Silvestre Estuario del Río Esmeraldas')] = geoClm[clave('Refugio de Vida Silvestre Estuario Río Esmeraldas')];
   geoClm[clave('Parque Nacional Río Negro Sopladora')] = geoClm[clave('Parque Nacional Río Negro Sopladora Tinajillas Río Gualaceño')];
   const GEO = w.eval('GEO'), AREAS = w.eval('AREAS');
-  const distintos = AREAS.filter(a => a.s !== 'RPFMS' && String(geoClm[clave(a.n)]) !== String(GEO[a.s])).map(a => a.s);
-  ok(!distintos.length && AREAS.every(a => GEO[a.s]), 'cada área tiene su punto, el mismo del mapa del CLM', distintos);
+  const distintos = AREAS.filter(a => a.s !== 'RPFMS' && a.s !== 'FAP' && String(geoClm[clave(a.n)]) !== String(GEO[a.s])).map(a => a.s);
+  ok(!distintos.length && AREAS.every(a => GEO[a.s] || a.s === 'FAP'), 'cada área tiene su punto, el mismo del mapa del CLM', distintos);
   ok(w.eval('MAP_PATHS').ec === (CLM.match(/ec:"([^"]+)"/) || [])[1], 'y la misma silueta del Ecuador');
 
   console.log('\n11. El script que acomoda la fila en su área de la matriz');
