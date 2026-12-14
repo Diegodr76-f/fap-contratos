@@ -122,6 +122,10 @@ async function registrar(w, campos) {
   ok(S.rol === 'cata' && S.bienes.length === 5, 've los bienes de todas las áreas');
   ok(/Revisión\s*1/.test(w.document.querySelector('.navitem[data-v="revision"]').textContent), 'el menú cuenta lo que espera revisión');
   await ir(w, 'revision');
+  w.document.querySelector('tr[data-nuevo="1"] td').click();
+  ok(/MOTOSIERRA/.test(w.document.querySelector('#modal').textContent) && /02-PNS-003-MA/.test(w.document.querySelector('#modal h3').textContent),
+    'en Revisión, tocar un bien abre todos sus datos');
+  w.eval('cerrarModal')();
   w.document.querySelector('[data-revmal="1"]').click();
   w.document.querySelector('#nct-1').value = 'Falta la serie';
   w.document.querySelector('[data-revenv="1"]').click(); await pausa(10);

@@ -1745,7 +1745,7 @@ function vistaRevisionBase(){
   var pend=S.nuevos.filter(function(e){ return e._estado==='pendiente'; });
   var hechos=S.nuevos.filter(function(e){ return e._estado!=='pendiente'; }).slice(0,30);
   var fila=function(e, conBotones){
-    return '<tr><td><b class="mono">'+esc(e.codigo||'—')+'</b>'+
+    return '<tr data-nuevo="'+e._id+'" tabindex="0" title="Ver todos los datos"><td><b class="mono">'+esc(e.codigo||'—')+'</b>'+
         '<div style="font-size:11.5px;color:var(--muted)">'+esc(trunc(e.descripcion,44))+'</div></td>'+
       '<td>'+esc(e._sigla)+'</td>'+
       '<td>'+esc(trunc(e._usuario||e._correo,26))+'<div style="font-size:11.5px;color:var(--muted)">'+esc(String(e._enviado||'').slice(0,10))+'</div></td>'+
@@ -1764,7 +1764,7 @@ function vistaRevisionBase(){
   return '<div class="panel">'+
     '<div class="ptitle">'+(pend.length?nBienes(pend.length)+' por revisar':'Nada pendiente')+'</div>'+
     '<p class="psub">Lo que las administradoras registraron en el formulario; te llegó el correo. '+
-      'Al darlo por revisado se escribe en la matriz; o le pides a la AC que corrija algo (ella lo ve en «Lo que registré»).</p>'+
+      'Toca un bien para ver todos sus datos. Al darlo por revisado se escribe en la matriz; o le pides a la AC que corrija algo (ella lo ve en «Lo que registré»).</p>'+
     (pend.length?'<div class="tablewrap"><table class="list">'+cab+'<tbody>'+pend.map(function(e){return fila(e,true);}).join('')+'</tbody></table></div>':'')+
   '</div>'+
   (hechos.length?'<div class="panel"><div class="ptitle">Revisados hace poco</div>'+
@@ -1977,8 +1977,9 @@ function qrSvg(texto, cellSize){
   qr.make();
   return qr.createSvgTag({cellSize: cellSize||4, margin:2});
 }
-function abrirFicha(cod){
-  var b=S.bienes.filter(function(x){return x.codigo===cod;})[0]; if(!b) return;
+// `b` va dado para lo registrado que aún no está en la copia de la matriz (Revisión).
+function abrirFicha(cod, b){
+  b=b||S.bienes.filter(function(x){return x.codigo===cod;})[0]; if(!b) return;
   var al=alertasDe(b);
   var link=function(u,t){ return u? '<a href="'+esc(u)+'" target="_blank" rel="noopener">'+esc(t)+'</a>' : '<span style="color:var(--muted2)">—</span>'; };
   $('#modal').innerHTML='<div class="modal" id="mwrap"><div class="box">'+
@@ -2111,6 +2112,17 @@ function enlazar(){
   bind('#preSaltar','click', function(){ S.precargaI++; aplicarUnidad(); render(); });
   bind('#preSoltar','click', function(){ soltarPrecarga(); nuevoFormulario(); render(); });
   /* ---- revisión con la base ---- */
+  // Toda la ficha de lo registrado, al tocar la fila (no los botones ni la nota).
+  document.querySelectorAll('tr[data-nuevo]').forEach(function(tr){
+    var abrir=function(ev){
+      if(ev.target.closest('button,input')) return;
+      var e=S.nuevos.filter(function(x){ return String(x._id)===tr.dataset.nuevo; })[0]; if(!e) return;
+      abrirFicha(null, normalizaBien(Object.assign({}, e._datos, {hoja:e._datos._hoja, sigla:e._sigla})));
+    };
+    tr.style.cursor='pointer';
+    tr.addEventListener('click', abrir);
+    tr.addEventListener('keydown', function(ev){ if(ev.key==='Enter') abrir(ev); });
+  });
   document.querySelectorAll('[data-revok]').forEach(function(b){
     b.addEventListener('click', function(){ b.disabled=true; marcarRevision(+b.dataset.revok, 'revisado'); });
   });
