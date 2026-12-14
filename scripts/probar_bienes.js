@@ -302,6 +302,14 @@ import copiar_bienes as c; a=c.alias_de_la_pagina(); print(json.dumps([c.sigla_d
     'un área sin bienes en esa hoja va al final, con su número, su nombre y una fila de color encima', cel.slice(8).map(f => f.slice(0, 4)));
   ok(ctx.main({ getWorksheets: () => [hojaFalsa('Bienes control', cel)] }, 'Bienes control', '02-DAPOFC-009-EC', 'DAPOFC', '') === 'Ya estaba en su área' && cel.length === 10,
     'y correrlo otra vez no añade otra fila de color');
+  // La sigla sale del código: aunque el flujo mande `sigla` y `area` vacíos, la fila va a su área.
+  cel = matriz(); cel.push(filaM('', '', '02-REEA-005-MA', 'H'));
+  ctx.main({ getWorksheets: () => [hojaFalsa('Activos ', cel)] }, 'Activos', '02-REEA-005-MA', '', '');
+  ok(cel[3][3] === 'H' && cel[3][0] === 3 && cel[3][1] === 'RESERVA ECOLÓGICA EL ÁNGEL', 'con `sigla` y `area` vacíos, la fila va igual a su área y toma su nombre', cel.slice(2, 5).map(f => f.slice(0, 4)));
+  // Aprobado dos veces: el código aparece repetido y el script quita la fila de más.
+  cel = matriz(); cel.push(filaM('', '', '02-PNC-002-ME', 'D repetido'));
+  r = ctx.main({ getWorksheets: () => [hojaFalsa('Activos ', cel)] }, 'Activos', '02-PNC-002-ME', 'PNC', '');
+  ok(cel.length === 8 && cel.filter(f => String(f[2]).trim() === '02-PNC-002-ME').length === 1 && /repetida/.test(r), 'si el código ya estaba, se quita la fila repetida y la matriz queda igual', r);
   // Las dos columnas de baja heredan una fórmula rota: salen #REF! y rompen la depreciación.
   cel = matriz(); cel[0][40] = 'Fecha de baja (SI APLICA)'; cel[0][41] = 'Motivo de baja (SI APLICA)';
   const rota = filaM('', '', '02-REEA-004-MA', 'G'); rota[40] = '#REF!'; rota[41] = '#REF!'; rota[42] = 'se queda'; cel.push(rota);

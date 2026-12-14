@@ -71,7 +71,19 @@ function main(workbook: ExcelScript.Workbook, hoja: string, codigo: string, sigl
   const ultima = usado.getRowIndex() + usado.getRowCount();
   const filas = ws.getRange('A1:AT' + ultima).getValues();
   const colUbic = filas[0].map((h) => String(h).normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().trim()).indexOf('UBICACION');
-  const u = ubicar(filas, colUbic, codigo, sigla);
+  // El código manda: la sigla sale de él con la misma regla de la página, y lo que llegue en `sigla`
+  // solo sirve si el código no la trae. Así un campo vacío en el flujo no deja la fila en el limbo.
+  const deCodigo = siglaDeCodigo(String(codigo), '');
+  const siglaFila = deCodigo !== '—' ? deCodigo : String(sigla);
+  // Si el código ya estaba (se aprobó dos veces), la fila de este turno sobra: se quita y listo.
+  const iguales: number[] = [];
+  filas.forEach((f, i) => { if (i > 0 && String(f[2]).trim() === String(codigo).trim()) iguales.push(i); });
+  if (iguales.length > 1) {
+    const r = iguales[iguales.length - 1] + 1;
+    ws.getRange(r + ':' + r).delete(ExcelScript.DeleteShiftDirection.up);
+    return 'El código ya estaba: se quitó la fila repetida ' + r;
+  }
+  const u = ubicar(filas, colUbic, codigo, siglaFila);
   if (u.nueva < 0) return 'No encontré el código ' + codigo + ' en ' + hoja;
   // Ya acomodada (o ya numerada a mano): correrlo otra vez no corre los números de nuevo.
   if (u.destino === u.nueva || typeof filas[u.nueva][0] === 'number') return 'Ya estaba en su área';
