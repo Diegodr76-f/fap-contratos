@@ -271,13 +271,14 @@ import copiar_bienes as c; a=c.alias_de_la_pagina(); print(json.dumps([c.sigla_d
         delete: () => celdas.splice(f0, 1),
         copyFrom: o => o.getValues().forEach((r, i) => r.forEach((x, j) => { fila(f0 + i)[c0 + j] = x; })),
         getRowIndex: () => f0, getRowCount: () => f1 - f0 + 1,
-        getFormat: () => ({ getRowHeight: () => 13.5, setRowHeight: () => {} })
+        getFormat: () => ({ getRowHeight: () => 13.5, setRowHeight: () => {} }),
+        clear: () => { for (let i = f0; i <= f1; i++) for (let j = c0; j <= c1; j++) fila(i)[j] = ''; }
       };
     };
     ws.getRange = rango; ws.getUsedRange = () => rango('A1:AT' + celdas.length);
     return ws;
   };
-  const ctx = vm.createContext({ ExcelScript: { InsertShiftDirection: { down: 'down' }, DeleteShiftDirection: { up: 'up' }, RangeCopyType: { formulas: 'f' } } });
+  const ctx = vm.createContext({ ExcelScript: { InsertShiftDirection: { down: 'down' }, DeleteShiftDirection: { up: 'up' }, RangeCopyType: { formulas: 'f' }, ClearApplyTo: { contents: 'c' } } });
   vm.runInContext(TS, ctx);
   w = await abrir(null);
   ok(JSON.stringify(vm.runInContext('SIGLA_ALIAS', ctx)) === JSON.stringify(w.eval('SIGLA_ALIAS')), 'las abreviaturas viejas son las de la página');
@@ -301,6 +302,12 @@ import copiar_bienes as c; a=c.alias_de_la_pagina(); print(json.dumps([c.sigla_d
     'un área sin bienes en esa hoja va al final, con su número, su nombre y una fila de color encima', cel.slice(8).map(f => f.slice(0, 4)));
   ok(ctx.main({ getWorksheets: () => [hojaFalsa('Bienes control', cel)] }, 'Bienes control', '02-DAPOFC-009-EC', 'DAPOFC', '') === 'Ya estaba en su área' && cel.length === 10,
     'y correrlo otra vez no añade otra fila de color');
+  // Las dos columnas de baja heredan una fórmula rota: salen #REF! y rompen la depreciación.
+  cel = matriz(); cel[0][40] = 'Fecha de baja (SI APLICA)'; cel[0][41] = 'Motivo de baja (SI APLICA)';
+  const rota = filaM('', '', '02-REEA-004-MA', 'G'); rota[40] = '#REF!'; rota[41] = '#REF!'; rota[42] = 'se queda'; cel.push(rota);
+  ctx.main({ getWorksheets: () => [hojaFalsa('Activos ', cel)] }, 'Activos', '02-REEA-004-MA', 'REEA', '');
+  const g = cel.find(f => f[2] === '02-REEA-004-MA');
+  ok(g && g[40] === '' && g[41] === '' && g[42] === 'se queda', 'una fila nueva con «Fecha de baja» y «Motivo de baja» en #REF! las deja vacías, y no toca lo demás', g && g.slice(38, 44));
   cel = matriz(); cel.push(filaM('', '', '02-FAP-002-EC', 'F'));
   ctx.main({ getWorksheets: () => [hojaFalsa('Activos ', cel)] }, 'Activos', '02-FAP-002-EC', 'FAP', '');
   ok(cel.length === 9 && cel[8][0] === 6 && cel[8][1] === 'FAP UO', 'si su área es la última, se queda al final y toma su nombre');

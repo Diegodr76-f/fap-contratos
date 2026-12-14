@@ -47,6 +47,21 @@ function ubicar(filas: (string | number | boolean)[][], colUbic: number, codigo:
   return { nueva: nueva, destino: destino };
 }
 
+/* «Fecha de baja» y «Motivo de baja» de la tabla de Activos traen de otro libro una fórmula de
+ * depreciación rota (#REF!) que toda fila nueva hereda, y como la depreciación y el valor residual
+ * preguntan si hay fecha de baja, se rompen todas. Un bien recién registrado no está dado de baja:
+ * si esas dos celdas quedaron en error se vacían, y la depreciación se calcula sola. */
+function limpiarBaja(ws: ExcelScript.Worksheet, encabezados: (string | number | boolean)[], fila: number) {
+  const quitar = (t: string) => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().trim();
+  ['FECHA DE BAJA', 'MOTIVO DE BAJA'].forEach((nombre) => {
+    const c = encabezados.findIndex((h) => quitar(String(h)).indexOf(nombre) === 0);
+    if (c < 0) return;
+    const letra = c < 26 ? String.fromCharCode(65 + c) : String.fromCharCode(64 + Math.floor(c / 26)) + String.fromCharCode(65 + (c % 26));
+    const celda = ws.getRange(letra + fila + ':' + letra + fila);
+    if (String(celda.getValues()[0][0]).charAt(0) === '#') celda.clear(ExcelScript.ClearApplyTo.contents);
+  });
+}
+
 function main(workbook: ExcelScript.Workbook, hoja: string, codigo: string, sigla: string, area: string): string {
   const ws = workbook.getWorksheets().filter((w) => w.getName().trim() === String(hoja).trim())[0];
   if (!ws) return 'No encontré la hoja ' + hoja;
@@ -96,5 +111,6 @@ function main(workbook: ExcelScript.Workbook, hoja: string, codigo: string, sigl
     const nums = rango.getValues().map((r) => [typeof r[0] === 'number' ? r[0] + 1 : r[0]]);
     rango.setValues(nums);
   }
+  limpiarBaja(ws, filas[0], fila);
   return 'Acomodado en la fila ' + fila;
 }
