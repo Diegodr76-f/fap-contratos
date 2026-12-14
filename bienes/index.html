@@ -1792,7 +1792,10 @@ async function marcarRevision(id, estado, nota){
     var reg=S.nuevos.filter(function(e){ return e._id===id; })[0];
     try{
       var f=await postFlujoBienes(Object.assign({}, reg._datos, {_aprobadoPor:S.correo, _registradoPor:reg._correo||''}), API_FLUJO_MATRIZ);   // _registradoPor: el flujo le avisa a la AC
-      if(!f.ok) throw new Error('HTTP '+f.status);
+      if(!f.ok){   // con el texto de la respuesta, el error dice qué falló en el flujo
+        var tx=''; try{ tx=String(await f.text()).replace(/\s+/g,' ').slice(0,200); }catch(x){}
+        throw new Error('HTTP '+f.status+(tx?': '+tx:''));
+      }
     }catch(e){ toast('No se pudo escribir en la matriz ('+(e.message||e)+'). No se marcó como revisado: prueba otra vez.', 7000); render(); return; }
   }
   var r=await clienteSb().from('bienes_nuevos').update({estado:estado, nota:nota||null}).eq('id',id).select().single();
