@@ -408,6 +408,18 @@ try:
         ok("Supabase: 12 contratos copiados" in salida and "Servicio 1" not in salida, "el registro dice cuántos, nunca cuáles")
         ok(not ULTIMA["marca_supabase"], "sin marca de falla")
 
+        # El Registro de Calificaciones también va a la base: es lo que deja cerrar el archivo cifrado.
+        SupabaseFalso.recibido.clear()
+        salida, con, reg = correr(libro(registro=registro), tmp, supa=(url, "sb_secret_de_prueba"))
+        rutas = [r[0] for r in SupabaseFalso.recibido]
+        ok(rutas == ["/rest/v1/contratos?on_conflict=nro", "/rest/v1/registro_calificaciones?on_conflict=id"],
+           "con la hoja, una segunda llamada copia el Registro de Calificaciones", rutas)
+        cuerpo = SupabaseFalso.recibido[1][2] if len(SupabaseFalso.recibido) > 1 else [{}]
+        ok(len(cuerpo) == 1 and cuerpo[0].get("id") == 1 and cuerpo[0].get("filas") == reg and cuerpo[0].get("generado"),
+           "en una sola fila que se reemplaza entera: las mismas filas del archivo y la hora en que se leyó el Excel")
+        ok("Registro de Calificaciones copiado (3 fila(s))" in salida and "Todo bien" not in salida,
+           "el registro del robot dice cuántas, nunca cuáles")
+
         SupabaseFalso.recibido.clear()
         SupabaseFalso.responde = (400, json.dumps({"code": "23514", "message": "Failing row contains (FIAS-FAP-2026-001, Servicio 1)"}).encode())
         salida, con, _ = correr(libro(), tmp, supa=(url, "sb_secret_de_prueba"))

@@ -1359,6 +1359,7 @@ function indexaRegistro(filas){
 }
 // La red, sola: se lanza junto con la base y no espera la frase de acceso.
 function pedirRegistro(){
+  if(FUENTE_SB)return Promise.resolve(null);   // con la base nueva se lee de la base, después de entrar
   const ctl=window.AbortController?new AbortController():null;
   const reloj=setTimeout(()=>{if(ctl)ctl.abort();},8000);
   return fetch(REG_URL,{cache:"no-cache",signal:ctl?ctl.signal:undefined})
@@ -1373,9 +1374,14 @@ function pedirRegistro(){
 // El descifrado, después de la base: así la frase se pide una sola vez.
 async function abrirRegistro(pedido){
   try{
+    if(FUENTE_SB){   // supabase/10_…sql: solo las filas de mis contratos; sin fila todavía, se pausa
+      const {data,error}=SES?await (await clienteSb()).rpc("registro_calificaciones_mio"):{data:null};
+      if(error||!data||!Array.isArray(data.filas)){REG={estado:"falla",porNro:{},generado:null};return;}
+      REG={estado:"ok",porNro:indexaRegistro(data.filas),generado:data.generado||null};
+      liberarCalificacionesRetiradas();return;
+    }
     const r=await pedido;
     if(r.estado!=="ok"){REG={estado:r.estado,porNro:{},generado:null};return;}
-    if(FUENTE_SB&&fapIsEnc(r.env)&&!fapLeerClave()){REG={estado:"falla",porNro:{},generado:null};return;}
     const data=await fapMaybe(r.env);
     if(!Array.isArray(data))throw new Error("formato");
     REG={estado:"ok",porNro:indexaRegistro(data),generado:(r.env&&!Array.isArray(r.env)&&r.env.generado)||null};

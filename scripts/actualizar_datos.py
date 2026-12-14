@@ -543,7 +543,7 @@ if proveedores is not None:
 # robot hace exactamente lo de siempre. Va al final, cuando los archivos ya están
 # escritos: si Supabase falla, el CLM de siempre se actualiza igual.
 #
-# Solo actualiza la tabla `contratos` (lo que viene del Excel). Lo que hacen las
+# Solo actualiza `contratos` y `registro_calificaciones` (lo que viene del Excel). Lo que hacen las
 # administradoras en el CLM vive en otras tablas (seguimiento, solicitudes,
 # bitacora) y esto no lo toca. Tampoco borra: un contrato que desaparece del
 # Excel se queda en la base (mejor eso que borrar por error).
@@ -582,6 +582,23 @@ if SB_URL and SB_KEY:
                 pass
     except requests.RequestException as e:
         codigo = type(e).__name__
+    # El Registro de Calificaciones va entero en una sola fila (supabase/10_…sql): reemplazarla
+    # de una vez es lo que el archivo hacía, y el CLM nunca lo ve a medio escribir.
+    if calificaciones is not None and estado is not None and estado < 300:
+        try:
+            rs = requests.post(f"{SB_URL}/rest/v1/registro_calificaciones?on_conflict=id", timeout=60,
+                               json=[{"id": 1, "generado": LEIDO, "filas": calificaciones}],
+                               headers={"apikey": SB_KEY, "Prefer": "resolution=merge-duplicates,return=minimal"})
+            estado = rs.status_code
+            if estado >= 300:
+                try:
+                    codigo = (rs.json() or {}).get("code")
+                except ValueError:
+                    pass
+        except requests.RequestException as e:
+            estado, codigo = None, type(e).__name__
+        if estado is not None and estado < 300:
+            print(f"    Supabase: Registro de Calificaciones copiado ({len(calificaciones)} fila(s)).")
     if estado is not None and estado < 300:
         print(f"    Supabase: {len(out)} contratos copiados a la base nueva.")
     else:

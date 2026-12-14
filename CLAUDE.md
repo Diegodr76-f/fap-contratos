@@ -853,7 +853,9 @@ para corregir el correo. Las pruebas de siempre de `probar_clm.js` corren en mod
 `bootSupabase()`), `deSupabase()` devuelve cada fila con los nombres del archivo del robot —el
 resto del CLM no cambia— y la AC se reconoce por `SES.correo`, no por el nombre (en el Excel un
 mismo nombre se escribe de varias formas): lo usan `misContratos()` y `puedeCalificar()`. El
-registro de calificaciones no pide la frase en ese modo; si no la hay guardada, se pausa.
+Registro de Calificaciones tampoco sale del archivo en ese modo: lo lee de la base con
+`registro_calificaciones_mio()` (`supabase/10_…sql`), que da solo las filas de los contratos de quien
+pregunta (la UO, todas) y la hora a la que el robot leyó el Excel; sin esa fila todavía, se pausa.
 Sección 33 de `probar_clm.js`. La clave de Supabase en las páginas es la **pública**
 (`sb_publishable_…`): está hecha para eso; la llave secreta no va nunca en el repositorio.
 
@@ -871,7 +873,8 @@ Sección 34 de `probar_clm.js`.
 
 **El robot copia los contratos del Excel a Supabase** cada mañana, después de publicar el archivo de
 siempre, si existe el secreto `SUPABASE_SECRET_KEY` (sin él no lo intenta). Solo toca la tabla
-`contratos` —nunca seguimiento, solicitudes ni bitácora—, actualiza por número sin duplicar y no borra.
+`contratos` —nunca seguimiento, solicitudes ni bitácora—, actualiza por número sin duplicar y no borra;
+y, si existe la hoja, reemplaza de una vez la única fila de `registro_calificaciones`.
 Si falla, el archivo de siempre ya se publicó y el último paso del workflow queda en rojo para que
 GitHub avise. Del error se imprime solo el estado HTTP y el código: el mensaje de una restricción
 incumplida trae la fila entera, y el registro del robot es público. Mientras el Excel sea la fuente,
