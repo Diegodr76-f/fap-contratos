@@ -160,6 +160,7 @@ async function registrar(w, campos) {
   const aMatriz = w._flujo.find(f => /api\/flujo\/bienesmatriz$/.test(f.u));
   ok(bd4.bienes_nuevos[1].estado === 'revisado' && aMatriz && JSON.parse(aMatriz.o.body)._id === '02-PNS-004-MA|1' && JSON.parse(aMatriz.o.body)._aprobadoPor === 'uo@fias.org.ec',
     'al aprobar, la fila va a la matriz con su _id original y se marca revisado', aMatriz && aMatriz.o.body);
+  ok(JSON.parse(aMatriz.o.body)._registradoPor === 'ana@fias.org.ec', 'y con el correo de la AC que lo registró, para que el flujo le avise');
 
   console.log('\n5. Lo que trae La Mágica');
   const pre = { proceso: 'Compra de equipos', siglas: 'REEA', area: 'Reserva Ecológica El Ángel', proveedor: 'Ferretería X', ruc: '1790000000001',
@@ -258,7 +259,8 @@ import copiar_bienes as c; a=c.alias_de_la_pagina(); print(json.dumps([c.sigla_d
         insert: () => celdas.splice(f0, 0, Array(46).fill('')),
         delete: () => celdas.splice(f0, 1),
         copyFrom: o => o.getValues().forEach((r, i) => r.forEach((x, j) => { fila(f0 + i)[c0 + j] = x; })),
-        getRowIndex: () => f0, getRowCount: () => f1 - f0 + 1
+        getRowIndex: () => f0, getRowCount: () => f1 - f0 + 1,
+        getFormat: () => ({ getRowHeight: () => 13.5, setRowHeight: () => {} })
       };
     };
     ws.getRange = rango; ws.getUsedRange = () => rango('A1:AT' + celdas.length);
@@ -284,7 +286,10 @@ import copiar_bienes as c; a=c.alias_de_la_pagina(); print(json.dumps([c.sigla_d
   ok(ctx.main({ getWorksheets: () => [hojaFalsa('Activos ', cel)] }, 'Activos', '02-REEA-003-MA', 'REEA', '') === 'Ya estaba en su área' && cel.map(f => f[0]).slice(5).join() === '4,5,,6', 'correrlo dos veces no mueve ni renumera nada');
   cel = matriz(); cel.push(filaM('', '', '02-DAPOFC-009-EC', 'IPAD'));
   ctx.main({ getWorksheets: () => [hojaFalsa('Bienes control', cel)] }, 'Bienes control', '02-DAPOFC-009-EC', 'DAPOFC', 'Dirección de Áreas Protegidas');
-  ok(cel.length === 9 && cel[8][3] === 'IPAD' && cel[8][0] === 6 && cel[8][1] === 'DIRECCIÓN DE ÁREAS PROTEGIDAS', 'un área sin bienes en esa hoja se queda al final, con su número y su nombre', cel[8].slice(0, 4));
+  ok(cel.length === 10 && cel[9][3] === 'IPAD' && cel[9][0] === 6 && cel[9][1] === 'DIRECCIÓN DE ÁREAS PROTEGIDAS' && cel[8].every(x => x === ''),
+    'un área sin bienes en esa hoja va al final, con su número, su nombre y una fila de color encima', cel.slice(8).map(f => f.slice(0, 4)));
+  ok(ctx.main({ getWorksheets: () => [hojaFalsa('Bienes control', cel)] }, 'Bienes control', '02-DAPOFC-009-EC', 'DAPOFC', '') === 'Ya estaba en su área' && cel.length === 10,
+    'y correrlo otra vez no añade otra fila de color');
   cel = matriz(); cel.push(filaM('', '', '02-FAP-002-EC', 'F'));
   ctx.main({ getWorksheets: () => [hojaFalsa('Activos ', cel)] }, 'Activos', '02-FAP-002-EC', 'FAP', '');
   ok(cel.length === 9 && cel[8][0] === 6 && cel[8][1] === 'FAP UO', 'si su área es la última, se queda al final y toma su nombre');

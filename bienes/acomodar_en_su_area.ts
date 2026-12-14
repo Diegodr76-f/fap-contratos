@@ -5,7 +5,8 @@
  * columna B, le da su número secuencial en la A y corre en uno los números de lo que queda debajo.
  *
  * Se pega tal cual en Excel para la web: Automatizar → Nuevo script. Guía en SIGUIENTES_PASOS.md.
- * Si el área todavía no tiene bienes en esa hoja, la fila se queda al final con su A y su B.
+ * Si el área todavía no tiene bienes en esa hoja, la fila se queda al final, con su A y su B y, encima,
+ * una fila de color como las que separan las áreas.
  * Correrlo dos veces con el mismo código no mueve nada: si la fila ya está en su área, la deja.
  *
  * SIGLA_ALIAS y siglaDeCodigo() son copia de bienes/index.html; probar_bienes.js (sección 11)
@@ -66,6 +67,17 @@ function main(workbook: ExcelScript.Workbook, hoja: string, codigo: string, sigl
     ws.getRange('C' + dest + ':AT' + dest).copyFrom(ws.getRange('C' + vieja + ':AT' + vieja), ExcelScript.RangeCopyType.formulas);
     ws.getRange(vieja + ':' + vieja).delete(ExcelScript.DeleteShiftDirection.up);
     fila = dest;
+  } else if (u.destino < 0) {
+    // Área nueva en esta hoja: arriba de la fila va una fila de color, como las que separan las
+    // áreas, copiada de la última que haya (Cata puede cambiarle el color si quiere otro).
+    let sep = -1;
+    for (let i = u.nueva - 1; i > 0; i--) if (String(filas[i][2]).trim() === '' && String(filas[i - 1][2]).trim() !== '') { sep = i + 1; break; }
+    if (sep > 0) {
+      ws.getRange(fila + ':' + fila).insert(ExcelScript.InsertShiftDirection.down);
+      ws.getRange(fila + ':' + fila).copyFrom(ws.getRange(sep + ':' + sep), ExcelScript.RangeCopyType.formats);
+      ws.getRange(fila + ':' + fila).getFormat().setRowHeight(ws.getRange(sep + ':' + sep).getFormat().getRowHeight());
+      fila = fila + 1;
+    }
   }
 
   // Columna B: el nombre como lo escribe la matriz en esa área. Columna A: el número que sigue.

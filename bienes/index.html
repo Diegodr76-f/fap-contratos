@@ -1788,7 +1788,7 @@ async function marcarRevision(id, estado, nota){
   if(estado==='revisado'){
     var reg=S.nuevos.filter(function(e){ return e._id===id; })[0];
     try{
-      var f=await postFlujoBienes(Object.assign({}, reg._datos, {_aprobadoPor:S.correo}), API_FLUJO_MATRIZ);
+      var f=await postFlujoBienes(Object.assign({}, reg._datos, {_aprobadoPor:S.correo, _registradoPor:reg._correo||''}), API_FLUJO_MATRIZ);   // _registradoPor: el flujo le avisa a la AC
       if(!f.ok) throw new Error('HTTP '+f.status);
     }catch(e){ toast('No se pudo escribir en la matriz ('+(e.message||e)+'). No se marcó como revisado: prueba otra vez.', 7000); render(); return; }
   }

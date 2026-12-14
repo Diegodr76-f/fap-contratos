@@ -40,6 +40,8 @@ es la de Supabase y las áreas salen de los contratos (`area_siglas`).
      área (B) y corre en uno los números de abajo; si el área no tiene bienes en esa hoja, la deja al final.
      En la Respuesta 200, «Configurar ejecución posterior»: después del script, **Es correcto** y **Ha
      fallado** — si no se pudo acomodar, la fila ya está en el Excel (al final) y la aprobación vale.
+     **Aviso a la AC.** Después del script, «Office 365 Outlook → Enviar un correo electrónico (V2)» a
+     `_registradoPor` (el correo de quien lo registró): «Tu bien `codigo` — `descripcion` ya está en la matriz».
 4. **Quién ve qué.** Nada que hacer: sale de los contratos, como en el CLM. Solo revisar en
    «Accesos» si avisa de algún área de contrato sin sigla.
 
