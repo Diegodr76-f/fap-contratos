@@ -2119,6 +2119,17 @@ function csvDe(lista, nombre){
 }
 
 /* ================= EVENTOS ================= */
+function enlazarResumen(){
+  bind('#btn-enviar','click', enviar);
+  bind('#btn-limpiar','click', function(){ var s=S.form.sigla; nuevoFormulario(); S.form.sigla=s; render(); });
+  bind('#codman','click', function(e){
+    e.preventDefault();
+    var c=calculado();
+    var v=prompt('Código del bien (formato 02-SIGLA-###-XX):', c.codigo||'');
+    if(v!=null){ S.form.codigoManual=v.trim(); render(); }
+  });
+  bind('#codauto','click', function(e){ e.preventDefault(); S.form.codigoManual=''; render(); });
+}
 function bind(sel, ev, fn){ var el=$(sel); if(el) el.addEventListener(ev, fn); }
 function enlazar(){
   document.querySelectorAll('.navitem').forEach(function(b){
@@ -2173,23 +2184,12 @@ function enlazar(){
       if(k==='cedula' && /^\d{10}$/.test(el.value.trim())) autocompletarCustodio(el.value.trim());
       if(k==='garantia' && el.value==='SI' && !S.form.inicioGarantia) S.form.inicioGarantia=S.form.fechaCompra;
       // Solo se vuelve a dibujar cuando el cambio mueve los cálculos.
-      if(['sigla','tipoContable','donante','institucion','valor','fechaCompra','garantia','finGarantia','asegurado','inicioGarantia'].indexOf(k)>=0){
-        var pos=document.activeElement && document.activeElement.id;
-        // render() reconstruye el HTML entero, así que el <input> en el que
-        // se está escribiendo se destruye y se crea uno nuevo — sin esto el
-        // cursor no vuelve a donde estaba, sino al lugar que el navegador
-        // decida (con type=number, a veces al medio), y cada letra que se
-        // escribe parece meterse en la posición equivocada.
-        var cursor = (el.selectionStart!=null) ? el.selectionStart : null;
-        render();
-        var again=pos?$('#'+pos):null;
-        if(again && again.focus){
-          again.focus();
-          if(cursor!=null && again.setSelectionRange){
-            try{ again.setSelectionRange(cursor, cursor); }catch(e){}
-          }
-        }
-      }
+      if(['sigla','tipoContable','donante','institucion','valor','fechaCompra','garantia','finGarantia','asegurado','inicioGarantia'].indexOf(k)<0) return;
+      // Lo que se teclea (valor, fechas) solo cambia la tarjeta de al lado: repintar la
+      // página entera en cada cifra la hacía saltar (animación de entrada y scroll).
+      if(ev==='input'){ var r=$('.resumen'); if(r){ r.innerHTML=tarjetaAutomatica(calculado()); enlazarResumen(); } return; }
+      render();
+      var again=$('#f-'+k); if(again) again.focus();
     });
   });
   document.querySelectorAll('[data-seg]').forEach(function(b){
@@ -2200,15 +2200,7 @@ function enlazar(){
     });
   });
   bind('#mas','toggle', function(e){ S.masAbierto=e.target.open; });
-  bind('#btn-enviar','click', enviar);
-  bind('#btn-limpiar','click', function(){ var s=S.form.sigla; nuevoFormulario(); S.form.sigla=s; render(); });
-  bind('#codman','click', function(e){
-    e.preventDefault();
-    var c=calculado();
-    var v=prompt('Código del bien (formato 02-SIGLA-###-XX):', c.codigo||'');
-    if(v!=null){ S.form.codigoManual=v.trim(); render(); }
-  });
-  bind('#codauto','click', function(e){ e.preventDefault(); S.form.codigoManual=''; render(); });
+  enlazarResumen();
   bind('#polizaotra','click', function(e){
     e.preventDefault();
     var pz=polizaActual(S.form);
