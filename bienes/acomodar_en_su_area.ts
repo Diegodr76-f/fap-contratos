@@ -63,7 +63,9 @@ function limpiarBaja(ws: ExcelScript.Worksheet, encabezados: (string | number | 
 }
 
 function main(workbook: ExcelScript.Workbook, hoja: string, codigo: string, sigla: string, area: string): string {
-  const ws = workbook.getWorksheets().filter((w) => w.getName().trim() === String(hoja).trim())[0];
+  // Un for y no .filter: Office Scripts no admite callbacks sobre lo que devuelve la API (filterAsync).
+  let ws: ExcelScript.Worksheet | undefined;
+  for (const w of workbook.getWorksheets()) if (w.getName().trim() === String(hoja).trim()) ws = w;
   if (!ws) return 'No encontré la hoja ' + hoja;
   const usado = ws.getUsedRange(true);
   const ultima = usado.getRowIndex() + usado.getRowCount();
