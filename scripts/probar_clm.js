@@ -1561,6 +1561,12 @@ seccion('33 · La base nueva: se entra con Microsoft y la base decide qué contr
   const falso=(correo,anota,bd)=>({createClient:()=>({
     auth:{getSession:async()=>({data:{session:correo?{user:{email:correo}}:null}}),
           signInWithOAuth:async o=>{anota.push(o);return {error:null};},signOut:async()=>{anota.push('salir');}},
+    // registro_calificaciones_mio() de supabase/10_…sql: la foto del Registro, solo con las filas de mis contratos.
+    rpc:async n=>{
+      if(n!=='registro_calificaciones_mio')return {data:null,error:{message:'no existe'}};
+      if(!bd.registro)return {data:null,error:null};
+      const yo=personas[correo],esUo=yo&&yo.rol==='uo';
+      return {data:{generado:bd.registro.generado,filas:bd.registro.filas.filter(r=>esUo||filas.some(f=>f.nro===r.nro&&f.correo===correo))},error:null};},
     from:t=>{
       const yo=personas[correo],esUo=yo&&yo.rol==='uo';
       const mias=nro=>esUo||filas.some(f=>f.nro===nro&&f.correo===correo);
@@ -1604,7 +1610,16 @@ seccion('33 · La base nueva: se entra con Microsoft y la base decide qué contr
   const c1=wa.eval('CONTRACTS[0]'),c2=wa.eval('CONTRACTS[1]');
   ok(c1.montoTotal===1200&&c1.codigoProceso==='PNC-2027-001'&&c1.carpeta==='9'&&c1.tipoAdenda==='Aumento del valor de contrato','las columnas de la base vuelven con los nombres que usa el CLM');
   ok(c2.cerrado===true&&c2.liquidado===450&&c2.saldo===50,'«Cerrado» y la liquidación llegan bien');
-  ok(wa.eval('REG.estado')==='falla'&&!wa.document.querySelector('form input[type=password]'),'el registro de calificaciones no pide la frase: se pausa, como cuando no se puede leer');
+  ok(wa.eval('REG.estado')==='falla'&&!wa.document.querySelector('form input[type=password]'),'sin el Registro en la base todavía, no pide la frase ni lee el archivo cifrado: se pausa');
+
+  // El Registro de Calificaciones sale de la base (supabase/10_…sql), no del archivo con la frase compartida
+  const califs={generado:'2027-03-01T11:30:00+00:00',filas:[{nro:'FIAS-FAP-2027-001',score:91,fecha:'2027-02-20'},{nro:'FIAS-FAP-2027-003',score:55,fecha:'2027-02-21'}]};
+  const wr=await abrir('ana@fias.org.ec',{bd:Object.assign(nuevaBd(),{registro:califs})});
+  ok(wr.eval('REG.estado')==='ok'&&wr.eval('REG.generado')===califs.generado,'con el Registro en la base, el CLM lo lee de ahí, con la hora a la que el robot leyó el Excel');
+  ok(wr.eval('REG.porNro["FIAS-FAP-2027-001"]')&&!wr.eval('REG.porNro["FIAS-FAP-2027-003"]'),'una AC recibe la calificación de su contrato y no la del contrato de otra');
+  ok(wr.calificacionDe(wr.eval('CONTRACTS[0]')),'y su contrato calificado cuenta como calificado');
+  const wru=await abrir('uo@fias.org.ec',{bd:Object.assign(nuevaBd(),{registro:califs})});
+  ok(Object.keys(wru.eval('REG.porNro')).length===2,'la unidad operativa recibe todo el Registro');
   ok(/Base nueva · 2 contratos/.test(wa.document.body.textContent),'la píldora dice que es la base nueva');
 
   const wu=await abrir('uo@fias.org.ec');

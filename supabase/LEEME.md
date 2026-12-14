@@ -16,6 +16,13 @@ Los archivos 01 y 02 se probaron contra un Postgres 16 real con los roles `anon`
 inicio de sesión con Microsoft: ahí el correo llega dentro del token, y las reglas
 dependen de que ese correo sea el mismo que está en `contratos.correo`.
 
+## El Registro de Calificaciones: `10_registro_calificaciones.sql`
+
+Se corre **después de 01 y 07**. El robot copia ahí cada mañana la hoja «Registro de Calificaciones»
+(antes solo iba al archivo cifrado con la frase compartida), y el CLM la lee con
+`registro_calificaciones_mio()`: cada AC recibe solo las calificaciones de sus contratos; la UO, todas.
+Nadie lee la tabla directo.
+
 ## Bienes: `09_bienes.sql`
 
 Las tablas de la plataforma de bienes (`bienes/`): la copia de la matriz, qué áreas lleva cada
