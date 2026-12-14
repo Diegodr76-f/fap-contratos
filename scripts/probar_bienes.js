@@ -216,6 +216,13 @@ import copiar_bienes as c; a=c.alias_de_la_pagina(); print(json.dumps([c.sigla_d
   campo.value = '001-001-1'; campo.dispatchEvent(new w.Event('input'));
   ok(antes > 1 && Object.keys(w.eval('S').errores).length === antes - 1 && !campo.classList.contains('bad') && /Faltan? /.test(w.document.querySelector('#faltan').textContent),
     'lo que se corrige deja de marcarse y de contarse al momento');
+  w.document.querySelector('#f-tipoContable').value = 'EQUIPO DE COMPUTACIÓN'; w.document.querySelector('#f-tipoContable').dispatchEvent(new w.Event('change'));
+  const valor = w.document.querySelector('#f-valor'), pagina = w.document.querySelector('.content');
+  valor.value = '1265'; valor.dispatchEvent(new w.Event('input'));
+  ok(w.document.querySelector('#f-valor') === valor && w.document.querySelector('.content') === pagina && /Activo fijo/.test(w.document.querySelector('.resumen').textContent),
+    'escribir el valor no repinta la página (no salta): solo cambia la tarjeta de al lado');
+  w.document.querySelector('#btn-limpiar').click();
+  ok(w.eval('S').form.valor === '', 'y los botones de la tarjeta siguen funcionando');
 
   console.log('\n9. La etiqueta QR sale al registrar');
   w = await abrir('ana@fias.org.ec');

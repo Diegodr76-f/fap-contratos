@@ -911,7 +911,7 @@ y los íconos del CLM (`IC`), y en el teléfono el menú es una fila que se desl
 bienes** —cifras que son filtros, y en el teléfono cada bien es una tarjeta— con «Registrar un bien» a
 un toque; desde La Mágica abre directo el formulario. El formulario pide primero **lo esencial** y deja
 detalle, enlaces, seguro y garantía en «Más datos»; el código y lo que sale solo van al lado
-(`tarjetaAutomatica()`), con el botón de registrar. Sí/No y el estado físico son botones (`seg()`).
+(`tarjetaAutomatica()`), con el botón de registrar. Sí/No y el estado físico son botones (`seg()`). **Lo que se teclea no repinta la página**: valor y fechas solo rehacen la tarjeta de al lado (`.resumen`, `enlazarResumen()`); un `render()` por cifra la hacía saltar.
 **Foto y acta que faltan no cuentan como «requiere atención»** (`porCompletar()`, `estadoCorto()`): son
 casi toda la matriz y se dicen en una línea, no en etiquetas de color. Sección 8 de `probar_bienes.js`.
 **La etiqueta QR sale al registrar** (`abrirEtiqueta()`) y desde «Lo que registré»: lo recién registrado no
