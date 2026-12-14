@@ -20,7 +20,8 @@ const FLUJOS = {
   central:  { secreto: 'FLUJO_CENTRAL' },    // registro central de procesos (La Mágica)
   registro: { secreto: 'FLUJO_REGISTRO', soloUO: true },  // contrato firmado → Excel (solo quien registra)
   bienes:   { secreto: 'FLUJO_BIENES' },     // bien nuevo → correo a la administradora de bienes (bienes/)
-  bienesmatriz: { secreto: 'FLUJO_BIENES_MATRIZ', soloUO: true }  // bien aprobado → fila en la matriz (solo quien revisa)
+  bienesmatriz: { secreto: 'FLUJO_BIENES_MATRIZ', soloUO: true },  // bien aprobado → fila en la matriz (solo quien revisa)
+  bienescorreccion: { secreto: 'FLUJO_BIENES_CORRECCION', soloUO: true }  // corrección pedida → correo a la AC (solo quien revisa)
 };
 
 function cors(origen) {

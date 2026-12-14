@@ -137,6 +137,10 @@ async function registrar(w, campos) {
   w.document.querySelector('[data-revenv="1"]').click(); await pausa(10);
   ok(bd4.bienes_nuevos[0].estado === 'corregir' && bd4.bienes_nuevos[0].nota === 'Falta la serie' && bd4.bienes_nuevos[0].revisado_por === 'uo@fias.org.ec',
     'pide una corrección con su nota', bd4.bienes_nuevos[0]);
+  const aCorr = w._flujo.find(f => /api\/flujo\/bienescorreccion$/.test(f.u));
+  const cuerpoC = aCorr && JSON.parse(aCorr.o.body);
+  ok(cuerpoC && cuerpoC._registradoPor === 'ana@fias.org.ec' && cuerpoC.nota === 'Falta la serie' && cuerpoC.codigo === '02-PNS-003-MA',
+    'y a la AC le va un correo (por el flujo) con el bien y lo que hay que corregir', cuerpoC);
   await ir(w, 'areas');
   await pausa(20);
   ok(/Por sus contratos/.test(texto(w)) && /RBEC/.test(texto(w)), 'Accesos muestra las áreas que salen de los contratos', texto(w).slice(0, 400));

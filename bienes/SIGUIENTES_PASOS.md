@@ -44,6 +44,9 @@ es la de Supabase y las áreas salen de los contratos (`area_siglas`).
      `_registradoPor` (el correo de quien lo registró): «Tu bien `codigo` — `descripcion` ya está en la matriz».
 4. **Quién ve qué.** Nada que hacer: sale de los contratos, como en el CLM. Solo revisar en
    «Accesos» si avisa de algún área de contrato sin sigla.
+   - **Corrección** (`FLUJO_BIENES_CORRECCION`, un tercer flujo, solo correo): llega cuando ella pide que
+     la AC corrija algo. Manda un correo a `_registradoPor` con `codigo`, `descripcion` y `nota` («Cata te pidió
+     corregir…»). Si falla, la corrección igual queda en «Lo que registré».
 
 Después de eso, el circuito completo funciona: la AC registra → a la administradora le llega
 el correo → lo revisa en «Revisión»: si está bien, la fila entra al Excel; si falta algo, la AC lo ve

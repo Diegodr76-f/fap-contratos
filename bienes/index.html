@@ -311,6 +311,7 @@ var SB_URL='https://ydbjbrxfejcvtlhcslza.supabase.co', SB_KEY='sb_publishable_V4
 // El flujo que escribe el bien nuevo en la matriz y avisa a la administradora de bienes. Su
 // dirección firmada vive en el Worker (secreto FLUJO_BIENES), nunca en esta página.
 var API_FLUJO_BIENES='https://fap-contratos.drodriguez-97d.workers.dev/api/flujo/bienes';
+var API_FLUJO_CORRECCION='https://fap-contratos.drodriguez-97d.workers.dev/api/flujo/bienescorreccion';
 var API_FLUJO_MATRIZ='https://fap-contratos.drodriguez-97d.workers.dev/api/flujo/bienesmatriz';
 // Lo que La Mágica deja al pulsar «Registrar en Bienes» en el acta de entrega (mismo sitio).
 var LS_PRECARGA='fap_bienes_precarga';
@@ -1797,6 +1798,8 @@ async function marcarRevision(id, estado, nota){
   var nuevo=nuevoDeBase(r.data);
   S.nuevos=S.nuevos.map(function(e){ return e._id===id ? nuevo : e; }); juntarRecien();
   render(); toast(estado==='revisado'?'Revisado y escrito en la matriz.':'Se le pidió la corrección a la AC.');
+  // El correo a la AC es un aviso: si falla, la corrección igual está en «Lo que registré».
+  if(estado==='corregir') postFlujoBienes({codigo:nuevo.codigo, descripcion:nuevo.descripcion, nota:nota||'', _registradoPor:nuevo._correo||'', _area:nuevo._area||nuevo._sigla}, API_FLUJO_CORRECCION).catch(function(){});
 }
 function vistaRevision(){
   if(S.sb) return vistaRevisionBase();
