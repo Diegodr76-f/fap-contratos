@@ -785,7 +785,7 @@ function validarConPython(b64, nombre){
             auth: { getSession: async () => ({ data:{ session: modo === 'sinsesion' ? null : { user:{ email:'legal@fias.org.ec' } } } }),
                     signInWithOAuth: async o => { oauth.push(o); return { error:null }; } },
             from: t => { tablas.push(t); const q = { select: () => q, eq: () => q,
-              maybeSingle: async () => ({ data: t === 'proveedores_registro' && modo === 'con' ? { generado: new Date().toISOString(), filas: JSON.parse(JSON.stringify(lista)) } : null, error: null }),
+              maybeSingle: async () => ({ data: t === 'acceso_instrumentos' ? (modo === 'vacio' ? { email: 'legal@fias.org.ec' } : null) : t === 'proveedores_registro' && modo === 'con' ? { generado: new Date().toISOString(), filas: JSON.parse(JSON.stringify(lista)) } : null, error: null }),
               then: (ok, mal) => Promise.resolve({ data: [], error: null }).then(ok, mal) }; return q; } }) };
         } });
       const w = dom.window;
@@ -835,7 +835,11 @@ function validarConPython(b64, nombre){
     const htmlSa = sa.w.document.getElementById('contenido').innerHTML;
     ok(sa.E('provEstado') === 'sin' && /acceso_instrumentos/.test(htmlSa) && /abrirContrapartesExcel/.test(htmlSa),
       'una cuenta sin acceso no ve nada, se le dice dónde se da, y queda «Traer datos del Excel maestro»', sa.E('provEstado'));
-    const errs = [...c.errs, ...ss.errs, ...sa.errs];
+    const sv = await abrirProv('vacio');
+    sv.w.eval(`tabActual = 'contrapartes'`); sv.w.renderTabs(); sv.w.renderContenido();
+    ok(sv.E('provEstado') === 'vacio' && /tiene acceso, pero el robot/.test(sv.w.document.getElementById('contenido').textContent) && !/acceso_instrumentos/.test(sv.w.document.getElementById('contenido').innerHTML),
+      'con acceso y la tabla vacía dice que falta que corra el robot, no que falte el acceso', sv.E('provEstado'));
+    const errs = [...c.errs, ...ss.errs, ...sa.errs, ...sv.errs];
     const sw = fs.readFileSync(path.join(RAIZ, 'instrumentos', 'sw.js'), 'utf8');
     ok(/proveedores\)?_export|\(contratos\|proveedores\)_export/.test(sw), 'el service worker no guarda el archivo de proveedores en su caché');
     ok(!errs.length, 'sin errores de JavaScript', errs.join(' | '));
