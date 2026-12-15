@@ -772,7 +772,7 @@ Secciones 19, 20, 21 y 22 de `probar_instrumentos.js`.
 
 ### El diseño: el del CLM, y la vista previa no se toca (diciembre 2026)
 
-Cabecera blanca con el «FAP» en un cuadro azul, los colores del CLM (`--linea`, `--gris-meta`) y
+Cabecera blanca con el nombre de la herramienta (sin el cuadro azul «FAP», que no gustó), los colores del CLM (`--linea`, `--gris-meta`) y
 **íconos de línea, no emojis**: `ic('nombre')` delante de una palabra, `icSolo('nombre')` en un botón
 sin texto (con `aria-label`), todos de `ICONOS`. El registro es un estado: un punto en `#chip-registro`.
 Se probó una identidad propia (franja verde, resaltador amarillo) y se descartó: quien la usa prefiere
