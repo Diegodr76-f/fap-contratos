@@ -223,9 +223,9 @@ begin
   begin perform count(*) from public.bienes; falla := false; exception when insufficient_privilege then falla := true; end;
   perform pg_temp.esperar('sin sesión no lee los bienes', falla);
   perform pg_temp.como('ana.prueba@ejemplo.invalid', 'authenticated');
-  select count(*) into n from public.bienes where codigo like '02-___-001-EC';
+  select count(*) into n from public.bienes where corrida = 'r';
   perform pg_temp.esperar('Ana ve los bienes de sus DOS áreas', n = 2);
-  select count(*) into n from public.bienes where sigla = 'CCC';
+  select count(*) into n from public.bienes where corrida = 'r' and sigla = 'CCC';
   perform pg_temp.esperar('Ana NO ve los bienes del área de Rosa', n = 0);
   begin update public.bienes set hoja = 'x' where sigla = 'AAA'; falla := false; exception when insufficient_privilege then falla := true; end;
   perform pg_temp.esperar('Ana no cambia la copia de la matriz', falla);
@@ -248,11 +248,11 @@ begin
   update public.bienes_nuevos set estado = 'revisado';
   get diagnostics n = row_count;
   perform pg_temp.esperar('Ana no se revisa a sí misma', n = 0);
-  select count(*) into n from public.bienes where sigla = 'DDD';
+  select count(*) into n from public.bienes where corrida = 'r' and sigla = 'DDD';
   perform pg_temp.esperar('Ana no ve el área del contrato de Rosa', n = 0);
 
   perform pg_temp.como('rosa.prueba@ejemplo.invalid', 'authenticated');
-  select count(*) into n from public.bienes where sigla = 'DDD';
+  select count(*) into n from public.bienes where corrida = 'r' and sigla = 'DDD';
   perform pg_temp.esperar('Rosa ve los bienes del área de su contrato, sin asignársela', n = 1);
   insert into public.bienes_nuevos (correo, sigla, datos) values ('rosa.prueba@ejemplo.invalid', 'DDD', '{"de":"Rosa"}');
   perform pg_temp.esperar('y registra en ella', true);
@@ -260,7 +260,7 @@ begin
   perform pg_temp.esperar('sus áreas son la asignada y la de su contrato', n = 2);
 
   perform pg_temp.como('uo.prueba@ejemplo.invalid', 'authenticated');
-  select count(*) into n from public.bienes where codigo like '02-___-001-EC';
+  select count(*) into n from public.bienes where corrida = 'r';
   perform pg_temp.esperar('la UO ve los bienes de todas las áreas', n = 4);
   update public.bienes_nuevos set estado = 'corregir', nota = 'Falta la serie' where correo = 'ana.prueba@ejemplo.invalid';
   select count(*) into n from public.bienes_nuevos where revisado_por = 'uo.prueba@ejemplo.invalid' and revisado_en is not null;
