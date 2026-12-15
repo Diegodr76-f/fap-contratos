@@ -70,12 +70,13 @@ body>header button{display:inline-flex;align-items:center;height:32px;background
 body>header button:hover{background:var(--azul-claro);color:var(--azul)}
 body>header button:active{transform:translateY(1px)}
 /* El registro es un estado, no una acción más: un punto dice cómo está. */
-#chip-registro{border-color:var(--borde);color:var(--texto);margin-right:8px}
-#chip-registro::before{content:'';width:8px;height:8px;border-radius:50%;background:#B8BECC;margin-right:8px;flex-shrink:0}
-#chip-registro.reg-ok::before{background:#1E9E5A}
-#chip-registro.reg-pend::before{background:#D99A0B}
-#chip-registro.reg-pend{border-color:#EBD9A6;background:#FDF8EA}
-#chip-registro.reg-pend:hover{background:#FBF1D6;color:var(--texto)}
+#chip-registro,#chip-nube{border-color:var(--borde);color:var(--texto);margin-right:8px}
+#chip-registro::before,#chip-nube::before{content:'';width:8px;height:8px;border-radius:50%;background:#B8BECC;margin-right:8px;flex-shrink:0}
+#chip-registro.reg-ok::before,#chip-nube.reg-ok::before{background:#1E9E5A}
+#chip-registro.reg-pend::before,#chip-nube.reg-pend::before{background:#D99A0B}
+#chip-registro.reg-pend,#chip-nube.reg-pend{border-color:#EBD9A6;background:#FDF8EA}
+#chip-registro.reg-pend:hover,#chip-nube.reg-pend:hover{background:#FBF1D6;color:var(--texto)}
+#chip-nube[hidden]{display:none}
 #aviso-storage{display:none;background:#FDF8EA;color:#7A4D00;border-bottom:1px solid #EBD9A6;font-size:12.5px;padding:8px 20px;flex-shrink:0}
 
 /* ---------- Layout ---------- */
@@ -551,6 +552,7 @@ tr:not(.docx tr):hover td{background:#F7F8FC}
   <div class="spacer"></div>
   <div class="acc-cab">
   <button id="chip-registro" onclick="clicChipRegistro()" title="Registro de contratos del CRM (Excel maestro)">Registro: cargando…</button>
+  <button id="chip-nube" onclick="clicChipNube()" hidden>Biblioteca</button>
   <input type="file" id="reg-file" accept=".json" style="display:none" onchange="cargarRegistroArchivo(event)">
   <button onclick="abrirFijos()" title="Valores institucionales que se llenan solos en todos los documentos"><svg class="i" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h9M17 7h3M4 12h3M11 12h9M4 17h11M19 17h1"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="17" r="2"/></svg>Datos fijos</button>
   <button onclick="abrirMembrete()" title="Encabezado institucional con logos que se repite en todas las páginas del Word"><svg class="i" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.5"/><path d="m21 16-5-5L5 20"/></svg>Membrete</button>
@@ -1950,6 +1952,7 @@ function guardar(){
   }
   store.set('fap_gen_membrete', JSON.stringify(membreteGuardar));
   store.set('fap_gen_concordancias', JSON.stringify(concordancias));
+  nubeProgramar();
 }
 /* Manda un blob a IndexedDB y, cuando se confirma, vuelve a guardar para que
    esta vez sí salga de localStorage. Así el primer guardado nunca arriesga el
@@ -2269,10 +2272,10 @@ let registroGenerado = null;    // cuándo lo escribió el robot (va fuera del c
    registro sale de la tabla `contratos` y no hay frase que escribir. Sin sesión se pide entrar;
    si la base no responde (sin red, el conector no cargó) queda el camino de siempre, el archivo. */
 const SB_URL = 'https://ydbjbrxfejcvtlhcslza.supabase.co', SB_KEY = 'sb_publishable_V4aHNDinxcKd66h1DbjJjg_rZvjznGJ';
-let sbCliente = null, registroSinSesion = false;
+let sbCliente = null, sbCargando = null, registroSinSesion = false;
 async function clienteSb(){
-  if(!window.supabase) await new Promise((ok, mal) => { const t = document.createElement('script'); t.src = 'vendor/supabase.js';
-    t.onload = ok; t.onerror = () => mal(new Error('no cargó el conector de la base')); document.head.appendChild(t); });
+  if(!window.supabase) await (sbCargando = sbCargando || new Promise((ok, mal) => { const t = document.createElement('script'); t.src = 'vendor/supabase.js';
+    t.onload = ok; t.onerror = () => mal(new Error('no cargó el conector de la base')); document.head.appendChild(t); }));
   return sbCliente || (sbCliente = window.supabase.createClient(SB_URL, SB_KEY, { auth:{ flowType:'pkce', detectSessionInUrl:true, persistSession:true } }));
 }
 // Una fila de `contratos` con los nombres del archivo del robot (los mismos de MAPA_REGISTRO).
@@ -2353,26 +2356,23 @@ async function desbloquearRegistro(){
 }
 /* ============ Proveedores del Excel maestro (solo en esta herramienta) ============
    Cédula o RUC, representante, correo y dirección de cada proveedor. Son datos
-   privados —el RUC de una persona natural es su cédula—, así que el robot los
-   publica aparte (instrumentos/proveedores_export.json) y cifrados con OTRA frase,
-   que solo tiene quien usa el Generador: la del registro la tienen las 20 ACs y no
-   abre este archivo. Ninguna otra herramienta lo pide (lo vigila probar_robot.py).
-   Lo descifrado vive solo en memoria: no se guarda en el navegador. La frase sí
-   (como la del registro), bajo su propia clave. */
-const RUTAS_PROVEEDORES = [
-  './proveedores_export.json',
-  'https://diegodr76-f.github.io/fap-contratos/instrumentos/proveedores_export.json'
-];
-const PROV_KEY_LS = 'fap_gen_clave_proveedores';
+   privados —el RUC de una persona natural es su cédula—: el robot los copia a la base
+   (proveedores_registro), que los da SOLO a quien está en acceso_instrumentos
+   (supabase/11_instrumentos.sql), con su sesión de Microsoft. Antes iban cifrados con
+   una frase propia en un archivo del repositorio, que es público: ahí no se podía
+   quitar el acceso a nadie ni borrar una copia. Ninguna otra herramienta los pide (lo
+   vigila probar_robot.py). Lo leído vive solo en memoria: no se guarda en el navegador. */
 let provExcel = [];            // [{ nombre, identificacion, representante, email, direccion }]
 let provPorClave = new Map();  // normalizar(nombre) → fila de provExcel
-let provEstado = 'cargando';   // cargando | ok | protegido | sin (no se publica) | error (sin conexión)
-let provSobre = null, provGenerado = null;
+let provEstado = 'cargando';   // cargando | ok | entrar (sin sesión) | sin (sin acceso o aún sin copiar) | error (sin conexión)
+let provGenerado = null;
+// La frase de antes ya no sirve para nada: no se deja guardada en el navegador.
+try{ localStorage.removeItem('fap_gen_clave_proveedores'); }catch(e){}
 function ponerProvExcel(lista){
   provExcel = (Array.isArray(lista) ? lista : []).filter(p => p && p.nombre);
   provPorClave = new Map();
   provExcel.forEach(p => { const k = normalizar(p.nombre); if(k && !provPorClave.has(k)) provPorClave.set(k, p); });
-  provEstado = 'ok'; provSobre = null;
+  provEstado = 'ok';
 }
 /* El catálogo de variables (generador/variables_fap.json) es el vocabulario de todas las
    herramientas, y cambia en el repositorio: al abrir se trae y se suma lo que falte, sin que
@@ -2416,58 +2416,19 @@ function fusionarCatalogo(lista){
   return { nuevas, refrescadas };
 }
 async function cargarProveedores(){
-  let sobre = null, faltaArchivo = false;
-  for(const url of RUTAS_PROVEEDORES){
-    const ctl = window.AbortController ? new AbortController() : null;
-    const reloj = setTimeout(() => { if(ctl) ctl.abort(); }, 20000);
-    try{
-      const r = await fetch(url, { cache:'no-store', signal: ctl ? ctl.signal : undefined });
-      if(r.ok){ sobre = await r.json(); break; }
-      if(r.status === 404) faltaArchivo = true;
-    }catch(e){ /* siguiente ruta */ }
-    finally{ clearTimeout(reloj); }
-  }
-  if(!sobre || !fapIsEnc(sobre)){
-    // Sin archivo publicado (falta el secreto PROVEEDORES_KEY) no es un error: queda
-    // el camino de siempre, traerlos del Excel a mano.
-    provEstado = faltaArchivo && !sobre ? 'sin' : 'error';
-    if(tabActual === 'contrapartes') renderContenido();
-    return;
-  }
-  provGenerado = sobre.generado || null;
-  let pass = '';
-  try{ pass = localStorage.getItem(PROV_KEY_LS) || ''; }catch(e){}
-  let lista = null;
-  if(pass){ try{ lista = await fapDecrypt(sobre, pass); }catch(e){ lista = null; } }
-  if(Array.isArray(lista)) ponerProvExcel(lista);
-  else { provSobre = sobre; provEstado = 'protegido'; }
-  if(tabActual === 'contrapartes') renderContenido();
-}
-async function desbloquearProveedores(){
-  if(!provSobre){ await cargarProveedores(); if(provEstado !== 'protegido') return provEstado === 'ok'; }
-  let aviso = '';
-  for(;;){
-    const r = await pedirDatos({
-      titulo: 'Abrir los proveedores del Excel maestro',
-      ok: 'Abrir',
-      ayuda: (aviso ? `<b style="color:var(--peligro)">${esc(aviso)}</b><br>` : '') +
-        'Los datos de los proveedores (cédula o RUC, representante, correo, dirección) se publican cifrados con <b>su propia frase</b>: la que guardaste en el secreto <code>PROVEEDORES_KEY</code> del repositorio. <b>No es la del registro</b>, que tienen las ACs. Queda guardada en este navegador.',
-      campos: [{ nombre:'frase', etiqueta:'Frase de proveedores', tipo:'clave' }],
-      validar: v => v.frase ? '' : 'Escribe la frase de proveedores.'
-    });
-    if(!r) return false;
-    let lista = null;
-    try{ lista = await fapDecrypt(provSobre, r.frase); }catch(e){ lista = null; }
-    if(Array.isArray(lista)){
-      let guardada = true;
-      try{ localStorage.setItem(PROV_KEY_LS, r.frase); }catch(e){ guardada = false; }
-      ponerProvExcel(lista);
-      renderContenido();
-      avisar(`Proveedores abiertos: ${provExcel.length}.` + (guardada ? '' : ' Este navegador no deja guardar la frase: se pedirá de nuevo la próxima vez.'));
-      return true;
+  try{
+    const db = await Promise.race([clienteSb(), new Promise((_, no) => setTimeout(() => no(new Error('sin respuesta')), 8000))]);
+    const { data:{ session } } = await db.auth.getSession();
+    if(!session) provEstado = 'entrar';
+    else {
+      // Sin acceso la base no da error: no devuelve la fila. Es lo mismo que «el robot aún no copió».
+      const r = await db.from('proveedores_registro').select('generado,filas').eq('id', 1).maybeSingle();
+      if(r.error) provEstado = 'error';
+      else if(!r.data) provEstado = 'sin';
+      else { provGenerado = r.data.generado || null; ponerProvExcel(r.data.filas); }
     }
-    aviso = 'Frase incorrecta. Inténtalo de nuevo.';
-  }
+  }catch(e){ provEstado = 'error'; }
+  if(tabActual === 'contrapartes') renderContenido();
 }
 function edadDe(generado){
   if(!generado) return null;
@@ -2481,10 +2442,12 @@ function edadDe(generado){
 function htmlEstadoProveedores(){
   if(provEstado === 'ok'){
     const e = edadDe(provGenerado);
-    return `<div class="prov-estado ok">${ic('tabla')}<b>${provExcel.length}</b> proveedores del Excel maestro${e ? ' (' + esc(e.txt) + ')' : ''}${e && e.vieja ? ' <b>— el robot no ha vuelto a correr</b>' : ''}. Se leen con tu frase de proveedores: las ACs no los ven. Lo que edites aquí manda sobre el Excel.</div>`;
+    return `<div class="prov-estado ok">${ic('tabla')}<b>${provExcel.length}</b> proveedores del Excel maestro${e ? ' (' + esc(e.txt) + ')' : ''}${e && e.vieja ? ' <b>— el robot no ha vuelto a correr</b>' : ''}. Vienen de la base y solo los lee tu cuenta: las ACs no los ven. Lo que edites aquí manda sobre el Excel.</div>`;
   }
-  if(provEstado === 'protegido')
-    return `<div class="prov-estado pend">${ic('candado')}Los datos de los proveedores del Excel maestro están publicados, cifrados con tu frase de proveedores. <button class="btn sec mini" onclick="desbloquearProveedores()">Abrir</button></div>`;
+  if(provEstado === 'entrar')
+    return `<div class="prov-estado pend">${ic('candado')}Los proveedores del Excel maestro, con su cédula o RUC, están en la base. Entra con tu cuenta del FIAS para verlos. <button class="btn sec mini" onclick="entrarMicrosoft()">Entrar con Microsoft</button></div>`;
+  if(provEstado === 'sin')
+    return `<div class="prov-estado pend">${ic('candado')}Tu cuenta no tiene acceso a los proveedores del Excel maestro, o el robot aún no los copió a la base. El acceso se da en Supabase, en la tabla <code>acceso_instrumentos</code>.</div>`;
   if(provEstado === 'error')
     return `<div class="prov-estado pend">No se pudo descargar la lista de proveedores del Excel maestro. <button class="btn sec mini" onclick="provEstado='cargando';renderContenido();cargarProveedores()">Reintentar</button></div>`;
   return '';
@@ -4172,7 +4135,6 @@ function usarContraparte(i){
 }
 let pickerCp = [];   // la vista con la que se abrió el selector, para elegir por índice
 function abrirPickerContraparte(){
-  if(provEstado === 'protegido' && !contrapartes.length){ desbloquearProveedores().then(ok => { if(ok) abrirPickerContraparte(); }); return; }
   pickerCp = contrapartesVista();
   if(!pickerCp.length){
     if(confirm('Aún no tienes contrapartes guardadas.\n\n¿Quieres crear la primera ahora?')) { editarContraparte(-1); }
@@ -4181,7 +4143,7 @@ function abrirPickerContraparte(){
   abrirModal(`
     <div class="m-cab"><h3>Usar contraparte guardada</h3><button onclick="cerrarModal()" aria-label="Cerrar">${icSolo('x')}</button></div>
     <div class="m-cuerpo">
-      ${provEstado === 'protegido' ? `<div class="prov-estado pend" style="margin-bottom:8px">${ic('candado')}Faltan los proveedores del Excel maestro. <button class="btn sec mini" onclick="desbloquearProveedores().then(ok => { if(ok) abrirPickerContraparte(); })">Abrir</button></div>` : ''}
+      ${provEstado === 'entrar' ? `<div class="prov-estado pend" style="margin-bottom:8px">${ic('candado')}Faltan los proveedores del Excel maestro. <button class="btn sec mini" onclick="entrarMicrosoft()">Entrar con Microsoft</button></div>` : ''}
       <div class="reg-filtros"><input type="search" id="pc-busq" placeholder="Buscar por nombre, cédula o RUC…" aria-label="Buscar por nombre, cédula o RUC…" oninput="renderPickerContraparte()"></div>
       <div class="reg-lista" id="pc-lista"></div>
     </div>`);
@@ -9059,6 +9021,215 @@ document.addEventListener('selectionchange', () => {
   if(ce){ ultimoRangeEditable = r.cloneRange(); ultimoEditableId = ce.id; }
 });
 
+/* ============ La biblioteca en la base (Supabase, tabla `instrumentos`) ============
+   El navegador sigue siendo la copia de trabajo —sin señal todo funciona igual—; la base
+   guarda una copia por persona: una fila por plantilla ('pl:<id>', con su Word) y una por
+   cada lista. Quién ve qué lo deciden las reglas de la base (supabase/11_instrumentos.sql):
+   cada persona, solo lo suyo. Es el método de La Mágica: se sube lo que cambió desde lo
+   último que la base confirmó (las huellas), y al abrir se junta lo de la base con lo de
+   aquí SIN perder nada. Cada fila lleva su huella: al abrir se bajan solo las que
+   cambiaron, porque los Word pesan. El lote y los borradores del formulario se quedan aquí:
+   son trabajo a medias de este navegador. */
+const NUBE_LS = 'fap_gen_nube';   // {correo, hash:{clave: huella de lo último que la base confirmó}}
+const NUBE = { db:null, correo:'', estado:'', hash:{}, t:null, ocupado:false, otra:false };
+function huellaDe(s){ let h = 5381; for(let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return s.length + ':' + (h >>> 0); }
+// La base (jsonb) devuelve las claves en otro orden: la huella se toma con las claves ordenadas,
+// o la misma plantilla parecería cambiada al volver y saldría una «copia de la nube» de más.
+const jsonEstable = v => JSON.stringify(v, (k, x) => x && typeof x === 'object' && !Array.isArray(x) ? Object.keys(x).sort().reduce((o, c) => (o[c] = x[c], o), {}) : x);
+function nubeFilas(){
+  const f = { carpetas, clausulas: { clausulas, carpetas: carpetasClausulas }, variables: variablesRepo,
+              concordancias, contrapartes, historial };
+  // Un Word que no se pudo traer de IndexedDB no se sube: en la base quedaría sin su archivo.
+  if(!(membrete.docxEnIdb && !membrete.docx)) f.config = { fijos, membrete };
+  plantillas.forEach(p => { if(p.tipo !== 'docx' || p.archivoB64 || (p.seedKey && !p.archivoEnIdb)) f['pl:' + p.id] = p; });
+  return f;
+}
+function nubeGuardaHash(){ store.set(NUBE_LS, JSON.stringify({ correo: NUBE.correo, hash: NUBE.hash })); }
+const TEXTO_NUBE = {
+  entrar: ['Biblioteca: solo aquí', 'reg-pend', 'Tu biblioteca está solo en este navegador. Entra con tu cuenta del FIAS para guardarla en la nube.'],
+  local:  ['Biblioteca: solo aquí', 'reg-pend', 'Elegiste seguir sin la nube en este navegador. Pulsa para volver a decidir.'],
+  sync:   ['Biblioteca: guardando…', '', 'Subiendo los cambios a la nube.'],
+  ok:     ['Biblioteca: en la nube', 'reg-ok', ''],
+  sin:    ['Biblioteca: sin conexión', 'reg-pend', 'Sin conexión: los cambios se suben solos al volver la señal. Tu trabajo sigue en este navegador.'],
+  error:  ['Biblioteca: sin guardar en la nube', 'reg-pend', 'No se pudo guardar en la nube. Tu trabajo sigue en este navegador. Pulsa para reintentar.']
+};
+function nubeEstado(e){
+  NUBE.estado = e;
+  const b = document.getElementById('chip-nube'); if(!b) return;
+  const t = TEXTO_NUBE[e];
+  b.hidden = !t; if(!t) return;
+  b.textContent = t[0]; b.className = t[1];
+  b.title = e === 'ok' ? `Plantillas, cláusulas, variables, contrapartes e historial guardados en la nube (${NUBE.correo}).` : t[2];
+}
+function clicChipNube(){
+  if(NUBE.estado === 'entrar') entrarMicrosoft();
+  else if(NUBE.estado === 'local') nubeIniciar();
+  else if(NUBE.estado === 'error' || NUBE.estado === 'sin') nubeEmpujar();
+  else if(NUBE.estado === 'ok') avisar('Tu biblioteca está guardada en la nube: se abre igual en otra computadora, con tu cuenta del FIAS.');
+}
+function nubeProgramar(){
+  if(!NUBE.db || !NUBE.correo || NUBE.estado === 'local') return;
+  clearTimeout(NUBE.t); NUBE.t = setTimeout(nubeEmpujar, 700);
+}
+/* Sube lo que cambió desde lo último que la base confirmó, y borra las plantillas que se quitaron. */
+async function nubeEmpujar(){
+  if(!NUBE.db || !NUBE.correo || NUBE.estado === 'local') return;
+  if(NUBE.ocupado){ NUBE.otra = true; return; }
+  NUBE.ocupado = true;
+  try{
+    do{
+      NUBE.otra = false;
+      const f = nubeFilas(), subir = [];
+      for(const k in f){ const j = jsonEstable(f[k]), h = huellaDe(j); if(NUBE.hash[k] !== h) subir.push({ dueno: NUBE.correo, clave: k, huella: h, datos: JSON.parse(j), actualizado: new Date().toISOString() }); }
+      // Se borra solo lo que ya no existe aquí; una plantilla cuyo Word aún no se trajo de IndexedDB no cuenta como borrada.
+      const ids = new Set(plantillas.map(p => 'pl:' + p.id));
+      const borrar = Object.keys(NUBE.hash).filter(k => k.startsWith('pl:') && !ids.has(k));
+      if(!subir.length && !borrar.length) break;
+      nubeEstado('sync');
+      // De a una fila: una plantilla con su Word ya es una petición grande.
+      for(const x of subir){ const r = await NUBE.db.from('instrumentos').upsert(x); if(r.error) throw r.error; NUBE.hash[x.clave] = x.huella; }
+      if(borrar.length){
+        const d = await NUBE.db.from('instrumentos').delete().eq('dueno', NUBE.correo).in('clave', borrar);
+        if(d.error) throw d.error;
+        borrar.forEach(k => delete NUBE.hash[k]);
+      }
+      nubeGuardaHash();
+    }while(NUBE.otra);
+    nubeEstado('ok');
+  }catch(e){ nubeEstado(navigator.onLine === false ? 'sin' : 'error'); }
+  NUBE.ocupado = false;
+}
+/* Trae de la base las filas indicadas, de a pocas: cada plantilla lleva su Word. */
+async function nubeBajar(claves){
+  const filas = [];
+  for(let i = 0; i < claves.length; i += 5){
+    const r = await NUBE.db.from('instrumentos').select('clave,datos,huella').eq('dueno', NUBE.correo).in('clave', claves.slice(i, i + 5));
+    if(r.error) throw r.error;
+    filas.push(...(r.data || []));
+  }
+  return filas;
+}
+/* Pone en memoria lo que vino de la base, como si se hubiera escrito aquí. */
+function nubeAplicar(k, d){
+  if(k.startsWith('pl:')){
+    const i = plantillas.findIndex(p => p.id === d.id);
+    if(i < 0) plantillas.push(d); else plantillas[i] = d;
+    delete cacheEstructura[d.id];
+    // La copia en IndexedDB es la vieja: se rehace al guardar (o se quita, si ahora sale del Word de fábrica).
+    blobsEnIdb.delete(d.id);
+    if(!d.archivoB64) idbDelete('pl_' + d.id);
+    return;
+  }
+  if(k === 'carpetas') carpetas = d;
+  else if(k === 'clausulas'){ clausulas = d.clausulas || []; carpetasClausulas = d.carpetas || []; }
+  else if(k === 'variables') variablesRepo = d;
+  else if(k === 'concordancias') concordancias = d;
+  else if(k === 'contrapartes') contrapartes = d;
+  else if(k === 'historial') historial = d;
+  else if(k === 'config'){
+    if(d.fijos) fijos = d.fijos;
+    if(d.membrete){ membrete = Object.assign({ alineacion:'left', escala:100, docx:'', docxNombre:'' }, d.membrete); blobsEnIdb.delete('membrete'); }
+  }
+}
+/* Cuando una lista cambió aquí y también en otra computadora: se juntan las dos, y si el
+   mismo elemento está en ambas, manda el de aquí. Lo borrado en un solo lado vuelve: es
+   preferible a perder algo. */
+function nubeUnir(k, loc, rem){
+  const unir = (a, b, clave) => { const vistos = new Set((a || []).map(clave)); return (a || []).concat((b || []).filter(x => !vistos.has(clave(x)))); };
+  const porId = x => x && (x.id || JSON.stringify(x));
+  if(k === 'clausulas') return { clausulas: unir(loc.clausulas, rem.clausulas, porId), carpetas: unir(loc.carpetas, rem.carpetas, porId) };
+  if(k === 'contrapartes') return unir(loc, rem, x => normalizar(x.nombre || ''));
+  if(k === 'historial') return unir(loc, rem, x => x.fecha + '|' + x.archivo).sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)));
+  if(k === 'variables' || k === 'concordancias') return unir(loc, rem, x => x.nombre);
+  if(k === 'carpetas') return unir(loc, rem, porId);
+  return loc;   // config: manda lo de aquí
+}
+/* ¿Es la biblioteca con que nace una instalación? Entonces la de la nube entra sin preguntar. */
+function bibliotecaDeFabrica(){
+  const sem = new Set([...plantillasSemilla(), ...plantillasSemillaDocx()].map(p => p.nombre));
+  return !historial.length && !contrapartes.length && plantillas.every(p => sem.has(p.nombre)) && clausulas.length <= clausulasSemilla().length;
+}
+/* Este navegador nunca se sincronizó y en la nube ya hay una biblioteca: se pregunta. */
+function preguntarNubePrimera(n){
+  return new Promise(listo => {
+    window.__nubeRespuesta = v => { window.__nubeRespuesta = null; cerrarModal(); listo(v); };
+    abrirModal(`
+      <div class="m-cab"><h3 id="modal-titulo">Tu biblioteca en la nube</h3><button onclick="__nubeRespuesta(false)" aria-label="Cerrar">${icSolo('x')}</button></div>
+      <div class="m-cuerpo">
+        <p style="font-size:13.5px;line-height:1.6;margin-bottom:10px">En la nube ya está tu biblioteca, con <b>${n} plantillas</b>. Este navegador tiene otra (${plantillas.length} plantillas, ${historial.length} documentos en el historial).</p>
+        <div class="tr-cambio"><b>Usar la de la nube (recomendado)</b><div class="tr-nota">Antes se descarga una copia de la de este navegador. Si tenía algo que no está en la nube, súmalo después con «Importar» → «Fusionar».</div></div>
+        <div class="tr-cambio"><b>Seguir solo en este navegador</b><div class="tr-nota">No se toca nada y no se guarda en la nube. Puedes decidir otra vez desde «Biblioteca: solo aquí».</div></div>
+      </div>
+      <div class="m-pie">
+        <button class="btn sec" onclick="__nubeRespuesta(false)">Seguir solo aquí</button>
+        <button class="btn" onclick="__nubeRespuesta(true)">Usar la de la nube</button>
+      </div>`);
+  });
+}
+async function nubeSincronizar(){
+  const r = await NUBE.db.from('instrumentos').select('clave,huella').eq('dueno', NUBE.correo);
+  if(r.error) throw r.error;
+  const remotas = new Map((r.data || []).map(x => [x.clave, x.huella]));
+  const huellaLocal = (f, k) => f[k] === undefined ? undefined : huellaDe(jsonEstable(f[k]));
+  if(!Object.keys(NUBE.hash).length && remotas.size){
+    // Primera vez en este navegador y la base ya tiene una biblioteca: manda la base.
+    const n = [...remotas.keys()].filter(k => k.startsWith('pl:')).length;
+    if(!bibliotecaDeFabrica()){
+      if(!(await preguntarNubePrimera(n))){ nubeEstado('local'); return; }
+      exportarBiblioteca();   // la copia de lo de aquí, ANTES de tocar nada
+    }
+    const filas = await nubeBajar([...remotas.keys()]);
+    plantillas = [];
+    filas.forEach(x => { nubeAplicar(x.clave, x.datos); NUBE.hash[x.clave] = x.huella; });
+    finalizarImportacion();
+    nubeGuardaHash();
+    nubeEstado('ok');
+    return;
+  }
+  const local = nubeFilas(), bajar = [];
+  remotas.forEach((rh, k) => {
+    if(huellaLocal(local, k) === rh){ NUBE.hash[k] = rh; return; }
+    if(rh !== NUBE.hash[k]) bajar.push(k);   // cambió en la base; si solo cambió aquí, se sube al empujar
+  });
+  let cambio = false;
+  // Lo que la base ya no tiene y aquí sigue como se confirmó: se borró en otra computadora.
+  Object.keys(NUBE.hash).forEach(k => {
+    if(remotas.has(k)) return;
+    if(k.startsWith('pl:') && huellaLocal(local, k) === NUBE.hash[k]){ plantillas = plantillas.filter(p => 'pl:' + p.id !== k); cambio = true; }
+    delete NUBE.hash[k];
+  });
+  if(bajar.length){
+    (await nubeBajar(bajar)).forEach(x => {
+      const k = x.clave, base = NUBE.hash[k], lh = huellaLocal(local, k);
+      NUBE.hash[k] = x.huella;
+      if(lh === undefined || lh === base){ nubeAplicar(k, x.datos); return; }   // solo cambió la base
+      // Cambiaron las dos: no se pierde nada.
+      if(k.startsWith('pl:')){
+        const copia = Object.assign({}, x.datos, { id: uid(), nombre: x.datos.nombre + ' (copia de la nube)' });
+        delete copia.archivoEnIdb;
+        plantillas.push(copia);
+      } else nubeAplicar(k, nubeUnir(k, local[k], x.datos));
+    });
+    cambio = true;
+  }
+  if(cambio) finalizarImportacion();
+  nubeGuardaHash();
+  await nubeEmpujar();
+}
+async function nubeIniciar(){
+  if(!/^https?:$/.test(location.protocol)) return;   // abierto desde el disco: solo este navegador
+  try{
+    const db = await Promise.race([clienteSb(), new Promise((_, no) => setTimeout(() => no(new Error('sin respuesta')), 8000))]);
+    const s = (await db.auth.getSession()).data.session;
+    if(!s){ nubeEstado('entrar'); return; }
+    NUBE.db = db; NUBE.correo = String(s.user.email || '').toLowerCase();
+    try{ const g = JSON.parse(store.get(NUBE_LS) || 'null'); NUBE.hash = (g && g.correo === NUBE.correo && g.hash) || {}; }catch(e){ NUBE.hash = {}; }
+    nubeEstado('sync');
+    await nubeSincronizar();
+    if(!NUBE.enLinea){ NUBE.enLinea = true; window.addEventListener('online', nubeEmpujar); }
+  }catch(e){ nubeEstado(NUBE.db ? 'error' : ''); }
+}
+
 /* ============ Inicio ============ */
 (async () => {
   await cargar();   // espera a traer de vuelta los .docx guardados en IndexedDB
@@ -9072,6 +9243,7 @@ document.addEventListener('selectionchange', () => {
   renderContenido();
   cargarRegistro();
   cargarProveedores();
+  nubeIniciar();
   sincronizarCatalogo();
   pedirAlmacenamientoPersistente();
   // Tras el guardado diferido, que es el que libera localStorage: si no, se

@@ -504,9 +504,9 @@ sostienen hoy (sección 22 de `probar_clm.js`):
   Guía de la tabla y el flujo: `plan/FLUJO_CALIFICACIONES.md` (sección 24 de las pruebas).
 - **El RUC no llega al CLM.** La hoja «Proveedores» del Excel lo trae y es información
   privada (el de una persona natural es su cédula). El único que lo lee es el Generador de
-  Instrumentos, que usa una sola persona, con una frase que las ACs no tienen (ver «Las
-  contrapartes» más abajo). Nada en el CLM, el CRM, La Mágica ni las renovaciones pide
-  `proveedores_export.json`, y `probar_robot.py` lo vigila. Tampoco se valida ningún RUC: no
+  Instrumentos, desde la base y solo con una cuenta que esté en `acceso_instrumentos` (ver «Las
+  contrapartes» más abajo). Nada en el CLM, La Mágica, Bienes ni las renovaciones pide
+  `proveedores_registro`, y `probar_robot.py` lo vigila. Tampoco se valida ningún RUC: no
   se puede verificar desde aquí.
 - **Solo se pide calificar desde `CALIFICA_DESDE` (2026-01-01)**, una fecha fija y no
   «el año en curso». `pideCalificacion()` decide; la AC recibe una alerta por contrato
@@ -742,20 +742,36 @@ historial guarda `conc`, y para los documentos de antes se lee de lo que quedó 
 historial exportado de la otra persona, solo para tomar datos, sin mezclarlo con el propio.
 Los datos **no** viajan escondidos dentro del Word: ese archivo lo recibe el proveedor.
 
-**Las contrapartes: los proveedores del Excel, solo aquí y con su propia frase.** Con el
-secreto `PROVEEDORES_KEY`, el robot publica cédula o RUC, representante, correo y dirección
-(hoja «Proveedores» y, si la hay, la columna RUC de «2026»; columnas por su rótulo, todas
-opcionales menos el nombre) en `instrumentos/proveedores_export.json`, cifrado con **esa**
-frase. Reglas: sin el secreto no se lee la hoja; si es igual a `DATA_KEY` no se publica (la del
-registro la tienen las 20 ACs); `contratos_export.json` no cambia ni un byte; el registro del
-robot dice cuántos, nunca cuáles; ninguna otra herramienta pide el archivo, y el service worker
-no lo guarda. En el Generador, `cargarProveedores()` lo baja al arrancar y
-`desbloquearProveedores()` pide la frase una vez (`localStorage['fap_gen_clave_proveedores']`,
-aparte de `fap_data_key`); lo descifrado vive solo en memoria. **No se copia a las
-contrapartes**: `contrapartesVista()` junta las guardadas con las del Excel por nombre, y **lo
-guardado manda** —el Excel solo llena lo vacío—; editar uno del Excel guarda una copia propia.
-`contraparteDe()` y el selector leen de la vista, así que «Tomar datos del registro» trae el RUC
-solo. Sección 3 de `probar_robot.py` y 22 de `probar_instrumentos.js`.
+**Las contrapartes: los proveedores del Excel, solo aquí y desde la base.** Con los secretos de
+Supabase, el robot copia cédula o RUC, representante, correo y dirección (hoja «Proveedores» y, si
+la hay, la columna RUC de «2026»; columnas por su rótulo, todas opcionales menos el nombre) a
+`proveedores_registro`, una sola fila que reemplaza entera. **La lee solo quien está en
+`acceso_instrumentos`** (`supabase/11_instrumentos.sql`): ni las ACs ni la UO por ser UO. Antes iban
+en `instrumentos/proveedores_export.json`, cifrados con una frase propia, en un repositorio público:
+cualquiera podía bajar el archivo e intentar la frase sin límite, y ni quitar el acceso a nadie ni
+borrar una copia era posible. **No vuelvas a publicar proveedores en un archivo.** Reglas: sin los
+secretos no se lee la hoja; `contratos_export.json` no cambia ni un byte; el registro del robot dice
+cuántos, nunca cuáles; ninguna otra herramienta lee la tabla. En el Generador, `cargarProveedores()`
+la lee con la sesión de Microsoft (sin sesión: «Entrar con Microsoft»; sin acceso: dice dónde se da);
+lo leído vive solo en memoria. **No se copia a las contrapartes**: `contrapartesVista()` junta las
+guardadas con las del Excel por nombre, y **lo guardado manda** —el Excel solo llena lo vacío—;
+editar uno del Excel guarda una copia propia. `contraparteDe()` y el selector leen de la vista, así
+que «Tomar datos del registro» trae el RUC solo. Sección 3 de `probar_robot.py` y 22 de
+`probar_instrumentos.js`.
+
+**La biblioteca, en la base.** Plantillas (con su Word), cláusulas, variables, concordancias,
+contrapartes e historial se guardan también en la tabla `instrumentos`, una fila por plantilla y una
+por lista, y cada persona ve solo lo suyo. Es el método de La Mágica: el navegador sigue siendo la
+copia de trabajo (sin señal todo funciona), `guardar()` programa `nubeEmpujar()`, que sube solo lo
+que cambió desde lo último que la base confirmó (`NUBE.hash`, en `fap_gen_nube`), y al abrir
+`nubeSincronizar()` compara huellas y baja solo las filas que cambiaron. **La huella va sobre
+`jsonEstable()`**, con las claves ordenadas: jsonb las devuelve en otro orden y, sin eso, cada
+plantilla parecería cambiada al volver. Nada se pierde: si las dos computadoras cambiaron la misma
+plantilla, la de aquí se queda y la de la nube entra como «(copia de la nube)»; en las listas se
+juntan las dos. Una instalación nueva toma la biblioteca de la base sin preguntar
+(`bibliotecaDeFabrica()`); una con trabajo propio pregunta, y si elige la nube baja antes una copia de
+lo suyo. El lote y los borradores del formulario se quedan en el navegador. El estado va en
+`#chip-nube`. Sección 27 de `probar_instrumentos.js`.
 
 Sin el secreto queda el camino a mano: «Traer datos del Excel maestro» lee el `.xlsx` ahí mismo (`leerXlsx()`, con el PizZip que ya
 está; o las filas pegadas): no se sube nada. Como con el robot, **no se confía en
@@ -823,8 +839,9 @@ archivos que publica el robot y `crm/plantillas/`—, no por una herramienta. Cu
 **Instrumentos lee el registro de la base nueva** (`cargarRegistroSb()`): con la sesión de
 Microsoft del CLM —mismo sitio, misma sesión— trae `contratos` de Supabase y no pide frase. Sin
 sesión, el chip dice «entrar con Microsoft»; si la base no responde, queda el archivo cifrado de
-siempre. Los proveedores (RUC) siguen con su propia frase: no están en la base. Sección 24 de
-`probar_instrumentos.js`.
+siempre. Quien está en `acceso_instrumentos` lee todos los contratos, como cuando abría el archivo
+con la frase. Los proveedores (RUC) y la biblioteca también salen de la base (ver «Las
+contrapartes» y «La biblioteca, en la base»). Sección 24 de `probar_instrumentos.js`.
 
 ## Una hoja por año: «2026», «2027»…
 
@@ -886,7 +903,7 @@ el interruptor prendido: `seguimiento` (una fila por contrato, `datos` jsonb), `
 leer lo propio de la base (`SYNC.on` apagado), `saveCLM()` no guarda nada, para no pisarlo con un
 estado vacío. La copia vieja del navegador se sube una vez, sin pisar lo que la base ya tenga y solo
 de los contratos y solicitudes de esa persona (`migrarLocal()`), y se deja como respaldo. Quién puede
-escribir qué lo decide la base; `02_prueba_de_reglas.sql` ahora exige correr antes 01, 06 y 07.
+escribir qué lo decide la base; `02_prueba_de_reglas.sql` exige correr antes 01, 06, 07, 08, 09 y 11.
 Sección 34 de `probar_clm.js`.
 
 **El robot copia los contratos del Excel a Supabase** cada mañana, después de publicar el archivo de

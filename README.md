@@ -799,16 +799,14 @@ solo ve un bloque cifrado ilegible.
 > repositorio contiene datos de contratos en claro, ni en `contratos_export.json` ni en las copias
 > embebidas. La advertencia anterior sobre versiones en claro en el historial estaba desactualizada.
 >
-> **Los proveedores van con otra frase.** La cédula o el RUC, el representante, el correo y la
+> **Los proveedores van solo a la base.** La cédula o el RUC, el representante, el correo y la
 > dirección de cada proveedor (hoja «Proveedores» del Excel y, si la hay, la columna RUC de la hoja
-> «2026») solo los usa el Generador de Instrumentos. El robot los publica en
-> `instrumentos/proveedores_export.json` **solo si existe el secreto `PROVEEDORES_KEY`**, cifrados con
-> esa frase, que tiene que ser **distinta** de `DATA_KEY`: la del registro la tienen todas las ACs y no
-> abre este archivo (si son iguales, el robot no lo publica). El Generador la pide una vez y la
-> guarda en ese navegador; nada descifrado se guarda. Sin el secreto todo queda como antes y las
-> contrapartes se completan a mano desde el Excel («Traer datos del Excel maestro», que lo lee en el
-> navegador sin subir nada). Ojo: el archivo cifrado queda en el historial de git, así que si la
-> frase se filtra, cambiarla no protege las versiones anteriores.
+> «2026») solo los usa el Generador de Instrumentos. El robot los copia a la tabla
+> `proveedores_registro` de Supabase **solo si existen sus secretos**, y la base los da únicamente a
+> las cuentas que estén en `acceso_instrumentos` (`supabase/11_instrumentos.sql`). Ya no se publican
+> en ningún archivo. Ojo: las versiones cifradas de `instrumentos/proveedores_export.json` que se
+> publicaron hasta diciembre de 2026 siguen en el historial de git; dependen de la frase
+> `PROVEEDORES_KEY`, que no debe usarse para nada más.
 >
 > **El punto débil real** es otro: el bloque cifrado es público, así que se puede atacar por fuerza
 > bruta sin conexión y sin que nadie se entere. Los 250 000 ciclos de PBKDF2 encarecen cada intento,
