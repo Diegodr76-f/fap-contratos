@@ -6,7 +6,7 @@
 <title>Generador de Instrumentos Legales · FAP</title>
 <link rel="preload" href="./fuentes/titillium-400.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="./fuentes/titillium-600.woff2" as="font" type="font/woff2" crossorigin>
-<meta name="theme-color" content="#00249C">
+<meta name="theme-color" content="#12352D">
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./icon-180.png">
 <script>
@@ -27,30 +27,38 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
 @font-face{font-family:'Titillium Web';font-style:normal;font-weight:700;font-display:swap;src:url(./fuentes/titillium-700.woff2) format('woff2')}
 @font-face{font-family:'Titillium Web';font-style:normal;font-weight:900;font-display:swap;src:url(./fuentes/titillium-900.woff2) format('woff2')}
 :root{
-  /* Los mismos tonos del CLM: el azul FIAS marca la acción y la selección; lo demás es gris. */
-  --azul:#00249C;
-  --azul-osc:#001A70;
-  --azul-claro:#EEF1FB;
-  --azul-sel:#E4E9FA;
-  --borde:#DDE2EC;
-  --linea:#E3E6F0;
-  --fondo:#F4F6FB;
-  --texto:#0B153F;
-  --gris:#5F6576;
-  --gris-meta:#737A8E;
+  /* Identidad propia, aparte del CLM: la biblioteca es una franja verde de bosque
+     nublado (el fondo es de áreas protegidas) y la hoja del Word es lo que manda.
+     El verde marca la acción y la selección; el amarillo de resaltador, lo que falta. */
+  --bosque:#176B54;
+  --bosque-osc:#0F5242;
+  --bosque-claro:#E8F2ED;
+  --bosque-sel:#D7EAE0;
+  --rail:#12352D;
+  --rail-2:#1C463B;
+  --rail-txt:#E9F1ED;
+  --rail-tenue:#A6BFB4;
+  --borde:#D3DCD7;
+  --linea:#E1E8E4;
+  --fondo:#F2F5F3;
+  --mesa:#E2E8E4;
+  --texto:#10241E;
+  --gris:#56645E;
+  --gris-meta:#64726B;
   --ok:#0E7A4E;
-  --warn:#B45309;
+  --warn:#9A5B00;
   --peligro:#B3261E;
-  accent-color:var(--azul);
+  --resaltador:#FFE36E;
+  accent-color:var(--bosque);
 }
 *{box-sizing:border-box;margin:0;padding:0}
 /* Los controles no heredan la letra por defecto: sin esto los chips y los iconos salían en Arial. */
 button,input,select,textarea{font-family:inherit}
-*{scrollbar-width:thin;scrollbar-color:#C5CBD8 transparent}
+*{scrollbar-width:thin;scrollbar-color:#C2CDC7 transparent}
 /* Un solo anillo de foco para quien navega con teclado. */
-:focus-visible{outline:2px solid var(--azul);outline-offset:2px}
-.campo input:focus,.campo textarea:focus,.campo select:focus{border-color:var(--azul);outline:2px solid rgba(0,36,156,.18);outline-offset:0}
-::selection{background:#D7DEF6;color:var(--texto)}
+:focus-visible{outline:2px solid var(--bosque);outline-offset:2px}
+.campo input:focus,.campo textarea:focus,.campo select:focus{border-color:var(--bosque);outline:2px solid rgba(23,107,84,.18);outline-offset:0}
+::selection{background:#CDE5D8;color:var(--texto)}
 body{font-family:'Titillium Web',sans-serif;background:var(--fondo);color:var(--texto);height:100vh;display:flex;flex-direction:column;overflow:hidden;-webkit-font-smoothing:antialiased}
 /* Íconos de línea (ic/icSolo): del color del texto, centrados con la línea. */
 .i{flex-shrink:0;vertical-align:-3px;margin-right:6px}
@@ -59,49 +67,69 @@ body{font-family:'Titillium Web',sans-serif;background:var(--fondo);color:var(--
 .btn.mini .i-solo{margin-right:0}
 
 /* ---------- Encabezado ---------- */
-/* Blanco, como la barra del CLM: el azul queda para la marca y para lo que se elige. */
-body>header{background:#fff;color:var(--texto);border-bottom:1px solid var(--linea);padding:8px 20px;min-height:60px;display:flex;align-items:center;gap:8px 12px;flex-shrink:0;flex-wrap:wrap}
-body>header .marca{display:flex;align-items:center;gap:12px;min-width:0}
-body>header .marca-logo{width:36px;height:36px;border-radius:8px;background:var(--azul);color:#fff;font-weight:600;font-size:13px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
-body>header .logo{font-weight:600;font-size:16px;line-height:20px}
-body>header .sub{font-size:12px;line-height:16px;color:var(--gris)}
-body>header .spacer{flex:1}
-body>header .acc-cab{display:flex;gap:4px;align-items:center;flex-wrap:wrap}
-body>header button{display:inline-flex;align-items:center;height:32px;background:transparent;border:1px solid transparent;color:var(--gris);font-family:inherit;font-size:13px;font-weight:600;padding:0 10px;border-radius:8px;cursor:pointer;transition:background-color .15s,color .15s,border-color .15s}
-body>header button:hover{background:var(--azul-claro);color:var(--azul)}
-body>header button:active{transform:translateY(1px)}
+/* Una sola barra: la marca sobre la franja verde (continúa en la biblioteca) y las
+   pestañas al lado. Los selectores van con body>header: docx-preview pinta el
+   encabezado de la página del Word como <header> y una regla suelta le caería encima. */
+body>header{background:#fff;color:var(--texto);border-bottom:1px solid var(--linea);height:52px;display:flex;align-items:stretch;flex-shrink:0}
+body>header .marca{width:280px;flex-shrink:0;display:flex;align-items:center;gap:10px;padding:0 16px;background:var(--rail);color:var(--rail-txt);transition:width .22s ease}
+body>header .marca-logo{width:30px;height:30px;border-radius:7px;background:var(--rail-txt);color:var(--rail);font-weight:700;font-size:12px;letter-spacing:.02em;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+body>header .logo{font-weight:600;font-size:13.5px;line-height:16px;max-width:170px}
+body.aside-oculto>header .marca{width:62px}
+body.aside-oculto>header .logo{display:none}
+#btn-aside{align-self:center;display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;margin:0 4px 0 8px;flex-shrink:0;background:transparent;border:none;border-radius:8px;color:var(--gris);cursor:pointer}
+#btn-aside:hover{background:var(--bosque-claro);color:var(--bosque)}
 /* El registro es un estado, no una acción más: un punto dice cómo está. */
-#chip-registro{border-color:var(--borde);color:var(--texto);margin-right:8px}
-#chip-registro::before{content:'';width:8px;height:8px;border-radius:50%;background:#B8BECC;margin-right:8px;flex-shrink:0}
-#chip-registro.reg-ok::before{background:#1E9E5A}
-#chip-registro.reg-pend::before{background:#D99A0B}
-#chip-registro.reg-pend{border-color:#EBD9A6;background:#FDF8EA}
-#chip-registro.reg-pend:hover{background:#FBF1D6;color:var(--texto)}
-#aviso-storage{display:none;background:#FDF8EA;color:#7A4D00;border-bottom:1px solid #EBD9A6;font-size:12.5px;padding:8px 20px;flex-shrink:0}
+#chip-registro{display:flex;align-items:center;gap:8px;margin:12px 12px 4px;padding:7px 10px;border-radius:8px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.05);color:var(--rail-txt);font-size:12.5px;font-weight:600;line-height:18px;text-align:left;cursor:pointer;transition:background-color .15s}
+#chip-registro:hover{background:rgba(255,255,255,.1)}
+#chip-registro::before{content:'';width:8px;height:8px;border-radius:50%;background:#8FA79C;flex-shrink:0}
+#chip-registro.reg-ok::before{background:#5BD39A}
+#chip-registro.reg-pend::before{background:var(--resaltador)}
+#chip-registro.reg-pend{border-color:rgba(255,227,110,.35)}
+#aviso-storage{display:none;background:#FFF8DB;color:#6E4A00;border-bottom:1px solid #EED98A;font-size:12.5px;padding:8px 20px;flex-shrink:0}
 
 /* ---------- Layout ---------- */
 main{flex:1;display:flex;min-height:0}
-aside{width:280px;background:#fff;border-right:1px solid var(--linea);flex-shrink:0;overflow:hidden;transition:width .22s ease}
+/* La biblioteca es la franja verde: se lee como la carpeta de donde salen los documentos. */
+aside{width:280px;background:var(--rail);color:var(--rail-txt);flex-shrink:0;overflow:hidden;transition:width .22s ease}
 aside .aside-inner{width:280px;height:100%;display:flex;flex-direction:column}
-body.aside-oculto aside{width:0;border-right:none}
-#btn-aside{width:32px;padding:0;justify-content:center}
-aside .busq{padding:12px 12px 8px}
-aside input[type=search]{width:100%;height:36px;padding:0 12px;border:1px solid var(--borde);border-radius:8px;font-family:inherit;font-size:13.5px;background:#fff;color:var(--texto)}
-aside input[type=search]:hover{border-color:#B9C2D6}
-aside input[type=search]::placeholder{color:var(--gris-meta)}
-aside .cats{display:flex;flex-wrap:wrap;gap:4px;padding:4px 12px 4px}
+body.aside-oculto aside{width:0}
+aside .busq{padding:8px 12px}
+aside input[type=search]{width:100%;height:36px;padding:0 12px;border:1px solid rgba(255,255,255,.14);border-radius:8px;font-family:inherit;font-size:13.5px;background:rgba(255,255,255,.07);color:var(--rail-txt)}
+aside input[type=search]:hover{border-color:rgba(255,255,255,.26)}
+aside input[type=search]:focus{outline:none;border-color:var(--rail-txt);background:rgba(255,255,255,.1)}
+aside input[type=search]::placeholder{color:var(--rail-tenue)}
+aside :focus-visible{outline-color:var(--rail-txt)}
+aside .cats{display:flex;flex-wrap:wrap;gap:4px;padding:0 12px 4px}
 .chip{display:inline-flex;align-items:center;font-size:12px;font-weight:600;padding:4px 8px;border-radius:99px;border:1px solid var(--borde);background:#fff;cursor:pointer;color:var(--gris);transition:background-color .15s,color .15s,border-color .15s}
-.chip:hover{color:var(--azul);border-color:#B9C2D6}
-.chip.activo{background:var(--azul);border-color:var(--azul);color:#fff}
-#lista-plantillas{flex:1;overflow-y:auto;padding:4px 8px 8px}
-.item-pl{display:block;padding:8px 12px;border-radius:8px;cursor:pointer;margin-bottom:2px;transition:background-color .12s}
-.item-pl:hover{background:var(--fondo)}
-.item-pl.sel{background:var(--azul-sel)}
-.item-pl.sel .nom{color:var(--azul)}
-.item-pl .nom{font-weight:600;font-size:13.5px;line-height:18px}
-.item-pl .meta{font-size:11.5px;line-height:16px;color:var(--gris-meta);margin-top:2px;display:flex;gap:8px;align-items:center;font-variant-numeric:tabular-nums}
-.badge{font-size:11px;font-weight:600;line-height:16px;padding:0 6px;border-radius:4px;background:var(--azul-claro);color:var(--azul)}
-aside .pie{padding:12px;border-top:1px solid var(--linea);display:flex;gap:8px}
+.chip:hover{color:var(--bosque);border-color:#B5C3BC}
+.chip.activo{background:var(--bosque);border-color:var(--bosque);color:#fff}
+aside .chip{background:transparent;border-color:rgba(255,255,255,.18);color:var(--rail-tenue)}
+aside .chip:hover{color:var(--rail-txt);border-color:rgba(255,255,255,.34)}
+#lista-plantillas{flex:1;overflow-y:auto;padding:4px 8px 8px;scrollbar-color:rgba(255,255,255,.22) transparent}
+.item-pl{display:block;padding:7px 10px;border-radius:8px;cursor:pointer;margin-bottom:1px;transition:background-color .12s}
+.item-pl:hover{background:rgba(255,255,255,.06)}
+.item-pl.sel{background:rgba(255,255,255,.13)}
+.item-pl.sel .nom{color:#fff}
+.item-pl .nom{font-weight:600;font-size:13.5px;line-height:18px;color:var(--rail-txt)}
+.item-pl .meta{font-size:11.5px;line-height:16px;color:var(--rail-tenue);margin-top:2px;display:flex;gap:8px;align-items:center;font-variant-numeric:tabular-nums}
+/* La fecha de actualización solo en la plantilla abierta: en cada fila era ruido. */
+.item-pl:not(.sel) .meta .act{display:none}
+.item-pl{position:relative}
+.item-pl:not(.sel) .meta:not(:has(.badge)){display:none}
+.item-pl:not(.sel) .mini-ico{position:absolute;right:6px;top:6px}
+.badge{font-size:11px;font-weight:600;line-height:16px;padding:0 6px;border-radius:4px;background:var(--bosque-claro);color:var(--bosque)}
+aside .badge{background:rgba(255,255,255,.1);color:var(--rail-txt)}
+aside .pie{padding:12px;border-top:1px solid rgba(255,255,255,.1);display:flex;flex-direction:column;gap:8px}
+aside .pie-nuevo{display:flex;gap:8px}
+aside .pie-nuevo .btn{flex:1;display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;padding:8px 10px}
+aside .pie-nuevo .btn:first-child{flex:2.2;background:var(--rail-txt);border-color:var(--rail-txt);color:var(--rail)}
+aside .pie-nuevo .btn:first-child:hover{background:#fff;border-color:#fff}
+aside .pie-nuevo .btn.sec{background:transparent;color:var(--rail-txt);border-color:rgba(255,255,255,.22)}
+aside .pie-nuevo .btn.sec:hover{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.36)}
+aside .pie-ajustes{display:grid;grid-template-columns:1fr 1fr;gap:2px}
+aside .pie-ajustes button{display:flex;align-items:center;height:32px;padding:0 8px;background:transparent;border:none;border-radius:8px;color:var(--rail-tenue);font-family:inherit;font-size:12.5px;font-weight:600;cursor:pointer;text-align:left;transition:background-color .15s,color .15s}
+aside .pie-ajustes button:hover{background:rgba(255,255,255,.07);color:var(--rail-txt)}
+aside .pie-ajustes .i{width:15px;height:15px;margin-right:8px}
 /* Árbol de carpetas (plantillas y repositorio de cláusulas) */
 .carpeta-fila{display:flex;align-items:center;gap:8px;padding:6px 8px;margin-top:4px;border-radius:8px;cursor:pointer;font-size:13px;color:var(--gris)}
 .carpeta-fila:hover{background:var(--fondo)}
@@ -114,21 +142,28 @@ aside .pie{padding:12px;border-top:1px solid var(--linea);display:flex;gap:8px}
 .carpeta-acc{visibility:hidden;display:flex;gap:2px;flex-shrink:0}
 .mini-ico{display:inline-flex;align-items:center;justify-content:center;background:none;border:none;cursor:pointer;font-size:12px;min-width:24px;min-height:24px;padding:0;border-radius:6px;color:var(--gris);line-height:1}
 .mini-ico .i{width:14px;height:14px}
-.mini-ico:hover{background:#fff;color:var(--azul)}
+.mini-ico:hover{background:#fff;color:var(--bosque)}
 .item-pl .mini-ico{margin-left:auto;opacity:0;transition:opacity .12s}
 .item-pl:hover .mini-ico,.item-pl.sel .mini-ico,.item-pl .mini-ico:focus-visible{opacity:1}
 .item-pl.sel .mini-ico:hover{background:rgba(255,255,255,.7)}
 .picker-fila{padding:8px 12px;border-radius:8px;cursor:pointer;font-size:13.5px}
 .picker-fila .i{color:var(--gris)}
-.picker-fila:hover{background:var(--azul-claro)}
+.picker-fila:hover{background:var(--bosque-claro)}
 .picker-fila.raiz{font-weight:600;border-bottom:1px solid var(--linea);border-radius:0;margin-bottom:8px;padding-bottom:12px}
+aside .carpeta-fila{color:var(--rail-tenue)}
+aside .carpeta-fila:hover{background:rgba(255,255,255,.06)}
+aside .carpeta-nom{color:var(--rail-txt)}
+aside .carpeta-toggle,aside .carpeta-n{color:var(--rail-tenue)}
+aside .mini-ico{color:var(--rail-tenue)}
+aside .mini-ico:hover,aside .item-pl.sel .mini-ico:hover{background:rgba(255,255,255,.12);color:var(--rail-txt)}
+aside .vacio{color:var(--rail-tenue)}
 .carpeta-actual{display:flex;align-items:center;gap:8px;font-size:13px;padding:8px 0}
 .carpeta-actual .i{color:var(--gris);margin-right:0}
-.btn{font-family:inherit;font-weight:600;font-size:13px;line-height:20px;padding:8px 16px;border-radius:8px;border:1px solid var(--azul);cursor:pointer;background:var(--azul);color:#fff;transition:background-color .15s,border-color .15s,color .15s}
+.btn{font-family:inherit;font-weight:600;font-size:13px;line-height:20px;padding:8px 16px;border-radius:8px;border:1px solid var(--bosque);cursor:pointer;background:var(--bosque);color:#fff;transition:background-color .15s,border-color .15s,color .15s}
 .btn:active:not(:disabled){transform:translateY(1px)}
-.btn:hover{background:var(--azul-osc)}
-.btn.sec{background:#fff;color:var(--azul);border-color:var(--borde)}
-.btn.sec:hover{background:var(--azul-claro);border-color:#B9C2D6}
+.btn:hover{background:var(--bosque-osc)}
+.btn.sec{background:#fff;color:var(--bosque);border-color:var(--borde)}
+.btn.sec:hover{background:var(--bosque-claro);border-color:#B5C3BC}
 .btn.peligro{background:#fff;color:var(--peligro);border-color:#EDC4C1}
 .btn.peligro:hover{background:#FDECEA;border-color:var(--peligro)}
 .btn.mini{font-size:12px;line-height:16px;padding:4px 10px;border-radius:6px}
@@ -136,41 +171,60 @@ aside .pie{padding:12px;border-top:1px solid var(--linea);display:flex;gap:8px}
 
 /* ---------- Panel principal ---------- */
 #panel{flex:1;display:flex;flex-direction:column;min-width:0}
-#tabs{display:flex;gap:4px;padding:0 20px;border-bottom:1px solid var(--linea);background:#fff;flex-shrink:0;flex-wrap:nowrap;max-width:100%;overflow-x:auto;scrollbar-width:none}
+#tabs{flex:1;min-width:0;display:flex;gap:2px;padding:0 12px 0 0;overflow-x:auto;scrollbar-width:none}
 #tabs::-webkit-scrollbar{display:none}
-.tab{flex:none;white-space:nowrap}
-.tab{font-family:inherit;font-size:13.5px;font-weight:600;padding:12px 12px 10px;border:none;border-bottom:2px solid transparent;margin-bottom:-1px;border-radius:0;background:transparent;color:var(--gris);cursor:pointer;transition:color .15s,border-color .15s}
+.tab{flex:none;white-space:nowrap;font-family:inherit;font-size:13.5px;font-weight:600;padding:0 12px;border:none;border-bottom:2px solid transparent;border-top:2px solid transparent;border-radius:0;background:transparent;color:var(--gris);cursor:pointer;transition:color .15s,border-color .15s}
 .tab:hover{color:var(--texto)}
-.tab.activo{color:var(--azul);border-bottom-color:var(--azul)}
+.tab.activo{color:var(--bosque);border-bottom-color:var(--bosque)}
 #contenido{flex:1;overflow-y:auto;overflow-x:hidden;padding:24px}
 .vacio{color:var(--gris);text-align:center;margin-top:60px;font-size:14px;line-height:1.7}
 .vacio b{color:var(--texto)}
+/* Un vacío que explica y ofrece la acción, alineado como el resto del contenido. */
+.guia-vacia{max-width:560px;padding:8px 4px;font-size:13.5px;line-height:1.6;color:var(--gris)}
+.guia-vacia h3{font-size:16px;line-height:22px;font-weight:600;color:var(--texto);margin-bottom:8px}
+.guia-vacia p{margin-bottom:8px}
+.guia-vacia b{color:var(--texto)}
+.guia-vacia .btn{display:inline-flex;align-items:center;margin-top:8px}
 /* Primera pantalla: los tres pasos como lista, no como líneas centradas */
 .bienvenida{max-width:600px;margin:48px auto 0;color:var(--texto)}
 .bienvenida h2{font-size:20px;font-weight:600;margin-bottom:16px}
 .bv-pasos{list-style:none;background:#fff;border:1px solid var(--linea);border-radius:12px;padding:4px 20px}
 .bv-pasos li{display:flex;gap:12px;align-items:flex-start;padding:16px 0;font-size:14px;line-height:1.5}
 .bv-pasos li+li{border-top:1px solid var(--linea)}
-.bv-pasos .num{flex-shrink:0;width:24px;height:24px;border-radius:50%;background:var(--azul-claro);color:var(--azul);font-size:12px;font-weight:600;display:inline-flex;align-items:center;justify-content:center}
+.bv-pasos .num{flex-shrink:0;width:24px;height:24px;border-radius:50%;background:var(--bosque-claro);color:var(--bosque);font-size:12px;font-weight:600;display:inline-flex;align-items:center;justify-content:center}
 .bv-pasos .btn{margin-top:12px!important}
 .bv-extra{margin-top:16px;font-size:13px;line-height:1.6;color:var(--gris);display:flex;flex-direction:column;gap:8px}
 
 /* ---------- Generar ---------- */
-.gen-grid{display:grid;grid-template-columns:360px 1fr;gap:20px;align-items:start}
+.gen-grid{display:grid;grid-template-columns:380px 1fr;gap:24px;align-items:start}
+/* Los datos van en una sola hoja, con secciones; la página del Word, sobre la mesa. */
+.hoja-datos{background:#fff;border:1px solid var(--linea);border-radius:14px;padding:0 20px}
+.sec-form{padding:16px 0 2px;border-top:1px solid var(--linea)}
+.sec-form>h3{font-size:14px;line-height:20px;font-weight:600;color:var(--texto);margin-bottom:12px}
+.conc-grupo{border:0;padding:0;margin:0 0 12px;min-width:0}
+.conc-grupo legend{font-size:13px;font-weight:600;line-height:18px;color:var(--texto);padding:0;margin-bottom:6px}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg label{position:relative;cursor:pointer}
+.seg input{position:absolute;opacity:0;width:1px;height:1px;pointer-events:none}
+.seg span{display:inline-flex;align-items:center;min-height:32px;padding:4px 12px;border:1px solid var(--borde);border-radius:99px;background:#fff;color:var(--gris);font-size:13px;font-weight:600;line-height:18px;transition:background-color .15s,border-color .15s,color .15s}
+.seg label:hover span{border-color:#B5C3BC;color:var(--texto)}
+.seg input:checked+span{background:var(--bosque);border-color:var(--bosque);color:#fff}
+.seg input:focus-visible+span{outline:2px solid var(--bosque);outline-offset:2px}
+.conc-grupo .nota{margin-top:3px;font-size:11.5px}
 /* min-width:0: por defecto un ítem de grid no se encoge más allá del contenido
    que trae dentro; sin esto, la vista previa de Word (~875px) impedía que la
    columna se achicara y el desborde se escapaba hasta la página al redimensionar. */
 .gen-grid>*{min-width:0}
 .card{background:#fff;border:1px solid var(--linea);border-radius:12px;padding:20px}
 .card h3{font-size:15px;line-height:20px;color:var(--texto);margin-bottom:12px;font-weight:600}
-.campo{margin-bottom:16px}
-.campo label{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 4px;font-size:12.5px;font-weight:600;color:var(--texto);margin-bottom:4px}
+.campo{margin-bottom:14px}
+.campo label{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 4px;font-size:13px;font-weight:600;color:var(--texto);margin-bottom:4px}
 .campo .tag-var{margin-left:auto;font:500 10.5px/1.4 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--gris-meta)}
 .campo label .tag-auto{font-size:10px;font-weight:700;color:var(--ok);background:#E7F6EE;border-radius:4px;padding:0 5px;margin-left:5px;text-transform:none}
-.campo input,.campo textarea,.campo select{width:100%;padding:8px 12px;border:1px solid var(--borde);border-radius:8px;font-family:inherit;font-size:13.5px;background-color:#fff;color:var(--texto);transition:border-color .15s}
-.campo input:hover,.campo textarea:hover,.campo select:hover{border-color:#B9C2D6}
+.campo input,.campo textarea,.campo select{width:100%;padding:8px 12px;border:1px solid var(--borde);border-radius:8px;font-family:inherit;font-size:14px;background-color:#fff;color:var(--texto);transition:border-color .15s}
+.campo input:hover,.campo textarea:hover,.campo select:hover{border-color:#B5C3BC}
 .campo input::placeholder,.campo textarea::placeholder{color:var(--gris-meta)}
-.campo input[readonly]{background:var(--azul-claro);color:var(--azul);font-weight:600}
+.campo input[readonly]{background:var(--bosque-claro);color:var(--bosque);font-weight:600}
 .campo textarea.largo{resize:vertical;line-height:1.45;min-height:64px}
 .prov-estado{font-size:12.5px;line-height:1.55;border-radius:8px;padding:8px 12px;margin:0 0 12px;display:flex;gap:4px 8px;align-items:center;flex-wrap:wrap}
 .prov-estado.ok{background:#F0F8F3;border:1px solid #CBE8D7;color:#0B5E3C}
@@ -180,12 +234,12 @@ aside .pie{padding:12px;border-top:1px solid var(--linea);display:flex;gap:8px}
 .btn-hueco{display:inline-block;width:34px}
 .cpx-mapa{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px 12px}
 .cpx-mapa .campo{margin:0}
-.cpx-resumen{font-size:12.5px;line-height:1.6;background:var(--azul-claro);border-radius:8px;padding:8px 12px}
+.cpx-resumen{font-size:12.5px;line-height:1.6;background:var(--bosque-claro);border-radius:8px;padding:8px 12px}
 .btn-largo{all:unset;box-sizing:border-box;cursor:pointer;font-size:11px;font-weight:600;color:var(--gris);border:1px solid var(--borde);border-radius:5px;padding:0 6px;margin-left:4px;line-height:1.5}
 .campo:not(.campo-largo) .btn-largo{opacity:0;transition:opacity .12s}
 .campo:not(.campo-largo):hover .btn-largo,.campo:not(.campo-largo):focus-within .btn-largo{opacity:1}
-.btn-largo:hover,.btn-largo:focus-visible{color:var(--azul);border-color:var(--azul);background:var(--azul-claro)}
-.campo textarea[readonly]{background:var(--azul-claro);color:var(--azul);font-weight:600;resize:none;overflow:hidden;line-height:1.4;min-height:34px}
+.btn-largo:hover,.btn-largo:focus-visible{color:var(--bosque);border-color:var(--bosque);background:var(--bosque-claro)}
+.campo textarea[readonly]{background:var(--bosque-claro);color:var(--bosque);font-weight:600;resize:none;overflow:hidden;line-height:1.4;min-height:34px}
 /* Las notas fuera de un campo (bajo la vista previa, en el lote, en los
    modales…) no tenían estilo y salían a tamaño de párrafo. */
 .nota{font-size:12px;color:var(--gris);line-height:1.45}
@@ -194,20 +248,21 @@ aside .pie{padding:12px;border-top:1px solid var(--linea);display:flex;gap:8px}
 /* El documento en pantalla replica el formato institucional del Word final
    (el mismo de las plantillas de La Mágica): Titillium Web 10pt negro,
    justificado, cláusulas en negrita negra. */
-#preview{background:#fff;border:1px solid var(--linea);border-radius:12px;padding:32px 40px;min-height:420px;font-family:'Titillium Web',Calibri,sans-serif;font-size:13.5px;color:#000;line-height:1.45;box-shadow:0 1px 2px rgba(11,21,63,.04)}
+#preview{background:#fff;border:1px solid var(--linea);border-radius:12px;padding:32px 40px;min-height:420px;font-family:'Titillium Web',Calibri,sans-serif;font-size:13.5px;color:#000;line-height:1.45;box-shadow:0 1px 2px rgba(16,40,33,.04)}
 #preview h1,#preview h2,#preview h3{color:#000}
 #preview h1{font-size:13.5px;font-weight:700;text-align:center;margin-bottom:14px}
 #preview h2{font-size:13.5px;font-weight:700;margin:14px 0 6px}
 #preview p{margin-bottom:8px;text-align:justify}
 #preview li{text-align:justify}
 #preview ul,#preview ol{margin:0 0 8px 22px}
-.ph-pend{background:#FEF3C7;color:#92400E;border-radius:3px;padding:0 3px;font-weight:600}
+.ph-pend{background:var(--resaltador);color:#4A3800;font-weight:600;padding:0 .2em;border-radius:.2em .45em .3em .5em/.45em .25em .5em .3em;-webkit-box-decoration-break:clone;box-decoration-break:clone}
 /* Puente campo <-> documento: el marcador de la vista previa es clicable (lleva
    a su campo) y se ilumina cuando el campo correspondiente tiene el foco, para
    no tener que adivinar dónde cae en el texto lo que se esta escribiendo. */
 #preview:not(.editando) .ph-pend,#preview:not(.editando) .ph-ok{cursor:pointer}
-.ph-foco{outline:2px solid var(--azul);outline-offset:1px;border-radius:3px;animation:latido .9s ease-out 1}
-@keyframes latido{0%{box-shadow:0 0 0 0 rgba(0,36,156,.45)}100%{box-shadow:0 0 0 12px rgba(0,36,156,0)}}
+.ph-foco{outline:2px solid var(--bosque);outline-offset:1px;border-radius:3px;animation:latido .9s ease-out 1}
+@media(prefers-reduced-motion:reduce){.ph-foco{animation:none}}
+@keyframes latido{0%{box-shadow:0 0 0 0 rgba(23,107,84,.45)}100%{box-shadow:0 0 0 12px rgba(23,107,84,0)}}
 /* Campo que quedo vacio al intentar descargar. Dos niveles: ambar para lo que
    solo se advierte, rojo para lo obligatorio, que ademas bloquea la descarga. */
 .campo.falta-mk input,.campo.falta-mk textarea,.campo.falta-mk select{border-color:var(--warn);background:#FFFBEB}
@@ -227,40 +282,45 @@ aside .pie{padding:12px;border-top:1px solid var(--linea);display:flex;gap:8px}
 .membrete-prev .mb-txt{font-weight:700;font-size:12.5px;margin-top:4px}
 .membrete-prev .mb-nota{font-size:11px;color:var(--gris);margin-top:4px}
 .mb-align{display:flex;gap:6px}
-.mb-align .btn.activo{background:var(--azul);color:#fff;border-color:var(--azul)}
-.membrete-prev.papel{border:1px solid var(--borde);border-radius:8px;padding:12px 14px;background:linear-gradient(180deg,#F7F9FF,#fff)}
+.mb-align .btn.activo{background:var(--bosque);color:#fff;border-color:var(--bosque)}
+.membrete-prev.papel{border:1px solid var(--borde);border-radius:8px;padding:12px 14px;background:linear-gradient(180deg,#F6F9F7,#fff)}
 .membrete-prev.papel .pp-logos{display:flex;gap:18px;align-items:center;flex-wrap:wrap;justify-content:space-between;border-bottom:1px solid var(--borde);padding-bottom:8px;margin-bottom:6px}
-.card-conc{border:1px solid var(--linea);background:#fff}
-.card-conc select{width:100%}
 .conc-lista{display:flex;flex-direction:column;gap:6px}
 .conc-fila{display:flex;gap:8px;align-items:center;border:1px solid var(--linea);border-radius:8px;padding:8px 12px;background:#fff}
 .cc-tag-fila{border:1px solid var(--linea);border-radius:8px;padding:8px;margin-bottom:6px;background:#fff}
-.cc-tag-fila code{background:var(--azul-claro);padding:1px 5px;border-radius:4px}
+.cc-tag-fila code{background:var(--bosque-claro);padding:1px 5px;border-radius:4px}
 .cc-val{font-family:inherit;font-size:12.5px;border:1px solid var(--borde);border-radius:5px;padding:5px}
 /* Valor lleno en la vista previa: hereda color y negrita del texto que lo rodea
    (la vista debe ser casi final); solo un tinte suave indica que se llenó solo. */
-.ph-ok{color:inherit;font-weight:inherit;background:rgba(155,197,61,.13);border-radius:3px}
+.ph-ok{color:inherit;font-weight:inherit;background:none;box-shadow:inset 0 -.12em 0 rgba(23,107,84,.4)}
 /* Cláusula vinculada al repositorio (solo se distingue dentro del editor) */
-#editor .cl-vinc{border-left:3px solid #C9D6F2;padding-left:10px}
-#editor .cl-vinc:hover{border-left-color:var(--azul)}
+#editor .cl-vinc{border-left:3px solid #BFD8CB;padding-left:10px}
+#editor .cl-vinc:hover{border-left-color:var(--bosque)}
 .acciones-gen{display:flex;gap:8px;margin-top:16px;flex-wrap:wrap}
 /* El botón de descargar seguía al final de un formulario de 17 campos: ahora se queda abajo, a la vista. */
 .gen-grid .acciones-gen{position:sticky;bottom:-24px;z-index:5;background:var(--fondo);padding:12px 0 24px;margin-bottom:-24px;border-top:1px solid var(--linea)}
+.acciones-gen:not(:has(*)){display:none}
+.hoja-datos .acciones-gen{background:#fff;margin:4px -20px 0;padding:12px 20px 24px;border-radius:0 0 14px 14px}
+.gen-grid .acciones-gen .btn{display:inline-flex;align-items:center}
 
 /* Barra de acciones rápidas + progreso */
 .rapidas{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
 .rapidas .btn{font-size:12.5px;padding:6px 12px}
-.prog{background:#fff;border:1px solid var(--linea);border-radius:12px;padding:12px 16px;margin-bottom:12px}
-.prog .txt{font-size:12.5px;font-weight:600;display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 12px;margin-bottom:8px}
-.prog .txt>span:first-child{font-size:13.5px;font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
-.prog .txt .listo{color:var(--ok)}
-.prog .barra{height:6px;background:var(--azul-claro);border-radius:3px;overflow:hidden}
-.prog .barra > div{height:100%;background:var(--azul);border-radius:3px;transition:width .25s}
+.prog{padding:14px 0 12px}
+.prog .txt{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;margin-bottom:8px;font-size:13px;font-weight:600}
+.prog .txt>span:first-child{flex:1;font-size:14px;white-space:nowrap}
+.prog .cuenta{color:var(--gris);font-variant-numeric:tabular-nums}
+.prog .txt .listo{color:var(--ok);display:inline-flex;align-items:center;font-variant-numeric:tabular-nums}
+.prog .barra{height:4px;background:var(--bosque-claro);border-radius:2px;overflow:hidden}
+.prog .barra > div{height:100%;background:var(--bosque);border-radius:2px;transition:width .25s}
 .prog.completo .barra > div{background:var(--ok)}
-.prog .txt .pend{color:var(--warn);cursor:pointer;border-bottom:1px dotted currentColor}
-.prog .txt .pend:hover{color:var(--peligro)}
-.prog .txt .pend.oblig{color:var(--peligro);font-weight:600}
+/* Lo que falta lleva el amarillo del resaltador, como en la página. */
+.prog .pend{border:0;border-radius:4px;padding:1px 7px;background:var(--resaltador);color:#4A3800;font-family:inherit;font-size:12.5px;font-weight:600;cursor:pointer;font-variant-numeric:tabular-nums}
+.prog .pend:hover{background:#FFD83D}
+.prog .pend.oblig{background:#FDECEA;color:var(--peligro)}
+.prog .pend.oblig:hover{background:#FAD6D3}
 .prog.bloqueado .barra > div{background:var(--peligro)}
+.prog>.nota{margin:8px 0 0}
 
 /* Formulario dentro del modal (sustituye a las cadenas de prompt del navegador) */
 .m-form .campo:last-of-type{margin-bottom:0}
@@ -286,44 +346,44 @@ aside .pie{padding:12px;border-top:1px solid var(--linea);display:flex;gap:8px}
 .eb-add{display:flex;gap:6px}
 .eb-lista{display:flex;flex-direction:column;gap:8px}
 .eb{background:#fff;border:1px solid var(--linea);border-radius:12px;padding:8px 12px}
-.eb.abierto{border-color:var(--azul);box-shadow:0 2px 8px rgba(11,21,63,.06)}
+.eb.abierto{border-color:var(--bosque);box-shadow:0 2px 8px rgba(16,40,33,.06)}
 .eb-cab{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .eb-mov{display:inline-flex;flex-direction:column;gap:2px}
 .eb-mov .ic{display:inline-flex;align-items:center;justify-content:center;width:24px;height:20px;padding:0;border:1px solid var(--borde);border-radius:6px;background:#fff;color:var(--gris);cursor:pointer}
-.eb-mov .ic:hover:not([disabled]){color:var(--azul);border-color:#B9C2D6}
+.eb-mov .ic:hover:not([disabled]){color:var(--bosque);border-color:#B5C3BC}
 .eb-mov .ic .i{width:14px;height:14px}
 .eb-num{min-width:72px;text-align:center;font-size:11px;font-weight:600;border-radius:6px;padding:4px 8px;line-height:1.2}
 .eb-num small{display:block;font-size:10px;color:var(--gris);font-weight:400;margin-top:0}
-.eb-num.cl{background:var(--azul-claro);color:var(--azul)}
-.eb-num.tx{background:#F0F2F6;color:var(--gris)}
+.eb-num.cl{background:var(--bosque-claro);color:var(--bosque)}
+.eb-num.tx{background:#EEF2F0;color:var(--gris)}
 .eb-tit{flex:1;min-width:150px;font-family:inherit;font-size:13px;font-weight:600;border:1px solid var(--borde);border-radius:8px;padding:6px 10px;background:#fff;color:var(--texto)}
 .eb-prev{font-size:12px;color:var(--gris);margin-top:8px;line-height:1.5;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;cursor:text}
 .eb .toolbar{margin-top:8px}
 .eb #editor{min-height:180px;border-radius:0 0 8px 8px}
 .ic[disabled]{opacity:.35;cursor:default}
-.eb.vinc{border-left:3px solid var(--azul)}
+.eb.vinc{border-left:3px solid var(--bosque)}
 .eb.pers{border-left:3px solid var(--warn)}
 .eb-origen{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px;padding-left:32px}
 .eb-src{font-size:11px;font-weight:600;border-radius:6px;padding:2px 8px;display:inline-flex;align-items:center}
 .eb-src .i{width:12px;height:12px;margin-right:4px}
-.eb-src.repo{background:var(--azul-claro);color:var(--azul)}
+.eb-src.repo{background:var(--bosque-claro);color:var(--bosque)}
 .eb-src.pers{background:#FDF0D2;color:var(--warn)}
 .eb-var{font-family:inherit;font-size:11.5px;border:1px solid var(--borde);border-radius:6px;padding:3px 6px;background:#fff;color:var(--texto)}
 .eb-avlink{margin:8px 0 0;padding:8px 12px;font-size:12px;color:#8A5E06;background:#FDF8EA;border-radius:8px}
-.eb-tit[readonly]{background:#F5F7FB;color:var(--gris);cursor:default}
+.eb-tit[readonly]{background:#F3F6F4;color:var(--gris);cursor:default}
 .eb-cab .btn.peligro{border-color:transparent;color:var(--gris);background:transparent}
 .eb-cab .btn.peligro:hover{color:var(--peligro);background:#FDECEA}
 .eb{transition:border-color .15s,box-shadow .15s}
-.eb:hover{border-color:#C5CBD8}
+.eb:hover{border-color:#C2CDC7}
 .ew-tit{font-size:14px}
 
 /* ---------- Editor ---------- */
 .ed-meta{display:grid;grid-template-columns:2fr 1fr 2fr;gap:12px;margin-bottom:16px}
-.toolbar{display:flex;gap:4px;flex-wrap:wrap;background:#fff;border:1px solid var(--borde);border-bottom:none;border-radius:8px 8px 0 0;padding:8px;position:sticky;top:-24px;z-index:20;box-shadow:0 2px 6px rgba(11,21,63,.05)}
+.toolbar{display:flex;gap:4px;flex-wrap:wrap;background:#fff;border:1px solid var(--borde);border-bottom:none;border-radius:8px 8px 0 0;padding:8px;position:sticky;top:-24px;z-index:20;box-shadow:0 2px 6px rgba(16,40,33,.05)}
 .toolbar button{display:inline-flex;align-items:center;font-family:inherit;font-size:12.5px;font-weight:600;line-height:18px;padding:4px 8px;border:1px solid var(--borde);border-radius:6px;background:#fff;cursor:pointer;color:var(--texto)}
 .toolbar button .i{width:14px;height:14px;margin-right:4px}
 .toolbar button .i-solo{margin-right:0}
-.toolbar button:hover{background:var(--azul-claro)}
+.toolbar button:hover{background:var(--bosque-claro)}
 .toolbar .sep{width:1px;background:var(--borde);margin:0 4px}
 .toolbar select{font-family:inherit;font-size:12px;border:1px solid var(--borde);border-radius:6px;padding:4px;background:#fff;cursor:pointer}
 #editor,#rep-editor{background:#fff;border:1px solid var(--borde);border-radius:0 0 8px 8px;min-height:400px;padding:26px 32px;font-family:'Titillium Web',Calibri,sans-serif;font-size:13.5px;color:#000;line-height:1.45;outline:none}
@@ -336,27 +396,28 @@ aside .pie{padding:12px;border-top:1px solid var(--linea);display:flex;gap:8px}
 #preview td,#preview th,#editor td,#editor th,#rep-editor td,#rep-editor th{border:1px solid #000;padding:4px 8px;font-size:13.5px;text-align:left}
 #preview th,#editor th,#rep-editor th{font-weight:700;text-align:center}
 #preview.editando{border-radius:0 0 10px 10px;outline:none}
-.banner-edicion{background:var(--azul-claro);border:1px solid #D3DAF0;color:var(--azul-osc);font-size:12.5px;font-weight:400;line-height:1.5;border-radius:8px;padding:8px 12px;margin-bottom:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.banner-edicion{background:var(--bosque-claro);border:1px solid #C6DCD0;color:var(--bosque-osc);font-size:12.5px;font-weight:400;line-height:1.5;border-radius:8px;padding:8px 12px;margin-bottom:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 
 /* ---------- Repositorio de cláusulas ---------- */
 .rep-cat-titulo{font-size:12px;font-weight:600;color:var(--gris);margin:16px 0 4px}
 .rep-cat-titulo:first-child{margin-top:0}
 .rep-clausula{margin-bottom:4px}
 .rep-clausula-nombre{padding:8px 12px;border-radius:8px;cursor:pointer;font-size:13px;font-weight:600;display:flex;align-items:center;gap:6px}
-.rep-clausula-nombre:hover{background:var(--azul-claro)}
+.rep-clausula-nombre:hover{background:var(--bosque-claro)}
 .rep-clausula-nombre .n-var{margin-left:auto;font-size:12px;font-weight:400;color:var(--gris-meta);font-variant-numeric:tabular-nums}
 .rep-clausula-nombre .del{display:inline-flex;color:var(--gris);font-weight:400;font-size:12px;padding:2px;border-radius:4px}
 .rep-clausula-nombre .del:hover{color:var(--peligro)}
 .rep-variantes{padding-left:14px;margin:2px 0 6px}
 .rep-variante{padding:6px 12px;font-size:12.5px;border-radius:8px;cursor:pointer;color:var(--texto)}
-.rep-variante:hover{background:var(--azul-claro)}
-.rep-variante.sel{background:var(--azul);color:#fff;font-weight:600}
-.rep-variante.nueva{color:var(--azul);font-weight:600}
-.chip-var{display:inline-block;font-size:11px;font-weight:600;background:var(--azul-claro);color:var(--azul);border-radius:4px;padding:1px 6px;margin:2px 3px 0 0}
+.rep-variante:hover{background:var(--bosque-claro)}
+.rep-variante.sel{background:var(--bosque);color:#fff;font-weight:600}
+.rep-variante.nueva{color:var(--bosque);font-weight:600}
+.chip-var{display:inline-block;font-size:11px;font-weight:600;background:var(--bosque-claro);color:var(--bosque);border-radius:4px;padding:1px 6px;margin:2px 3px 0 0}
 .chip-var-warn{background:#FEF3C7;color:#92400E}
-.badge-word{background:#EEF0F5;color:var(--gris)}
-#preview.docx-prev{overflow-x:auto;padding:16px;background:#E9ECF2;border-color:#DDE2EC;box-shadow:inset 0 1px 3px rgba(16,26,61,.06)}
-#preview.docx-prev>section.docx{background:#fff;margin:0 auto;box-shadow:0 1px 2px rgba(16,26,61,.10),0 6px 18px rgba(16,26,61,.08)}
+.badge-word{background:#EBF0ED;color:var(--gris)}
+#preview.docx-prev{overflow-x:auto;padding:12px;background:var(--mesa);border:0;border-radius:14px;box-shadow:none}
+#preview.docx-prev>section.docx{background:#fff;margin:0 auto;box-shadow:0 1px 2px rgba(16,40,33,.10),0 10px 28px rgba(16,40,33,.12)}
+.prev-nota{margin-top:6px;padding:0 4px}
 #preview.docx-prev>p,#preview.docx-prev>.aviso-tags{margin:14px}
 #preview.docx-prev p{text-align:left}
 /* Formulario y documento, cada uno con su scroll. Cuando compartían el de
@@ -367,7 +428,7 @@ aside .pie{padding:12px;border-top:1px solid var(--linea);display:flex;gap:8px}
    --alto-prev lo fija ajustarAltoPreview() con el alto real de #contenido.
    En pantalla estrecha las columnas se apilan y esto no aplica. */
 /* Barra del texto largo (negrita, cursiva, subrayado, listas) */
-.barra-formato{display:flex;gap:2px;align-items:center;flex-wrap:wrap;border:1px solid var(--borde);border-bottom:0;border-radius:7px 7px 0 0;background:#F7F9FF;padding:3px 4px}
+.barra-formato{display:flex;gap:2px;align-items:center;flex-wrap:wrap;border:1px solid var(--borde);border-bottom:0;border-radius:7px 7px 0 0;background:#F6F9F7;padding:3px 4px}
 .barra-formato + textarea{border-top-left-radius:0!important;border-top-right-radius:0!important}
 .bf-btn{min-width:28px;min-height:28px;padding:0 8px;border:1px solid transparent;border-radius:6px;background:transparent;color:var(--texto);font:inherit;font-size:12.5px;cursor:pointer}
 .bf-btn:hover{background:#fff;border-color:var(--borde)}
@@ -375,37 +436,36 @@ aside .pie{padding:12px;border-top:1px solid var(--linea);display:flex;gap:8px}
 @media(pointer:coarse){.bf-btn{min-width:40px;min-height:40px}}
 @media(min-width:901px){
   .gen-grid .col-prev{position:sticky;top:0;display:flex;flex-direction:column;max-height:var(--alto-prev,calc(100vh - 170px))}
-  .gen-grid .col-prev .card{display:flex;flex-direction:column;min-height:0;flex:1 1 auto}
   .gen-grid .col-prev #preview{flex:1 1 auto;min-height:0;overflow:auto}
 }
 .var-fila{display:flex;gap:12px;align-items:baseline;padding:6px 12px;border-radius:8px;cursor:pointer;font-size:13px}
-.var-fila:hover{background:var(--azul-claro)}
-.var-fila.sel{background:var(--azul);color:#fff}
+.var-fila:hover{background:var(--bosque-claro)}
+.var-fila.sel{background:var(--bosque);color:#fff}
 .var-fila.sel .var-desc,.var-fila.sel code{color:#fff;background:rgba(255,255,255,.15)}
-.var-fila code{background:none;color:var(--azul);font-weight:600;font-size:12px;padding:0;white-space:nowrap}
+.var-fila code{background:none;color:var(--bosque);font-weight:600;font-size:12px;padding:0;white-space:nowrap}
 .var-fila .var-desc{color:var(--gris);font-size:12px;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tipo-pill{font:400 11px/16px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--gris-meta);white-space:nowrap}
 .var-fila.sel .tipo-pill{color:rgba(255,255,255,.8)}
 .modal-cat{font-size:12px;font-weight:600;color:var(--gris);margin:16px 0 8px}
 .modal-cat:first-child{margin-top:0}
 .modal-clausula{border:1px solid var(--linea);border-radius:8px;margin-bottom:8px;overflow:hidden}
-.modal-clausula-titulo{padding:8px 12px;font-weight:600;font-size:13px;background:var(--azul-claro);color:var(--azul-osc)}
+.modal-clausula-titulo{padding:8px 12px;font-weight:600;font-size:13px;background:var(--bosque-claro);color:var(--bosque-osc)}
 .modal-variante{padding:8px 12px;font-size:13px;cursor:pointer;border-top:1px solid var(--linea)}
-.modal-variante:hover{background:var(--azul-claro)}
+.modal-variante:hover{background:var(--bosque-claro)}
 .modal-variante .mv-extracto{font-size:11.5px;color:var(--gris);margin-top:2px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .ed-acciones{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap;align-items:center}
 .ed-acciones .estado{font-size:12px;color:var(--ok);font-weight:600;margin-left:auto}
-.ayuda-var{font-size:12px;color:var(--gris);background:var(--azul-claro);border-radius:8px;padding:8px 12px;margin-top:10px;line-height:1.5}
-.ayuda-var code{background:#fff;padding:1px 5px;border-radius:4px;font-size:11.5px;color:var(--azul);font-weight:700}
+.ayuda-var{font-size:12px;color:var(--gris);background:var(--bosque-claro);border-radius:8px;padding:8px 12px;margin-top:10px;line-height:1.5}
+.ayuda-var code{background:#fff;padding:1px 5px;border-radius:4px;font-size:11.5px;color:var(--bosque);font-weight:700}
 
 /* ---------- Tablas ---------- */
 /* La interfaz no toca las tablas del Word de la vista previa (section.docx): esas se ven como en Word. */
 table:not(.docx table){width:100%;border-collapse:collapse;background:#fff;border:1px solid var(--linea);font-size:13px;font-variant-numeric:tabular-nums}
-th:not(.docx th){background:#FAFBFE;color:var(--gris);text-align:left;padding:8px 12px;font-size:12px;font-weight:600;border-bottom:1px solid var(--linea);white-space:nowrap}
+th:not(.docx th){background:#F8FAF9;color:var(--gris);text-align:left;padding:8px 12px;font-size:12px;font-weight:600;border-bottom:1px solid var(--linea);white-space:nowrap}
 /* Dentro del documento la tabla se ve como antes: eso es contenido, no la interfaz. */
-#preview th,#editor th,#rep-editor th{background:var(--azul);color:#fff;text-transform:uppercase;letter-spacing:.4px}
+#preview th,#editor th,#rep-editor th{background:var(--bosque);color:#fff;text-transform:uppercase;letter-spacing:.4px}
 td:not(.docx td){padding:8px 12px;border-top:1px solid var(--linea);vertical-align:top}
-tr:not(.docx tr):hover td{background:#F7F8FC}
+tr:not(.docx tr):hover td{background:#F5F8F6}
 .tabla-scroll{overflow-x:auto;border:1px solid var(--linea);border-radius:12px;background:#fff}
 .tabla-scroll table{border:none}
 .hist-acciones{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap}
@@ -413,10 +473,10 @@ tr:not(.docx tr):hover td{background:#F7F8FC}
 /* ---------- Lote ---------- */
 .lote-sec{margin-bottom:16px}
 .paso-tit{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:600;color:var(--texto);margin-bottom:10px}
-.paso-tit .num{background:var(--azul-claro);color:var(--azul);font-weight:600;border-radius:50%;width:24px;height:24px;display:inline-flex;align-items:center;justify-content:center;font-size:11px;flex-shrink:0}
+.paso-tit .num{background:var(--bosque-claro);color:var(--bosque);font-weight:600;border-radius:50%;width:24px;height:24px;display:inline-flex;align-items:center;justify-content:center;font-size:11px;flex-shrink:0}
 .reg-lista{max-height:260px;overflow-y:auto;border:1px solid var(--linea);border-radius:8px;background:#fff}
 .reg-fila{display:flex;gap:8px;align-items:flex-start;padding:8px 12px;border-bottom:1px solid var(--linea);cursor:pointer;font-size:12.5px}
-.reg-fila:hover{background:var(--azul-claro)}
+.reg-fila:hover{background:var(--bosque-claro)}
 .reg-fila:last-child{border-bottom:none}
 .reg-fila .d{flex:1;min-width:0}
 .reg-fila .l1{font-weight:600}
@@ -435,25 +495,25 @@ tr:not(.docx tr):hover td{background:#F7F8FC}
 /* ---------- Modal ---------- */
 /* Aviso breve que no bloquea: para confirmar algo que ya pasó o avisar de un
    requisito menor, donde un alert() del navegador corta el trabajo sin motivo. */
-#toast{position:fixed;inset:auto auto 26px 50%;margin:0;border:0;overflow:visible;transform:translateX(-50%) translateY(14px);background:var(--texto);color:#fff;font-size:13px;font-weight:600;line-height:1.45;padding:10px 16px;border-radius:10px;box-shadow:0 6px 24px rgba(11,21,63,.24);opacity:0;pointer-events:none;transition:opacity .18s ease,transform .18s ease;z-index:80;max-width:min(560px,92vw);text-align:center}
+#toast{position:fixed;inset:auto auto 26px 50%;margin:0;border:0;overflow:visible;transform:translateX(-50%) translateY(14px);background:var(--texto);color:#fff;font-size:13px;font-weight:600;line-height:1.45;padding:10px 16px;border-radius:10px;box-shadow:0 6px 24px rgba(16,40,33,.24);opacity:0;pointer-events:none;transition:opacity .18s ease,transform .18s ease;z-index:80;max-width:min(560px,92vw);text-align:center}
 #toast.visible{opacity:1;transform:translateX(-50%) translateY(0)}
 #toast.err{background:var(--peligro)}
 #modal-fondo{position:fixed;inset:0;width:auto;height:auto;max-width:none;max-height:none;margin:0;border:0;background:transparent;padding:20px;overflow:visible}
 #modal-fondo[open]{display:flex;align-items:center;justify-content:center}
-#modal-fondo::backdrop{background:rgba(16,26,61,.45)}
+#modal-fondo::backdrop{background:rgba(16,40,33,.45)}
 #modal-fondo:modal,#modal-fondo::backdrop{overscroll-behavior:contain}
 #modal-fondo::backdrop{overflow:hidden}
-#modal{background:#fff;border-radius:14px;max-width:640px;width:100%;max-height:85vh;display:flex;flex-direction:column;box-shadow:0 12px 40px rgba(11,21,63,.22)}
+#modal{background:#fff;border-radius:14px;max-width:640px;width:100%;max-height:85vh;display:flex;flex-direction:column;box-shadow:0 12px 40px rgba(16,40,33,.22)}
 #modal .m-cab{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 12px 12px 20px;border-bottom:1px solid var(--linea)}
 #modal .m-cab h3{font-size:15px;font-weight:600;color:var(--texto)}
 #modal .m-cab button{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;flex-shrink:0;background:none;border:none;border-radius:8px;cursor:pointer;color:var(--gris)}
-#modal .m-cab button:hover{background:var(--azul-claro);color:var(--azul)}
+#modal .m-cab button:hover{background:var(--bosque-claro);color:var(--bosque)}
 #modal .m-cuerpo{padding:16px 20px;overflow-y:auto}
 #modal .m-pie{padding:12px 20px;border-top:1px solid var(--linea);display:flex;gap:8px;justify-content:flex-end}
 /* Llevar una mejora del Word a las demás plantillas (traspaso de cláusulas) */
 .tr-ayuda{font-size:12.5px;color:var(--gris);line-height:1.5;margin-bottom:12px}
 .tr-cambio{border:1px solid var(--linea);border-radius:8px;padding:12px;margin-bottom:12px}
-.tr-tit{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13.5px;color:var(--azul-osc);margin-bottom:6px}
+.tr-tit{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13.5px;color:var(--bosque-osc);margin-bottom:6px}
 .tr-op{display:flex;gap:8px;align-items:flex-start;font-size:13px;padding:4px 0;cursor:pointer}
 .tr-op .i{width:14px;height:14px;margin-right:4px;color:var(--gris)}
 .tr-op input{margin-top:3px}
@@ -468,20 +528,20 @@ tr:not(.docx tr):hover td{background:#F7F8FC}
 .tr-aviso{font-size:12.5px;color:var(--warn);margin-top:10px}
 /* «Texto del documento»: el Word editado aquí, con su letra */
 .ew-ayuda{font-size:12.5px;color:var(--gris);line-height:1.5;margin:-2px 0 10px}
-.ew-tit{font-weight:600;font-size:13px;color:var(--azul-osc);flex:1;min-width:0}
+.ew-tit{font-weight:600;font-size:13px;color:var(--bosque-osc);flex:1;min-width:0}
 .ew-pie{margin-top:10px;display:flex;gap:8px;flex-wrap:wrap}
 .ew-acc{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px}
 .ew-acc .nota{margin:0;flex:1;min-width:200px}
 #editor.ed-word{min-height:160px;line-height:1.45;padding:22px 28px}
 #editor.ed-word p,#editor.ed-word li{text-align:start;margin-bottom:8px}
 #editor.ed-word td p{margin-bottom:2px}
-#editor.ed-word .w-ctl{background:#EEF3FF;border-bottom:1px dotted var(--azul)}
+#editor.ed-word .w-ctl{background:#E6F2EC;border-bottom:1px dotted var(--bosque)}
 #editor.ed-word .w-tab{display:inline-block;min-width:2.5em}
-#editor.ed-word .w-fijo{background:#F3F4F7;border:1px dashed var(--borde);border-radius:6px;padding:6px 10px;margin:0 0 8px;color:var(--gris);cursor:not-allowed;font-size:.92em}
+#editor.ed-word .w-fijo{background:#F2F5F3;border:1px dashed var(--borde);border-radius:6px;padding:6px 10px;margin:0 0 8px;color:var(--gris);cursor:not-allowed;font-size:.92em}
 #editor.ed-word .w-fijo::before{content:'';display:inline-block;width:12px;height:12px;margin-right:6px;vertical-align:-1px;background:currentColor;-webkit-mask:var(--candado) center/contain no-repeat;mask:var(--candado) center/contain no-repeat}
 #editor.ed-word .w-fijo{--candado:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Crect x='4' y='11' width='16' height='10' rx='2'/%3E%3Cpath d='M8 11V7a4 4 0 0 1 8 0v4'/%3E%3C/svg%3E")}
 #modal.ancho{max-width:980px}
-.ew-previa{background:#E9ECF2;border-radius:12px;padding:8px;min-height:200px;overflow-x:auto}
+.ew-previa{background:var(--mesa);border-radius:12px;padding:8px;min-height:200px;overflow-x:auto}
 .fj-fila{display:grid;grid-template-columns:1fr 1.4fr 30px;gap:7px;margin-bottom:7px}
 .fj-fila input{padding:8px 10px;border:1px solid var(--borde);border-radius:8px;font-family:inherit;font-size:13px}
 .fj-fila button{display:inline-flex;align-items:center;justify-content:center;background:none;border:none;border-radius:6px;color:var(--gris);cursor:pointer}
@@ -493,24 +553,18 @@ tr:not(.docx tr):hover td{background:#F7F8FC}
      encima, como un cajón, con el resto oscurecido. Antes se quedaba al lado y
      el formulario se quedaba en 160 px. */
   main{position:relative}
-  aside{position:absolute;top:0;bottom:0;left:0;z-index:20;width:min(300px,86vw);box-shadow:4px 0 16px rgba(11,21,63,.18)}
+  aside{position:absolute;top:0;bottom:0;left:0;z-index:20;width:min(300px,86vw);box-shadow:4px 0 16px rgba(16,40,33,.24)}
   aside .aside-inner{width:min(300px,86vw)}
   body.aside-oculto aside{box-shadow:none}
-  body:not(.aside-oculto) main::before{content:'';position:absolute;inset:0;background:rgba(16,26,61,.4);z-index:15}
+  body:not(.aside-oculto) main::before{content:'';position:absolute;inset:0;background:rgba(16,40,33,.4);z-index:15}
   body:not(.aside-oculto) aside{z-index:20}
-  #tabs{flex-wrap:nowrap;padding:0 12px;-webkit-overflow-scrolling:touch}
-  .tab{white-space:nowrap;flex-shrink:0;padding:12px 10px 10px}
+  #tabs{-webkit-overflow-scrolling:touch}
+  .tab{padding:0 10px}
   #contenido{padding:12px}
-  /* En el teléfono la cabecera ocupaba casi una cuarta parte de la pantalla:
-     sin subtítulo, y los botones en una sola fila que se desliza. */
-  body>header{padding:8px 12px;gap:8px}
-  body>header .sub{display:none}
-  body>header .logo{font-size:15px}
-  body>header .marca-logo{width:32px;height:32px;font-size:12px}
-  body>header .spacer{display:none}
-  body>header .acc-cab{flex:1 0 100%;flex-wrap:nowrap;gap:8px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
-  body>header .acc-cab::-webkit-scrollbar{display:none}
-  body>header .acc-cab button{flex-shrink:0;white-space:nowrap}
+  /* En el teléfono la barra es una sola fila: el cuadro FAP, la biblioteca y las pestañas que se deslizan. */
+  body>header .marca,body.aside-oculto>header .marca{width:auto;padding:0 12px}
+  body>header .logo{display:none}
+  #btn-aside{margin-left:4px}
   .ed-meta{grid-template-columns:1fr}
   /* Las cuatro acciones rápidas, de dos en dos: apiladas ocupaban media pantalla. */
   .rapidas{display:grid;grid-template-columns:1fr 1fr;gap:6px}
@@ -527,23 +581,19 @@ tr:not(.docx tr):hover td{background:#F7F8FC}
 <body>
 
 <header>
-  <button id="btn-aside" onclick="toggleAside()" title="Mostrar / ocultar la biblioteca de plantillas" aria-label="Biblioteca de plantillas"><svg class="i i-solo" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg></button>
   <div class="marca">
     <div class="marca-logo" aria-hidden="true">FAP</div>
-    <div>
-      <div class="logo">Generador de Instrumentos Legales</div>
-      <div class="sub">Fondo de Áreas Protegidas · Unidad Legal</div>
-    </div>
+    <div class="logo">Generador de Instrumentos Legales</div>
   </div>
-  <div class="spacer"></div>
-  <div class="acc-cab">
-  <button id="chip-registro" onclick="clicChipRegistro()" title="Registro de contratos del CRM (Excel maestro)">Registro: cargando…</button>
-  <input type="file" id="reg-file" accept=".json" style="display:none" onchange="cargarRegistroArchivo(event)">
-  <button onclick="abrirFijos()" title="Valores institucionales que se llenan solos en todos los documentos"><svg class="i" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h9M17 7h3M4 12h3M11 12h9M4 17h11M19 17h1"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="17" r="2"/></svg>Datos fijos</button>
-  <button onclick="abrirMembrete()" title="Encabezado institucional con logos que se repite en todas las páginas del Word"><svg class="i" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.5"/><path d="m21 16-5-5L5 20"/></svg>Membrete</button>
-  <button onclick="exportarBiblioteca()"><svg class="i" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Exportar biblioteca</button>
-  <button onclick="document.getElementById('imp-file').click()"><svg class="i" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4M7 9l5-5 5 5M5 20h14"/></svg>Importar</button>
-  <input type="file" id="imp-file" accept=".json" style="display:none" onchange="importarBiblioteca(event)">
+  <button id="btn-aside" onclick="toggleAside()" title="Mostrar / ocultar la biblioteca de plantillas" aria-label="Biblioteca de plantillas"><svg class="i i-solo" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg></button>
+  <div id="tabs" role="tablist" aria-label="Secciones">
+    <button role="tab" type="button" id="tab-generar" class="tab activo" data-tab="generar" onclick="cambiarTab('generar')">Generar</button>
+    <button role="tab" type="button" id="tab-lote" class="tab" data-tab="lote" onclick="cambiarTab('lote')">Lote (varios a la vez)</button>
+    <button role="tab" type="button" id="tab-contrapartes" class="tab" data-tab="contrapartes" onclick="cambiarTab('contrapartes')">Contrapartes</button>
+    <button role="tab" type="button" id="tab-editar" class="tab" data-tab="editar" onclick="cambiarTab('editar')">Editar plantilla</button>
+    <button role="tab" type="button" id="tab-repositorio" class="tab" data-tab="repositorio" onclick="cambiarTab('repositorio')">Cláusulas</button>
+    <button role="tab" type="button" id="tab-variables" class="tab" data-tab="variables" onclick="cambiarTab('variables')">Variables</button>
+    <button role="tab" type="button" id="tab-historial" class="tab" data-tab="historial" onclick="cambiarTab('historial')">Historial</button>
   </div>
 </header>
 <div id="aviso-storage"><svg class="i" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.3 3.9 2.4 17.5a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg>El almacenamiento local no está disponible en esta vista. Los cambios se guardan en memoria; usa <b>Exportar biblioteca</b> para no perderlos. Al abrir el archivo en tu navegador, el guardado será automático.</div>
@@ -551,27 +601,29 @@ tr:not(.docx tr):hover td{background:#F7F8FC}
 <main>
   <aside>
     <div class="aside-inner">
+      <button id="chip-registro" onclick="clicChipRegistro()" title="Registro de contratos del CRM (Excel maestro)">Registro: cargando…</button>
+      <input type="file" id="reg-file" accept=".json" style="display:none" onchange="cargarRegistroArchivo(event)">
       <div class="busq"><input type="search" id="busqueda" placeholder="Buscar plantilla…" aria-label="Buscar plantilla" oninput="renderLista()"></div>
       <div class="cats" id="cats"></div>
       <div id="lista-plantillas"></div>
       <div class="pie">
-        <button class="btn" style="flex:1.4" onclick="document.getElementById('docx-nuevo').click()" title="Sube un .docx etiquetado con {tags}: el formato queda intacto en Word y la herramienta solo lo rellena"><svg class="i" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4M7 9l5-5 5 5M5 20h14"/></svg>Plantilla Word</button>
-        <button class="btn sec" style="flex:1" onclick="nuevaPlantilla()" title="Plantilla simple redactada aquí mismo (formato limitado)"><svg class="i" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>HTML</button>
-        <input type="file" id="docx-nuevo" accept=".docx" style="display:none" onchange="crearPlantillaDesdeDocx(event)">
+        <div class="pie-nuevo">
+          <button class="btn" onclick="document.getElementById('docx-nuevo').click()" title="Sube un .docx etiquetado con {tags}: el formato queda intacto en Word y la herramienta solo lo rellena"><svg class="i" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4M7 9l5-5 5 5M5 20h14"/></svg>Subir plantilla Word</button>
+          <button class="btn sec" onclick="nuevaPlantilla()" title="Plantilla simple redactada aquí mismo (formato limitado)" aria-label="Nueva plantilla HTML"><svg class="i" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>HTML</button>
+          <input type="file" id="docx-nuevo" accept=".docx" style="display:none" onchange="crearPlantillaDesdeDocx(event)">
+        </div>
+        <div class="pie-ajustes">
+          <button onclick="abrirFijos()" title="Valores institucionales que se llenan solos en todos los documentos"><svg class="i" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h9M17 7h3M4 12h3M11 12h9M4 17h11M19 17h1"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="17" r="2"/></svg>Datos fijos</button>
+          <button onclick="abrirMembrete()" title="Encabezado institucional con logos que se repite en todas las páginas del Word"><svg class="i" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.5"/><path d="m21 16-5-5L5 20"/></svg>Membrete</button>
+          <button onclick="exportarBiblioteca()" title="Descarga una copia de plantillas, cláusulas, variables y contrapartes"><svg class="i" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Exportar</button>
+          <button onclick="document.getElementById('imp-file').click()" title="Abre una biblioteca exportada: eliges fusionarla o reemplazar la tuya"><svg class="i" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4M7 9l5-5 5 5M5 20h14"/></svg>Importar</button>
+          <input type="file" id="imp-file" accept=".json" style="display:none" onchange="importarBiblioteca(event)">
+        </div>
       </div>
     </div>
   </aside>
 
   <div id="panel">
-    <div id="tabs" role="tablist" aria-label="Secciones">
-      <button role="tab" type="button" id="tab-generar" class="tab activo" data-tab="generar" onclick="cambiarTab('generar')">Generar</button>
-      <button role="tab" type="button" id="tab-lote" class="tab" data-tab="lote" onclick="cambiarTab('lote')">Lote (varios a la vez)</button>
-      <button role="tab" type="button" id="tab-contrapartes" class="tab" data-tab="contrapartes" onclick="cambiarTab('contrapartes')">Contrapartes</button>
-      <button role="tab" type="button" id="tab-editar" class="tab" data-tab="editar" onclick="cambiarTab('editar')">Editar plantilla</button>
-      <button role="tab" type="button" id="tab-repositorio" class="tab" data-tab="repositorio" onclick="cambiarTab('repositorio')">Cláusulas</button>
-      <button role="tab" type="button" id="tab-variables" class="tab" data-tab="variables" onclick="cambiarTab('variables')">Variables</button>
-      <button role="tab" type="button" id="tab-historial" class="tab" data-tab="historial" onclick="cambiarTab('historial')">Historial</button>
-    </div>
     <div id="contenido" role="tabpanel" aria-labelledby="tab-generar"></div>
   </div>
 </main>
@@ -2961,7 +3013,7 @@ function renderItemPlantilla(p, nivel){
   const pad = 8 + (nivel||0)*14;
   return `<div class="item-pl ${seleccion===p.id?'sel':''}" style="padding-left:${pad}px" onclick="seleccionar('${p.id}')">
       <div class="nom">${esc(p.nombre)}</div>
-      <div class="meta">${p.tipo==='docx' ? '<span class="badge badge-word">Word</span>' : ''}<span>act. ${p.actualizado}</span><button class="mini-ico" title="Mover a otra carpeta" aria-label="Mover a otra carpeta" onclick="event.stopPropagation();abrirMoverItem('pl','${p.id}')">${icSolo('mover')}</button></div>
+      <div class="meta">${p.tipo==='docx' ? '<span class="badge badge-word">Word</span>' : ''}<span class="act">act. ${p.actualizado}</span><button class="mini-ico" title="Mover a otra carpeta" aria-label="Mover a otra carpeta" onclick="event.stopPropagation();abrirMoverItem('pl','${p.id}')">${icSolo('mover')}</button></div>
     </div>`;
 }
 function renderLista(){
@@ -2974,7 +3026,7 @@ function renderLista(){
     cont.innerHTML = filtradas.map(p => `
       <div class="item-pl ${seleccion===p.id?'sel':''}" onclick="seleccionar('${p.id}')">
         <div class="nom">${esc(p.nombre)}</div>
-        <div class="meta">${p.carpetaId ? `<span class="badge" title="Carpeta">${esc(rutaCarpeta('pl',p.carpetaId))}</span>` : ''}${p.tipo==='docx' ? '<span class="badge badge-word">Word</span>' : ''}<span>act. ${p.actualizado}</span><button class="mini-ico" title="Mover a otra carpeta" aria-label="Mover a otra carpeta" onclick="event.stopPropagation();abrirMoverItem('pl','${p.id}')">${icSolo('mover')}</button></div>
+        <div class="meta">${p.carpetaId ? `<span class="badge" title="Carpeta">${esc(rutaCarpeta('pl',p.carpetaId))}</span>` : ''}${p.tipo==='docx' ? '<span class="badge badge-word">Word</span>' : ''}<span class="act">act. ${p.actualizado}</span><button class="mini-ico" title="Mover a otra carpeta" aria-label="Mover a otra carpeta" onclick="event.stopPropagation();abrirMoverItem('pl','${p.id}')">${icSolo('mover')}</button></div>
       </div>`).join('');
     cont.scrollTop = top;
     return;
@@ -3147,6 +3199,11 @@ function renderContenidoInterno(){
 
 /* ============ Generar (uno) ============ */
 const mismoTexto = (a, b) => normalizar(a) === normalizar(b);
+/* «Nombre del área protegida» bajo «Área protegida», o «Número del contrato» bajo
+   «N.º de contrato», no ayudan: dicen lo mismo con relleno. Se comparan sin esas palabras. */
+const RELLENO_ROTULO = new Set(['nombre','numero','n','no','de','del','la','el','los','las','a','o']);
+const nucleoRotulo = s => normalizar(s).split('_').filter(w => w && !RELLENO_ROTULO.has(w)).join(' ');
+const repiteRotulo = (desc, rot) => mismoTexto(desc, rot) || nucleoRotulo(desc) === nucleoRotulo(rot);
 function renderGenerar(c, p){
   if(editandoDoc){
     c.innerHTML = `
@@ -3178,11 +3235,10 @@ function renderGenerar(c, p){
   const selectoresConc = concs.filter(g => !seDeriva(g, vars)).map(g => {
     const idx = indiceConc(g.nombre);
     const gobernadas = Object.keys(g.tags||{}).filter(t => vars.includes(t));
-    return `<div class="campo"><label for="conc_${esc(g.nombre)}">${esc(g.etiqueta)}</label>
-      <select id="conc_${esc(g.nombre)}" onchange="aplicarConcordanciaUI('${esc(g.nombre)}', this.selectedIndex)">
-        ${(g.opciones||[]).map((o,i)=>`<option value="${i}" ${i===idx?'selected':''}>${esc(o)}</option>`).join('')}
-      </select>
-      <div class="nota" title="${esc(gobernadas.map(t=>`{{${t}}}`).join(' '))}">${gobernadas.length ? `Ajusta ${gobernadas.length} ${gobernadas.length===1?'palabra':'palabras'} del documento` : 'No cambia nada en esta plantilla'}</div></div>`;
+    const n = esc(g.nombre);
+    return `<fieldset class="conc-grupo" id="conc_${n}"><legend>${esc(g.etiqueta)}</legend>
+      <div class="seg">${(g.opciones||[]).map((o,i)=>`<label><input type="radio" name="conc_${n}" value="${i}" ${i===idx?'checked':''} onchange="aplicarConcordanciaUI('${n}', ${i})"><span>${esc(o)}</span></label>`).join('')}</div>
+      <div class="nota" title="${esc(gobernadas.map(t=>`{{${t}}}`).join(' '))}">${gobernadas.length ? `Ajusta ${gobernadas.length} ${gobernadas.length===1?'palabra':'palabras'} del documento` : 'No cambia nada en esta plantilla'}</div></fieldset>`;
   }).join('');
 
   const campos = varsCampo.map(v => {
@@ -3198,7 +3254,7 @@ function renderGenerar(c, p){
     }
     if(esLargo(v)){
       const phL = reg && reg.ejemplo ? ` placeholder="p. ej. ${esc(reg.ejemplo)}"` : ' placeholder="Escribe o pega el texto. Cada Enter es un párrafo nuevo en el documento."';
-      const notaL = reg && reg.descripcion && !mismoTexto(reg.descripcion, etiqueta(v)) ? `<div class="nota">${esc(reg.descripcion)}</div>` : '';
+      const notaL = reg && reg.descripcion && !repiteRotulo(reg.descripcion, etiqueta(v)) ? `<div class="nota">${esc(reg.descripcion)}</div>` : '';
       const astL = esRequerido(v) ? '<span class="oblig-ast" title="Obligatorio: sin este dato no se genera el documento">*</span>' : '';
       return `<div class="campo campo-largo"><label for="f_${v}">${esc(etiqueta(v))}${astL} <span class="tag-var">{{${esc(v)}}}</span>${fijos[v] ? ' <span class="tag-auto">fijo</span>' : ''}
         <button type="button" class="btn-largo" onclick="alternarLargo('${v}')" title="Volver a una casilla de una sola línea">¶ texto largo ✕</button></label>
@@ -3212,7 +3268,7 @@ function renderGenerar(c, p){
     const pegar = cortoLibre ? ` onpaste="pegarEnCampo(event, '${v}')"` : '';
     const ph = reg && reg.ejemplo ? ` placeholder="p. ej. ${esc(reg.ejemplo)}"` : '';
     const tagFijo = fijos[v] ? ' <span class="tag-auto">fijo</span>' : '';
-    const nota = reg && reg.descripcion && !mismoTexto(reg.descripcion, etiqueta(v)) ? `<div class="nota">${esc(reg.descripcion)}</div>` : '';
+    const nota = reg && reg.descripcion && !repiteRotulo(reg.descripcion, etiqueta(v)) ? `<div class="nota">${esc(reg.descripcion)}</div>` : '';
     const warn = esIdVar(v) ? `<div class="warn-txt" id="w_${v}">${avisoIdentificacion(datosForm[v])}</div>` : '';
     // El campo del que sale un grupo de número dice qué ajusta: no hay que elegirlo aparte.
     const sigue = concs.filter(g => g.segun === v).map(g => {
@@ -3240,16 +3296,16 @@ function renderGenerar(c, p){
       ${tieneNumero ? `<button class="btn sec" onclick="aplicarNumeroSugerido()">${ic('numero')}Sugerir número siguiente</button>` : ''}
     </div>
     <div class="gen-grid">
-      <div>
+      <div class="hoja-datos">
         <div class="prog ${pct===100?'completo':''} ${est.pendientesOblig.length?'bloqueado':''}" id="prog-gen">
           <div class="txt"><span>Datos del documento</span><span id="prog-txt">${htmlProgreso(est)}</span></div>
           <div class="barra"><div id="prog-barra" style="width:${pct}%"></div></div>
           ${est.editables.some(esRequerido) ? '<div class="nota" style="margin-top:6px">Los campos con <span class="oblig-ast">*</span> son obligatorios: sin ellos no se genera el Word. Se definen en la pestaña <b>Variables</b>.</div>' : ''}
         </div>
-        ${selectoresConc ? `<div class="card card-conc"><h3 style="margin:0 0 8px">Concordancia (género y número)</h3>${selectoresConc}</div>` : ''}
-        <div class="card">
+        ${selectoresConc ? `<section class="sec-form card-conc"><h3>Concordancia (género y número)</h3>${selectoresConc}</section>` : ''}
+        <section class="sec-form">
           ${campos || (selectoresConc ? '' : '<p style="font-size:13px;color:var(--gris)">Esta plantilla no tiene variables. Puedes agregarlas en «Editar plantilla» con la sintaxis {{nombre_variable}}.</p>')}
-        </div>
+        </section>
         ${esDocx ? htmlCondiciones(p) + htmlListas(p) : ''}
         <div class="acciones-gen">
           <button class="btn" onclick="descargarWord()">${ic('bajar')}Descargar Word (.docx)</button>
@@ -3257,13 +3313,10 @@ function renderGenerar(c, p){
           <button class="btn sec" onclick="limpiarForm()">Limpiar campos</button>
         </div>
       </div>
-      <div class="col-prev">
-        <div class="card" style="padding:0;border:none;background:transparent">
-          <h3 style="padding:0 4px">Vista previa</h3>
+      <div class="col-prev" aria-label="Vista previa">
           ${esDocx
-            ? `<div id="preview" class="docx-prev" data-pl="${esc(p.id)}"><p style="color:var(--gris);font-size:13px">Generando vista previa…</p></div><div class="nota" style="margin-top:6px;padding:0 4px">Vista previa aproximada del contenido. El Word descargado usa el formato exacto de la plantilla (membrete, pies, numeración y estilos incluidos).</div>`
+            ? `<div id="preview" class="docx-prev" data-pl="${esc(p.id)}"><p style="color:var(--gris);font-size:13px">Generando vista previa…</p></div><div class="nota prev-nota">Vista previa aproximada del contenido. El Word descargado usa el formato exacto de la plantilla (membrete, pies, numeración y estilos incluidos).</div>`
             : `<div id="preview">${membreteHTMLPreview(datosForm)}${limpiarHtmlDoc(rellenarDatos(p.cuerpo, datosForm, true))}</div>`}
-        </div>
       </div>
     </div>`;
   if(nodosPrevios && nodosPrevios.length){ const nuevo = document.getElementById('preview'); if(nuevo) nuevo.replaceChildren(...nodosPrevios); }
@@ -3379,9 +3432,9 @@ function htmlProgreso(est){
   if(!est.pendientes.length) return `<span class="listo">${ic('check')}${total} de ${total} campos</span>`;
   const n = est.pendientesOblig.length;
   const cola = n
-    ? `<span class="pend oblig" onclick="irAPrimerFaltante()" title="Sin estos datos no se genera el documento">${n} obligatorio${n===1?'':'s'} sin llenar →</span>`
-    : `<span class="pend" onclick="irAPrimerFaltante()" title="Marcar los campos que faltan y saltar al primero">${est.pendientes.length} sin llenar →</span>`;
-  return `${est.llenos} de ${total} campos · ${cola}`;
+    ? `<button type="button" class="pend oblig" onclick="irAPrimerFaltante()" title="Sin estos datos no se genera el documento">${n} obligatorio${n===1?'':'s'} sin llenar</button>`
+    : `<button type="button" class="pend" onclick="irAPrimerFaltante()" title="Marcar los campos que faltan y saltar al primero">${est.pendientes.length} sin llenar</button>`;
+  return `<span class="cuenta">${est.llenos} de ${total}</span>${cola}`;
 }
 function marcarFaltantes(lista){
   camposFaltantes = new Set(lista);
@@ -6238,7 +6291,7 @@ function toolbarWord(target){
     <button onclick="sangria('${target}',false)" title="Subir de nivel en la lista">⇤</button><button onclick="sangria('${target}',true)" title="Bajar de nivel en la lista">⇥</button>
     <div class="sep"></div><button onclick="mayusculas('${target}')" title="Convertir la selección a mayúsculas">AA</button>
     ${b('removeFormat','Sin formato','Quitar negrita, cursiva y subrayado de la selección')}
-    <div class="sep"></div><button onclick="abrirModalVariables('${target}')" style="color:var(--azul);font-weight:700" title="Insertar una variable">{ Variable }</button>
+    <div class="sep"></div><button onclick="abrirModalVariables('${target}')" style="color:var(--bosque);font-weight:700" title="Insertar una variable">{ Variable }</button>
   </div>`;
 }
 function htmlTextoWord(p){
@@ -6734,23 +6787,23 @@ function registrarTagsFaltantes(){
 function htmlCondiciones(p){
   const est = estructuraDocx(p);
   if(!est.condiciones.length) return '';
-  return `<div class="card" style="margin-top:12px"><h3>Cláusulas / secciones opcionales</h3>${est.condiciones.map(cn => {
+  return `<section class="sec-form"><h3>Cláusulas / secciones opcionales</h3>${est.condiciones.map(cn => {
     const reg = buscarVar(cn.nombre);
     const marcado = condForm[cn.nombre] !== false;
     return `<label style="display:flex;gap:8px;align-items:flex-start;font-size:13px;margin-bottom:8px;cursor:pointer"><input type="checkbox" style="width:auto;margin-top:3px" ${marcado?'checked':''} onchange="alternarCondicion('${cn.nombre}', this.checked)"><span><b>${esc(etiqueta(cn.nombre))}</b> <span style="color:var(--gris)">{#${esc(cn.nombre)}}</span>${reg && reg.descripcion ? `<br><span style="color:var(--gris);font-size:12px">${esc(reg.descripcion)}</span>` : ''}</span></label>`;
-  }).join('')}</div>`;
+  }).join('')}</section>`;
 }
 function htmlListas(p){
   const est = estructuraDocx(p);
   return est.listas.map(l => {
     const filas = listasForm[l.nombre] || (listasForm[l.nombre] = [{}]);
-    return `<div class="card" style="margin-top:12px"><h3>${esc(etiqueta(l.nombre))} · tabla repetible</h3>
+    return `<section class="sec-form"><h3>${esc(etiqueta(l.nombre))}: tabla repetible</h3>
       <div class="tabla-scroll"><table class="lote-tabla"><thead><tr>${l.campos.map(cmp => `<th>${esc(etiqueta(cmp))}</th>`).join('')}<th></th></tr></thead><tbody>
       ${filas.map((f,i) => `<tr>${l.campos.map(cmp => `<td><input value="${esc(f[cmp]||'')}" oninput="listasForm['${l.nombre}'][${i}]['${cmp}']=this.value;programarGuardadoBorrador();actualizarPreviewDocx()"></td>`).join('')}<td><button class="btn peligro mini" onclick="listasForm['${l.nombre}'].splice(${i},1);renderContenido()" aria-label="Quitar">${icSolo('x')}</button></td></tr>`).join('')}
       </tbody></table></div>
       <div style="margin-top:8px"><button class="btn sec mini" onclick="listasForm['${l.nombre}'].push({});renderContenido()">+ Fila</button></div>
       ${l.campos.includes('ptotal') ? '<div class="nota" style="margin-top:6px">«P. total», subtotal, IVA y total se calculan solos al generar si los dejas vacíos.</div>' : ''}
-    </div>`;
+    </section>`;
   }).join('');
 }
 
@@ -7171,7 +7224,7 @@ function abrirMembrete(){
     <div class="m-cuerpo">
       <p style="font-size:12.5px;color:var(--gris);margin-bottom:12px">Los instrumentos jurídicos que redactes aquí (plantillas HTML) salen <b>sobre el papel membretado oficial</b>: se vierte el texto dentro del .docx del FIAS/FAP, conservando su encabezado con logos, su pie de página y sus márgenes reales. En las plantillas Word el formato ya vive dentro del propio archivo y no se toca.</p>
       <div class="campo"><label style="display:flex;gap:8px;align-items:center;cursor:pointer"><input type="checkbox" id="mb-activo" style="width:auto" ${membrete.activo?'checked':''}> Aplicar el papel membretado a los documentos</label></div>
-      <div class="campo" style="background:var(--azul-claro);border-radius:8px;padding:10px 12px">
+      <div class="campo" style="background:var(--bosque-claro);border-radius:8px;padding:10px 12px">
         <label style="font-weight:700">Papel membretado oficial (.docx) — recomendado</label>
         <div style="font-size:12px;color:var(--gris);margin-bottom:8px">${membrete.docx ? `En uso: <b>${esc(membrete.docxNombre||'Formato de contrato')}</b>. El documento saldrá con este papel exacto.` : 'No hay papel .docx cargado; se usará el membrete simple de abajo.'}</div>
         <div id="mb-papel-logos" style="display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-bottom:8px"></div>
@@ -7688,7 +7741,7 @@ function renderEditar(c, p){
     </div>
     ${(() => {
       const w = p.origenId && plantillas.find(x => x.id === p.origenId && x.tipo === 'docx');
-      return w ? `<div class="aviso-tags" style="background:var(--azul-claro);border-left-color:var(--azul);color:var(--texto);margin-bottom:12px"><b>Esta composición viene de «${esc(w.nombre)}».</b> Lo que generes desde aquí sale con el formato institucional, no con el del Word. Para editar el texto y que salga <b>con el formato del Word</b>, edítalo en el propio Word, en «Texto del documento». <button class="btn mini" style="margin-left:6px" onclick="seleccionar('${w.id}');cambiarTab('editar')">Abrir «${esc(w.nombre)}»</button></div>` : '';
+      return w ? `<div class="aviso-tags" style="background:var(--bosque-claro);border-left-color:var(--bosque);color:var(--texto);margin-bottom:12px"><b>Esta composición viene de «${esc(w.nombre)}».</b> Lo que generes desde aquí sale con el formato institucional, no con el del Word. Para editar el texto y que salga <b>con el formato del Word</b>, edítalo en el propio Word, en «Texto del documento». <button class="btn mini" style="margin-left:6px" onclick="seleccionar('${w.id}');cambiarTab('editar')">Abrir «${esc(w.nombre)}»</button></div>` : '';
     })()}
     <div class="eb-barra">
       <span class="eb-hint">La plantilla es una lista de bloques. Cambia el orden con las flechas y edita cada uno con «Editar». Las cláusulas se numeran solas (PRIMERA, SEGUNDA…) según su orden.</span>
@@ -7875,8 +7928,8 @@ function buildToolbar(target, conVariables, esRepo){
     <button onclick="insertarTabla('${target}')" title="Insertar tabla">${ic('tabla')}Tabla</button>
     <button onclick="mayusculas('${target}')" title="Convertir selección a mayúsculas">AA</button>
     ${b('removeFormat',null,'Sin formato','Quitar formato de la selección')}
-    ${conVariables ? `<div class="sep"></div><button onclick="abrirModalVariables('${target}')" style="color:var(--azul);font-weight:700" title="Insertar una variable del repositorio (Catálogo de Tags FAP)">{{ Variable }}</button>` : ''}
-    ${!esRepo ? `<div class="sep"></div><button onclick="abrirModalClausulas('${target}')" style="color:var(--azul);font-weight:700" title="Insertar una cláusula del repositorio">${ic('clausula')}Cláusula</button><button onclick="guardarSeleccionComoClausula('${target}')" title="Guarda el texto seleccionado como cláusula del repositorio">${ic('marcador')}Guardar cláusula</button><button onclick="renumerarClausulas('${target}')" title="Renumera automáticamente los encabezados de cláusula">${ic('numerar')}Renumerar</button>` : ''}
+    ${conVariables ? `<div class="sep"></div><button onclick="abrirModalVariables('${target}')" style="color:var(--bosque);font-weight:700" title="Insertar una variable del repositorio (Catálogo de Tags FAP)">{{ Variable }}</button>` : ''}
+    ${!esRepo ? `<div class="sep"></div><button onclick="abrirModalClausulas('${target}')" style="color:var(--bosque);font-weight:700" title="Insertar una cláusula del repositorio">${ic('clausula')}Cláusula</button><button onclick="guardarSeleccionComoClausula('${target}')" title="Guarda el texto seleccionado como cláusula del repositorio">${ic('marcador')}Guardar cláusula</button><button onclick="renumerarClausulas('${target}')" title="Renumera automáticamente los encabezados de cláusula">${ic('numerar')}Renumerar</button>` : ''}
   </div>`;
 }
 function fmtEn(target, cmd, val){ document.getElementById(target).focus({ preventScroll: true }); document.execCommand(cmd, false, val || null); }
@@ -8150,7 +8203,7 @@ function abrirConcordancias(){
   abrirModal(`
     <div class="m-cab"><h3>Grupos de concordancia</h3><button onclick="cerrarModal()" aria-label="Cerrar">${icSolo('x')}</button></div>
     <div class="m-cuerpo">
-      <div style="background:var(--azul-claro);border-radius:8px;padding:10px 12px;font-size:12.5px;margin-bottom:12px">
+      <div style="background:var(--bosque-claro);border-radius:8px;padding:10px 12px;font-size:12.5px;margin-bottom:12px">
         <b>Cómo se usa (el/la, del/de la):</b>
         <ol style="margin:6px 0 0 18px;padding:0;line-height:1.7">
           <li>En tu plantilla, donde iría «el/la contratista», inserta el tag con el botón <b>{{ Variable }}</b> → grupo <b>Concordancia</b> → <code>{{elLaContratista}}</code>. Para «del/de la» usa <code>{{delDeLaContratista}}</code>.</li>
@@ -8514,18 +8567,22 @@ function renderRepositorio(c){
     <div class="gen-grid" style="grid-template-columns:330px 1fr">
       <div>
         <div class="card" id="rep-lista-scroll" style="max-height:66vh;overflow-y:auto">
-          <h3 style="display:flex;align-items:center;justify-content:space-between">Cláusulas <button class="chip" style="text-transform:none" onclick="crearSubcarpeta('cl', null)">${ic('carpetaMas')}Carpeta</button></h3>
+          <h3 style="display:flex;align-items:center;gap:6px">Cláusulas <span style="flex:1"></span><button class="chip" onclick="crearSubcarpeta('cl', null)">${ic('carpetaMas')}Carpeta</button><button class="chip" onclick="nuevaCategoriaClausula()">${ic('mas')}Cláusula</button></h3>
           <div class="campo" style="margin-bottom:10px"><input type="search" id="rep-busq" placeholder="Buscar cláusula…" aria-label="Buscar cláusula…" value="${esc(repoFiltro)}" oninput="repoFiltro=this.value;document.getElementById('lista-clausulas').innerHTML=listaClausulasHtml()"></div>
           <div id="lista-clausulas">${listaClausulasHtml()}</div>
         </div>
         <div class="acciones-gen">
-          <button class="btn sec" onclick="nuevaCategoriaClausula()">+ Nueva cláusula</button>
           ${(() => { const n = gruposDuplicadosClausulas().length; return n
             ? `<button class="btn" onclick="consolidarClausulasDuplicadas()" title="Une las cláusulas con el mismo título en una sola, dejando cada redacción como variante">Unir repetidas (${n})</button>`
             : ''; })()}
         </div>
       </div>
-      <div id="editor-variante">${varianteActual() ? renderVarianteEditorHtml() : `<div class="vacio" style="margin-top:30px">Selecciona una variante de la izquierda,<br>o crea una cláusula nueva.<br><br>Cada cláusula puede tener varias <b>variantes</b> (p. ej. garantía para bienes vs. servicios).<br>Desde el editor de plantillas o desde el documento final, el botón <b>Cláusula</b><br>inserta cualquiera de estas variantes donde la necesites,<br>y <b>Guardar cláusula</b> trae aquí el texto que selecciones en un documento.</div>`}</div>
+      <div id="editor-variante">${varianteActual() ? renderVarianteEditorHtml() : `<div class="guia-vacia">
+          <h3>Elige una variante de la lista o crea una cláusula</h3>
+          <p>Cada cláusula puede tener varias <b>variantes</b>: por ejemplo, la garantía para bienes y la de servicios.</p>
+          <p>Desde el editor de plantillas o desde el documento final, el botón <b>Cláusula</b> inserta cualquiera de ellas donde la necesites, y <b>Guardar cláusula</b> trae aquí el texto que selecciones en un documento.</p>
+          <button class="btn" onclick="nuevaCategoriaClausula()">${ic('mas')}Nueva cláusula</button>
+        </div>`}</div>
     </div>`;
 }
 function renderItemClausula(cl, nivel, forzarAbierta){
@@ -8712,11 +8769,11 @@ function renderEditarDocx(c, p){
       <div class="campo"><label for="ed-desc">Descripción</label><input id="ed-desc" value="${esc(p.descripcion||'')}"></div>
     </div>
     ${htmlTextoWord(p)}
-    ${revisiones ? `<div class="aviso-tags" style="background:var(--azul-claro);border-left-color:var(--azul);color:var(--texto)"><b>ℹ Esta plantilla tiene «Control de cambios» activo en Word.</b><p style="margin:6px 0 0">La herramienta usa el <b>texto final</b> (acepta las revisiones automáticamente), así los tags se leen y se rellenan bien. <b>Recomendación:</b> en Word ve a <i>Revisar → Aceptar todos los cambios</i> y <i>Revisar → Control de cambios (desactivar)</i>, y vuelve a subir la plantilla, para evitar confusiones.</p></div>` : ''}
+    ${revisiones ? `<div class="aviso-tags" style="background:var(--bosque-claro);border-left-color:var(--bosque);color:var(--texto)"><b>ℹ Esta plantilla tiene «Control de cambios» activo en Word.</b><p style="margin:6px 0 0">La herramienta usa el <b>texto final</b> (acepta las revisiones automáticamente), así los tags se leen y se rellenan bien. <b>Recomendación:</b> en Word ve a <i>Revisar → Aceptar todos los cambios</i> y <i>Revisar → Control de cambios (desactivar)</i>, y vuelve a subir la plantilla, para evitar confusiones.</p></div>` : ''}
     ${problemas.length ? avisoTagsHTML(problemas) : ''}
     <div class="card">
       <h3>Plantilla Word real</h3>
-      <p style="font-size:13px;line-height:1.6;margin-bottom:10px">El contenido y el formato de esta plantilla —colores, listas a., b., c., numeración, membrete con logos, pies de página, tablas, estilos— <b>se editan directamente en Word</b>, con todo su poder. Esta herramienta no toca el formato: solo rellena los <code style="background:var(--azul-claro);padding:1px 5px;border-radius:4px">{tags}</code> con los datos.</p>
+      <p style="font-size:13px;line-height:1.6;margin-bottom:10px">El contenido y el formato de esta plantilla —colores, listas a., b., c., numeración, membrete con logos, pies de página, tablas, estilos— <b>se editan directamente en Word</b>, con todo su poder. Esta herramienta no toca el formato: solo rellena los <code style="background:var(--bosque-claro);padding:1px 5px;border-radius:4px">{tags}</code> con los datos.</p>
       <div class="acciones-gen" style="margin-top:0">
         <button class="btn" onclick="descargarPlantillaDocx()">${ic('bajar')}Descargar la plantilla (.docx)</button>
         <button class="btn sec" onclick="document.getElementById('docx-upd').click()">${ic('subir')}Subir la versión editada</button>
@@ -8725,7 +8782,7 @@ function renderEditarDocx(c, p){
       <div class="nota" style="margin-top:8px">Flujo: descarga → edita en Word (agrega o mueve {tags} donde quieras) → sube la versión nueva. Los datos capturados no se pierden.</div>
       <div class="nota" style="margin-top:6px"><b>Mejora una cláusula una sola vez.</b> Al subir la versión nueva (o al guardar en «Texto del documento»), te muestro qué cláusulas cambiaste y te ofrezco llevar el cambio a las demás plantillas Word que tenían el mismo texto y al repositorio de cláusulas.</div>
     </div>
-    <div class="card" style="margin-top:12px;border:1px solid var(--verde-mark, #9BC53D)">
+    <div class="card" style="margin-top:12px;border:1px solid var(--bosque)">
       <h3>Indexar sus cláusulas en el repositorio</h3>
       <p style="font-size:13px;line-height:1.6;margin-bottom:10px">Extrae el texto de este Word, lo parte en <b>cláusulas</b> y las guarda en el <b>repositorio</b>, para insertarlas en otros documentos. También crea una <b>composición</b>: una copia editable aquí mismo. Esta plantilla Word no se toca, y sigue siendo la que manda: cuando la mejores en Word y la subas, el repositorio y la composición se ponen al día.</p>
       <button class="btn" onclick="importarDocxAComposicion(plActual())">Indexar cláusulas${composicionDe(p) ? ' de nuevo' : ''}</button>
@@ -8737,7 +8794,7 @@ function renderEditarDocx(c, p){
       ${est.condiciones.length ? `<div style="font-size:12px;color:var(--gris);margin-bottom:4px">Secciones opcionales (se eligen al generar):</div><div style="margin-bottom:8px">${est.condiciones.map(cn => `<span class="chip-var">{#${esc(cn.nombre)}}…{/${esc(cn.nombre)}}</span>`).join('')}</div>` : ''}
       ${est.listas.length ? `<div style="font-size:12px;color:var(--gris);margin-bottom:4px">Tablas repetibles:</div><div style="margin-bottom:8px">${est.listas.map(l => `<span class="chip-var${buscarVar(l.nombre)?'':' chip-var-warn'}">{#${esc(l.nombre)}} → ${l.campos.map(esc).join(', ')}</span>`).join('')}</div>` : ''}
       ${sinRegistrar ? `<div class="warn-txt" style="margin-top:6px">${ic('alerta')}${sinRegistrar} tag(s) en amarillo no están en el repositorio de variables, así que el formulario no conoce su tipo ni descripción. <button class="btn sec mini" onclick="registrarTagsFaltantes()">Registrarlos ahora</button></div>` : '<div style="font-size:12px;color:var(--ok);font-weight:600;margin-top:6px">' + ic('check') + 'Todos los tags están en el repositorio de variables.</div>'}
-      <div class="nota" style="margin-top:8px">Para cláusulas con variantes, envuelve cada versión en el Word con <code style="background:var(--azul-claro);padding:1px 4px;border-radius:4px">{#nombreOpcion}</code> … <code style="background:var(--azul-claro);padding:1px 4px;border-radius:4px">{/nombreOpcion}</code>: al generar aparecerá un casillero para incluirla o no.</div>
+      <div class="nota" style="margin-top:8px">Para cláusulas con variantes, envuelve cada versión en el Word con <code style="background:var(--bosque-claro);padding:1px 4px;border-radius:4px">{#nombreOpcion}</code> … <code style="background:var(--bosque-claro);padding:1px 4px;border-radius:4px">{/nombreOpcion}</code>: al generar aparecerá un casillero para incluirla o no.</div>
     </div>
     <div class="ed-acciones">
       <button class="btn" onclick="guardarPlantilla()">Guardar cambios</button>
@@ -8974,6 +9031,7 @@ function syncCajon(){
   const panel = document.getElementById('panel');
   if(panel.inert === abierto) return;
   panel.inert = abierto;
+  document.getElementById('tabs').inert = abierto;
   if(abierto){ const q = document.getElementById('busqueda'); if(q) q.focus(); }
   else if(document.querySelector('aside').contains(document.activeElement)) document.getElementById('btn-aside').focus();
 }

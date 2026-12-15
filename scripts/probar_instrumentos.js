@@ -1023,6 +1023,25 @@ function validarConPython(b64, nombre){
     ok(!a.errores.length, 'sin errores de JavaScript', a.errores.join(' | '));
   }
 
+  {
+    seccion('26. El formulario: la concordancia en un toque, y la ayuda que no repite el rótulo');
+    const a = abrir();
+    for(let i = 0; i < 50 && !a.w.eval('plantillas.length'); i++) await espera(100);
+    await espera(300);
+    const w = a.w, E = s => w.eval(s);
+    ok(E(`repiteRotulo('Nombre del área protegida', 'Área protegida')`) && E(`repiteRotulo('Número del contrato', 'N.º de contrato')`), 'la ayuda que solo repite el rótulo no se muestra');
+    ok(!E(`repiteRotulo('Fecha de suscripción del acta de terminación', 'Fecha del acta')`), 'la que añade algo, sí');
+
+    const grupo = E(`(concordancias.find(g => g.tags && g.tags.elLaContratista) || {}).nombre`);
+    E(`plantillas.unshift({ id:'pconc', nombre:'Prueba concordancia', categoria:'Contratos', tipo:'html', actualizado:hoy(), cuerpo:'<p>{{elLaContratista}} firma.</p>' })`);
+    w.seleccionar('pconc');
+    const radios = [...w.document.querySelectorAll(`#conc_${grupo} input[type=radio]`)];
+    ok(radios.length === E(`concordancias.find(g => g.nombre === '${grupo}').opciones.length`) && radios.filter(r => r.checked).length === 1, 'cada opción es un botón, y hay una sola marcada', radios.length);
+    radios[1].click();
+    ok(E('datosForm.elLaContratista') === E(`concordancias.find(g => g.nombre === '${grupo}').tags.elLaContratista[1]`), 'un toque cambia la palabra del documento', E('datosForm.elLaContratista'));
+    ok(!a.errores.length, 'sin errores de JavaScript', a.errores.join(' | '));
+  }
+
   ok(!errores.length, 'ningún error de JavaScript en todo el recorrido', errores.join(' | '));
   console.log(`\n${pruebas - fallos}/${pruebas} comprobaciones bien.`);
   process.exit(fallos ? 1 : 0);
