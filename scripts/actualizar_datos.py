@@ -8,10 +8,10 @@ regenera crm/contratos_export.json.
 Y, si existe, la hoja "Registro de Calificaciones" -> crm/calificaciones_export.json
 (cifrado). Es opcional: sin ella se publica exactamente lo de siempre.
 
-Y, solo si existe el secreto PROVEEDORES_KEY, los datos de los proveedores (hoja
-"Proveedores" y columna RUC de las hojas de año) -> instrumentos/proveedores_export.json,
-cifrado con ESA frase, que no es la del registro. Lo lee solo el Generador de
-Instrumentos, que usa una sola persona; las ACs no tienen esa frase.
+Y, solo si existen los secretos de Supabase, los datos de los proveedores (hoja
+"Proveedores" y columna RUC de las hojas de año) -> tabla proveedores_registro de la
+base, que solo lee quien usa el Generador de Instrumentos (supabase/11_instrumentos.sql).
+Ya no se publican en ningún archivo: el repositorio es público.
 """
 import os, re, json, base64, datetime, sys
 import requests, openpyxl
@@ -30,10 +30,10 @@ if not DATA_KEY:
     sys.exit("ERROR: falta el secreto DATA_KEY. No se publica en claro por seguridad. "
              "Añádelo en Settings → Secrets and variables → Actions.")
 
-# La frase de los proveedores. Opcional: sin ella la hoja «Proveedores» ni se lee.
-# Tiene que ser OTRA que DATA_KEY: la del registro la tienen las 20 ACs, y la
-# cédula de una persona natural no es para ellas (ver leer_proveedores()).
-PROVEEDORES_KEY = os.environ.get("PROVEEDORES_KEY", "").strip()
+# La base nueva (Supabase). Opcional: sin los dos secretos el robot hace lo de siempre, y la
+# hoja «Proveedores» ni se lee, porque su único destino es la base (ver leer_proveedores()).
+SB_URL = os.environ.get("SUPABASE_URL", "").strip().rstrip("/")
+SB_KEY = os.environ.get("SUPABASE_SECRET_KEY", "").strip()
 
 ITER = 250000
 
@@ -271,9 +271,9 @@ calificaciones = leer_calificaciones(wb)
 # Proveedores: cédula o RUC, representante, correo y dirección, para las
 # contrapartes del Generador de Instrumentos. Son datos privados (el RUC de una
 # persona natural es su cédula), así que:
-#  · sin el secreto PROVEEDORES_KEY no se lee nada;
-#  · se publican aparte, cifrados con esa frase, que solo tiene quien usa el
-#    Generador; si alguien pone la misma frase que DATA_KEY, no se publica;
+#  · sin los secretos de Supabase no se lee nada;
+#  · van solo a la base (proveedores_registro), que los da únicamente a quien está en
+#    acceso_instrumentos; antes iban cifrados a un archivo de un repositorio público;
 #  · contratos_export.json no cambia ni un byte;
 #  · el registro del robot (público) dice cuántos, nunca cuáles.
 # Las columnas se buscan por su rótulo y todas son opcionales menos el nombre.
@@ -398,19 +398,14 @@ def leer_proveedores(wb):
                 poner({"nombre": nombre, "identificacion": ruc})
 
     if not hubo:
-        print("AVISO: hay frase de proveedores, pero el Excel no tiene la hoja «Proveedores» ni una "
-              "columna RUC en las hojas de año: no se publica nada de proveedores.")
+        print("AVISO: el Excel no tiene la hoja «Proveedores» ni una columna RUC en las hojas de año: "
+              "no se copia nada de proveedores.")
         return None
     if choques:
         print(f"AVISO: {choques} proveedor(es) aparecen con dos RUC distintos: se publica el primero.")
     return lista
 
-proveedores = None
-if PROVEEDORES_KEY and PROVEEDORES_KEY == DATA_KEY:
-    print("AVISO: PROVEEDORES_KEY es igual a DATA_KEY, la frase que tienen todas las ACs. "
-          "No se publican los proveedores: pon una frase distinta.")
-elif PROVEEDORES_KEY:
-    proveedores = leer_proveedores(wb)
+proveedores = leer_proveedores(wb) if SB_URL and SB_KEY else None
 
 out = []
 # Celdas con algo escrito que no se pudo leer como fecha o como monto. Antes se
@@ -502,13 +497,6 @@ with open("crm/contratos_export.json", "w", encoding="utf-8") as f:
 # El registro va en su propio archivo, cifrado igual: así contratos_export.json no
 # cambia de forma (lo leen el CRM, el CLM, Instrumentos y las renovaciones, que
 # esperan una lista de contratos) y el archivo solo existe cuando existe la hoja.
-if proveedores is not None:
-    os.makedirs("instrumentos", exist_ok=True)
-    sobre_p = cifrar(json.dumps(proveedores, ensure_ascii=False).encode("utf-8"), PROVEEDORES_KEY)
-    sobre_p["generado"] = LEIDO
-    with open("instrumentos/proveedores_export.json", "w", encoding="utf-8") as f:
-        json.dump(sobre_p, f, ensure_ascii=False)
-
 if calificaciones is not None:
     sobre_c = cifrar(json.dumps(calificaciones, ensure_ascii=False).encode("utf-8"), DATA_KEY)
     sobre_c["generado"] = LEIDO
@@ -533,10 +521,6 @@ print(f"OK: {len(out)} contratos publicados (cifrados) de las hojas {', '.join(H
 
 if calificaciones is not None:
     print(f"    Registro de Calificaciones: {len(calificaciones)} fila(s) publicadas.")
-if proveedores is not None:
-    print(f"    Proveedores: {len(proveedores)} publicados, "
-          f"{sum(1 for p in proveedores if p.get('identificacion'))} con cédula o RUC "
-          "(cifrados con su propia frase; solo los lee el Generador de Instrumentos).")
 
 # ---------------------------------------------------------------------------
 # Copia a Supabase (la base nueva). Solo si están los dos secretos; sin ellos el
@@ -567,8 +551,6 @@ def a_supabase(c):
         adenda=texto(c["adenda"]), tipo_adenda=c["tipoAdenda"], modificacion=c["modificacion"],
         firma_adenda=c["firmaAdenda"], fcierre=c["fcierre"], liquidado=c["liquidado"], saldo=c["saldo"])
 
-SB_URL = os.environ.get("SUPABASE_URL", "").strip().rstrip("/")
-SB_KEY = os.environ.get("SUPABASE_SECRET_KEY", "").strip()
 if SB_URL and SB_KEY:
     estado, codigo = None, None
     try:
@@ -599,6 +581,24 @@ if SB_URL and SB_KEY:
             estado, codigo = None, type(e).__name__
         if estado is not None and estado < 300:
             print(f"    Supabase: Registro de Calificaciones copiado ({len(calificaciones)} fila(s)).")
+    # Los proveedores con su RUC, igual: una sola fila que se reemplaza entera (supabase/11_…sql).
+    if proveedores is not None and estado is not None and estado < 300:
+        try:
+            rs = requests.post(f"{SB_URL}/rest/v1/proveedores_registro?on_conflict=id", timeout=60,
+                               json=[{"id": 1, "generado": LEIDO, "filas": proveedores}],
+                               headers={"apikey": SB_KEY, "Prefer": "resolution=merge-duplicates,return=minimal"})
+            estado = rs.status_code
+            if estado >= 300:
+                try:
+                    codigo = (rs.json() or {}).get("code")
+                except ValueError:
+                    pass
+        except requests.RequestException as e:
+            estado, codigo = None, type(e).__name__
+        if estado is not None and estado < 300:
+            print(f"    Supabase: {len(proveedores)} proveedores copiados, "
+                  f"{sum(1 for p in proveedores if p.get('identificacion'))} con cédula o RUC "
+                  "(solo los lee quien usa el Generador de Instrumentos).")
     if estado is not None and estado < 300:
         print(f"    Supabase: {len(out)} contratos copiados a la base nueva.")
     else:

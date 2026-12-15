@@ -23,6 +23,22 @@ Se corre **después de 01 y 07**. El robot copia ahí cada mañana la hoja «Reg
 `registro_calificaciones_mio()`: cada AC recibe solo las calificaciones de sus contratos; la UO, todas.
 Nadie lee la tabla directo.
 
+## Generador de Instrumentos: `11_instrumentos.sql`
+
+Se corre **después de 01**, y antes de volver a correr `02`, que ya prueba también estas reglas.
+**Antes de correrlo, cambia `cambiar.tu.correo@fias.org.ec` por el correo de la cuenta del FIAS
+de quien usa el Generador** (si no se cambia, no queda nadie con acceso). Crea tres cosas:
+
+- `acceso_instrumentos`: quién usa el Generador. Es aparte de `personas` para no tocar los roles
+  del CLM. Para dar o quitar el acceso, se añade o se borra aquí la fila con su correo.
+- `proveedores_registro`: los proveedores del Excel con su cédula o RUC. Los copia el robot cada
+  mañana; los lee **solo** quien está en `acceso_instrumentos`. Ni las ACs ni la UO.
+- `instrumentos`: la biblioteca del Generador (plantillas con su Word, cláusulas, variables,
+  contrapartes, historial). Cada persona ve y cambia solo lo suyo.
+
+Y quien está en `acceso_instrumentos` lee todos los contratos, como cuando abría el archivo con la
+frase. Con esto el secreto `PROVEEDORES_KEY` ya no se usa: se puede borrar de GitHub.
+
 ## Bienes: `09_bienes.sql`
 
 Las tablas de la plataforma de bienes (`bienes/`): la copia de la matriz, qué áreas lleva cada

@@ -766,54 +766,40 @@ function validarConPython(b64, nombre){
   }
 
   {
-    seccion('22. Proveedores del Excel maestro: con su propia frase, y solo aquí');
-    // Lo que publica el robot (instrumentos/proveedores_export.json), cifrado como él:
-    // AES-256-GCM con la clave derivada por PBKDF2-SHA256 de la frase de proveedores.
-    const wc = require('crypto').webcrypto;
-    const FRASE = 'frase-de-proveedores', FRASE_AC = 'frase-del-registro';
+    seccion('22. Proveedores del Excel maestro: de la base, solo con la cuenta que tiene acceso');
+    // Lo que copia el robot a proveedores_registro (supabase/11_instrumentos.sql): una fila con la hoja entera.
     const lista = [
       { nombre: 'Ferretería El Roble Cía. Ltda.', identificacion: '1790012345001', representante: 'Rosa Prueba', email: 'roble@ejemplo.ec', direccion: 'Av. 1' },
       { nombre: 'Taller Solo En Excel S.A.', identificacion: '0190012345001' }];
-    const salt = wc.getRandomValues(new Uint8Array(16)), iv = wc.getRandomValues(new Uint8Array(12));
-    const base = await wc.subtle.importKey('raw', new TextEncoder().encode(FRASE), 'PBKDF2', false, ['deriveKey']);
-    const key = await wc.subtle.deriveKey({ name: 'PBKDF2', salt, iterations: 1000, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt']);
-    const ct = new Uint8Array(await wc.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(JSON.stringify(lista))));
-    const b64 = u => Buffer.from(u).toString('base64');
-    const SOBRE = { fap_enc: 1, kdf: 'PBKDF2-SHA256', iter: 1000, salt: b64(salt), iv: b64(iv), ct: b64(ct), generado: new Date().toISOString() };
-
-    const pedidas = [];
     const { JSDOM, VirtualConsole } = require('jsdom');
-    const errs = []; const vc = new VirtualConsole(); vc.on('jsdomError', e => errs.push(e.message));
-    const dom = new JSDOM(HTML, { url: 'http://localhost/instrumentos/index.html', runScripts: 'dangerously', pretendToBeVisual: true, virtualConsole: vc,
-      beforeParse(w){
-        w.fetch = (url) => { pedidas.push(String(url));
-          return /proveedores_export\.json$/.test(url) ? Promise.resolve({ ok: true, status: 200, json: async () => JSON.parse(JSON.stringify(SOBRE)) }) : Promise.reject(new Error('sin red')); };
-        w.alert = () => {}; w.confirm = () => true;
-        if(!w.crypto.subtle) Object.defineProperty(w, 'crypto', { value: wc, configurable: true });
-        w.addEventListener('error', e => errs.push(e.message));
-      } });
-    const w = dom.window, E = s => w.eval(s);
-    for(let i = 0; i < 50 && !E('plantillas.length'); i++) await espera(100);
-    for(let i = 0; i < 50 && E('provEstado') === 'cargando'; i++) await espera(100);
-    ok(pedidas.some(u => /^\.\/proveedores_export\.json$|instrumentos\/proveedores_export\.json$/.test(u)), 'al arrancar pide los proveedores publicados', pedidas.join(' | '));
-    ok(E('provEstado') === 'protegido' && E('provExcel.length') === 0, 'sin frase quedan cerrados: no hay nada descifrado', E('provEstado'));
+    async function abrirProv(modo){   // 'con' | 'sinacceso' | 'sinsesion'
+      const errs = [], tablas = [], pedidas = [], oauth = [];
+      const vc = new VirtualConsole(); vc.on('jsdomError', e => errs.push(e.message));
+      const dom = new JSDOM(HTML, { url: 'http://localhost/instrumentos/index.html', runScripts: 'dangerously', pretendToBeVisual: true, virtualConsole: vc,
+        beforeParse(w){
+          w.localStorage.setItem('fap_gen_clave_proveedores', 'la-frase-de-antes');
+          w.fetch = (url) => { pedidas.push(String(url)); return Promise.reject(new Error('sin red')); };
+          w.alert = () => {}; w.confirm = () => true;
+          w.addEventListener('error', e => errs.push(e.message));
+          w.supabase = { createClient: () => ({
+            auth: { getSession: async () => ({ data:{ session: modo === 'sinsesion' ? null : { user:{ email:'legal@fias.org.ec' } } } }),
+                    signInWithOAuth: async o => { oauth.push(o); return { error:null }; } },
+            from: t => { tablas.push(t); const q = { select: () => q, eq: () => q,
+              maybeSingle: async () => ({ data: t === 'proveedores_registro' && modo === 'con' ? { generado: new Date().toISOString(), filas: JSON.parse(JSON.stringify(lista)) } : null, error: null }),
+              then: (ok, mal) => Promise.resolve({ data: [], error: null }).then(ok, mal) }; return q; } }) };
+        } });
+      const w = dom.window;
+      for(let i = 0; i < 50 && !w.eval('plantillas.length'); i++) await espera(100);
+      for(let i = 0; i < 50 && w.eval('provEstado') === 'cargando'; i++) await espera(100);
+      return { w, E: x => w.eval(x), errs, tablas, pedidas, oauth };
+    }
+    const c = await abrirProv('con'); const w = c.w, E = c.E;
+    ok(c.tablas.includes('proveedores_registro') && E('provEstado') === 'ok' && E('provExcel.length') === 2, 'con sesión y acceso, los proveedores salen de la base, sin frase', E('provEstado'));
+    ok(!c.pedidas.some(u => /proveedores/.test(u)), 'ya no se pide ningún archivo de proveedores', c.pedidas.join(' | '));
+    ok(E(`localStorage.getItem('fap_gen_clave_proveedores')`) === null, 'la frase de antes no se queda guardada en el navegador');
+    ok(!Object.keys(w.localStorage).some(k => /1790012345001/.test(w.localStorage.getItem(k) || '')), 'y nada de lo leído se guarda en el navegador');
     w.eval(`contrapartes = [{ nombre:'FERRETERIA EL ROBLE CIA LTDA', identificacion:'', representante:'', email:'yo@ejemplo.ec', direccion:'' }]; tabActual = 'contrapartes'`);
     w.renderTabs(); w.renderContenido();
-    ok(/desbloquearProveedores/.test(w.document.getElementById('contenido').innerHTML), 'la pestaña Contrapartes ofrece abrirlos');
-
-    // La frase del registro no sirve; la de proveedores, sí
-    const responder = frase => { setTimeout(() => { const i = w.document.querySelector('#modal input[type="password"], #modal input'); i.value = frase; i.dispatchEvent(new w.Event('input', { bubbles: true }));
-      const b = Array.from(w.document.querySelectorAll('#modal .m-pie .btn')).pop(); b.click(); }, 30); };
-    const prom = w.desbloquearProveedores();
-    responder(FRASE_AC);
-    await espera(400);
-    ok(E('provEstado') === 'protegido' && /Frase incorrecta/.test(w.document.getElementById('modal').textContent), 'la frase del registro, la de las ACs, no los abre');
-    responder(FRASE);
-    const abrio = await prom;
-    ok(abrio && E('provEstado') === 'ok' && E('provExcel.length') === 2, 'con la frase de proveedores se abren', E('provEstado'));
-    ok(E(`localStorage.getItem('fap_gen_clave_proveedores')`) === FRASE && E(`localStorage.getItem('fap_data_key')`) !== FRASE,
-      'la frase queda guardada aparte de la del registro');
-    ok(!Object.keys(w.localStorage).some(k => /1790012345001/.test(w.localStorage.getItem(k) || '')), 'y nada descifrado se guarda en el navegador');
 
     const vista = E('contrapartesVista()');
     ok(vista.length === 2 && vista[0].x.identificacion === '1790012345001' && vista[0].x.email === 'yo@ejemplo.ec' && vista[0].delExcel.join() === 'identificacion,representante,direccion',
@@ -821,8 +807,8 @@ function validarConPython(b64, nombre){
     ok(vista[1].i === -1 && vista[1].x.nombre === 'Taller Solo En Excel S.A.', 'y el proveedor que solo está en el Excel aparece igual', JSON.stringify(vista[1]));
     w.renderContenido();
     const txt = w.document.getElementById('contenido').textContent;
-    ok(/2 proveedores del Excel maestro/.test(txt) && /Excel maestro/.test(txt) && /las ACs no los ven/.test(txt), 'la pestaña dice cuántos hay y de dónde viene cada uno');
-    ok(E('contrapartes.length') === 1, 'abrirlos no copia nada a las contrapartes guardadas');
+    ok(/2 proveedores del Excel maestro/.test(txt) && /las ACs no los ven/.test(txt), 'la pestaña dice cuántos hay y de dónde viene cada uno');
+    ok(E('contrapartes.length') === 1, 'leerlos no copia nada a las contrapartes guardadas');
 
     // Editar uno del Excel guarda una copia que manda
     w.editarContraparte(-1, 1);
@@ -840,14 +826,16 @@ function validarConPython(b64, nombre){
     w.abrirPickerContraparte();
     ok(w.document.querySelectorAll('#pc-lista .reg-fila').length === 2, '«Usar contraparte guardada» también los lista');
 
-    // Sin archivo publicado (falta el secreto) no es un error
-    const a2 = abrir(); const w2 = a2.w;
-    w2.fetch = (url) => Promise.resolve({ ok: false, status: 404, json: async () => ({}) });
-    for(let i = 0; i < 50 && !w2.eval('plantillas.length'); i++) await espera(100);
-    await w2.cargarProveedores();
-    w2.eval(`tabActual = 'contrapartes'`); w2.renderTabs(); w2.renderContenido();
-    ok(w2.eval('provEstado') === 'sin' && !/prov-estado/.test(w2.document.getElementById('contenido').innerHTML) && /abrirContrapartesExcel/.test(w2.document.getElementById('contenido').innerHTML),
-      'sin archivo publicado no hay aviso de error, y queda «Traer datos del Excel maestro»', w2.eval('provEstado'));
+    // Sin sesión se ofrece entrar; con una cuenta sin acceso se dice dónde se da, y queda el camino a mano.
+    const ss = await abrirProv('sinsesion');
+    ss.w.eval(`tabActual = 'contrapartes'`); ss.w.renderTabs(); ss.w.renderContenido();
+    ok(ss.E('provEstado') === 'entrar' && /entrarMicrosoft/.test(ss.w.document.getElementById('contenido').innerHTML), 'sin sesión, la pestaña ofrece entrar con Microsoft');
+    const sa = await abrirProv('sinacceso');
+    sa.w.eval(`tabActual = 'contrapartes'`); sa.w.renderTabs(); sa.w.renderContenido();
+    const htmlSa = sa.w.document.getElementById('contenido').innerHTML;
+    ok(sa.E('provEstado') === 'sin' && /acceso_instrumentos/.test(htmlSa) && /abrirContrapartesExcel/.test(htmlSa),
+      'una cuenta sin acceso no ve nada, se le dice dónde se da, y queda «Traer datos del Excel maestro»', sa.E('provEstado'));
+    const errs = [...c.errs, ...ss.errs, ...sa.errs];
     const sw = fs.readFileSync(path.join(RAIZ, 'instrumentos', 'sw.js'), 'utf8');
     ok(/proveedores\)?_export|\(contratos\|proveedores\)_export/.test(sw), 'el service worker no guarda el archivo de proveedores en su caché');
     ok(!errs.length, 'sin errores de JavaScript', errs.join(' | '));
@@ -1021,6 +1009,127 @@ function validarConPython(b64, nombre){
     for(let i = 0; i < 50 && !dom2.window.eval('plantillas.length'); i++) await espera(100);
     ok(dom2.window.eval('concordancias.length') === n - 1 && !dom2.window.eval(`concordancias.some(g => g.nombre === 'objetoNumero')`), 'al abrir otra vez no se duplica, y lo que se borró no vuelve', dom2.window.eval('concordancias.length'));
     ok(!a.errores.length, 'sin errores de JavaScript', a.errores.join(' | '));
+  }
+
+  {
+    seccion('26. El formulario: la concordancia en un toque, y la ayuda que no repite el rótulo');
+    const a = abrir();
+    for(let i = 0; i < 50 && !a.w.eval('plantillas.length'); i++) await espera(100);
+    await espera(300);
+    const w = a.w, E = s => w.eval(s);
+    ok(E(`repiteRotulo('Nombre del área protegida', 'Área protegida')`) && E(`repiteRotulo('Número del contrato', 'N.º de contrato')`), 'la ayuda que solo repite el rótulo no se muestra');
+    ok(!E(`repiteRotulo('Fecha de suscripción del acta de terminación', 'Fecha del acta')`), 'la que añade algo, sí');
+
+    const grupo = E(`(concordancias.find(g => g.tags && g.tags.elLaContratista) || {}).nombre`);
+    E(`plantillas.unshift({ id:'pconc', nombre:'Prueba concordancia', categoria:'Contratos', tipo:'html', actualizado:hoy(), cuerpo:'<p>{{elLaContratista}} firma.</p>' })`);
+    w.seleccionar('pconc');
+    const radios = [...w.document.querySelectorAll(`#conc_${grupo} input[type=radio]`)];
+    ok(radios.length === E(`concordancias.find(g => g.nombre === '${grupo}').opciones.length`) && radios.filter(r => r.checked).length === 1, 'cada opción es un botón, y hay una sola marcada', radios.length);
+    radios[1].click();
+    ok(E('datosForm.elLaContratista') === E(`concordancias.find(g => g.nombre === '${grupo}').tags.elLaContratista[1]`), 'un toque cambia la palabra del documento', E('datosForm.elLaContratista'));
+    ok(!a.errores.length, 'sin errores de JavaScript', a.errores.join(' | '));
+  }
+
+  {
+    seccion('27. La biblioteca en la base: se guarda, se abre en otra computadora y no se pierde nada');
+    // Una base de mentira con lo justo de supabase-js. Como jsonb, devuelve las claves en otro orden.
+    const revolver = v => Array.isArray(v) ? v.map(revolver) : v && typeof v === 'object' ? Object.keys(v).reverse().reduce((o, k) => (o[k] = revolver(v[k]), o), {}) : v;
+    const filas = new Map(), llamadas = [];
+    const cliente = correo => ({
+      auth: { getSession: async () => ({ data:{ session: { user:{ email: correo } } } }), signInWithOAuth: async () => ({ error:null }) },
+      from: t => ({ _t: t, _op: 'select', _in: null,
+        select(){ return this; }, eq(){ return this; }, in(k, v){ this._in = v; return this; }, delete(){ this._op = 'delete'; return this; },
+        maybeSingle: async () => ({ data: null, error: null }),
+        upsert: async x => { llamadas.push('upsert ' + x.clave); filas.set(x.clave, { clave: x.clave, huella: x.huella, datos: revolver(JSON.parse(JSON.stringify(x.datos))) }); return { error: null }; },
+        then(ok, mal){
+          let r = { data: [], error: null };
+          if(this._t === 'instrumentos' && this._op === 'delete'){ this._in.forEach(k => filas.delete(k)); llamadas.push('delete ' + this._in.join()); }
+          else if(this._t === 'instrumentos') r.data = JSON.parse(JSON.stringify([...filas.values()].filter(f => !this._in || this._in.includes(f.clave))));
+          return Promise.resolve(r).then(ok, mal);
+        } }) });
+    const { JSDOM, VirtualConsole } = require('jsdom');
+    async function abrirEn(ls){
+      const errs = []; const vc = new VirtualConsole(); vc.on('jsdomError', e => errs.push(e.message));
+      const dom = new JSDOM(HTML, { url: 'http://localhost/instrumentos/index.html', runScripts: 'dangerously', pretendToBeVisual: true, virtualConsole: vc,
+        beforeParse(w){
+          Object.entries(ls || {}).forEach(([k, v]) => w.localStorage.setItem(k, v));
+          w.fetch = () => Promise.reject(new Error('sin red')); w.alert = () => {}; w.confirm = () => true;
+          w.addEventListener('error', e => errs.push(e.message));
+          w.supabase = { createClient: () => cliente('legal@fias.org.ec') };
+        } });
+      const w = dom.window;
+      for(let i = 0; i < 80 && !['ok', 'local', 'error'].includes(w.eval('NUBE.estado')); i++) await espera(50);
+      return { w, E: x => w.eval(x), errs };
+    }
+    const guardado = w => { const o = {}; for(let i = 0; i < w.localStorage.length; i++){ const k = w.localStorage.key(i); o[k] = w.localStorage.getItem(k); } return o; };
+    const listo = async w => { for(let i = 0; i < 60 && (w.eval('NUBE.ocupado') || w.eval('NUBE.t && !NUBE.ocupado && NUBE.estado !== "ok"')); i++) await espera(50); await espera(900); };
+
+    // Computadora A: la base está vacía, sube todo.
+    const A = await abrirEn();
+    const nA = A.E('plantillas.length');
+    ok(A.E('NUBE.estado') === 'ok' && [...filas.keys()].filter(k => k.startsWith('pl:')).length === nA, 'la primera vez sube cada plantilla a su fila', [...filas.keys()].join());
+    ok(['carpetas', 'clausulas', 'variables', 'concordancias', 'contrapartes', 'historial', 'config'].every(k => filas.has(k)), 'y cada lista a la suya');
+    ok(/en la nube/.test(A.w.document.getElementById('chip-nube').textContent), 'el chip dice que la biblioteca está en la nube');
+    llamadas.length = 0;
+    A.w.eval(`plantillas[0].nombre = 'Acta cambiada en A'; guardar()`);
+    await listo(A.w);
+    ok(llamadas.join() === 'upsert pl:' + A.E('plantillas[0].id'), 'un cambio sube solo esa fila', llamadas.join());
+    llamadas.length = 0;
+    A.w.eval('guardar()'); await listo(A.w);
+    ok(!llamadas.length, 'y guardar sin cambios no sube nada, aunque la base devuelva las claves en otro orden', llamadas.join());
+    const lsA = guardado(A.w);
+
+    // Computadora B, recién instalada: toma la biblioteca de la base sin preguntar.
+    const B = await abrirEn();
+    ok(B.E('NUBE.estado') === 'ok' && B.E('plantillas.length') === nA && B.E(`plantillas.some(p => p.nombre === 'Acta cambiada en A')`), 'otra computadora abre la misma biblioteca', B.E('plantillas.length'));
+    ok(B.E(`plantillas.every(p => p.id && !p.nombre.includes('copia de la nube'))`), 'sin duplicar nada');
+    B.w.eval(`contrapartes.push({ nombre:'Proveedor de B', identificacion:'', representante:'', email:'', direccion:'' }); plantillas[1].nombre = 'Cambiada en B'; guardar()`);
+    await listo(B.w);
+
+    // A vuelve a abrir: trae lo de B.
+    const A2 = await abrirEn(lsA);
+    ok(A2.E(`contrapartes.some(c => c.nombre === 'Proveedor de B')`) && A2.E(`plantillas.some(p => p.nombre === 'Cambiada en B')`), 'al volver, A trae lo que se hizo en B');
+    ok(A2.E(`plantillas.filter(p => /copia de la nube/.test(p.nombre)).length`) === 0, 'sin conflicto donde no lo hay');
+
+    // Las dos cambian la misma plantilla sin verse: no se pierde ninguna versión.
+    const lsA2 = guardado(A2.w);
+    const id = A2.E('plantillas[2].id');
+    A2.w.eval(`plantillas[2].nombre = 'Versión de A'; guardar()`); await listo(A2.w);
+    const lsB = guardado(B.w);
+    const B2 = await abrirEn(lsB);
+    ok(B2.E(`plantillas.find(p => p.id === '${id}').nombre`) === 'Versión de A', 'B trae la versión de A', B2.E(`plantillas.find(p => p.id === '${id}').nombre`));
+    const lsB2 = guardado(B2.w);
+    filas.get('pl:' + id).datos.nombre = 'Versión de B'; filas.get('pl:' + id).huella = 'otra';   // B la cambió en la base
+    const A3 = await abrirEn(Object.assign({}, lsA2, { fap_gen_plantillas_v2: JSON.stringify(JSON.parse(lsA2.fap_gen_plantillas_v2).map(p => p.id === id ? { ...p, nombre:'Versión de A sin subir' } : p)) }));
+    ok(A3.E(`plantillas.find(p => p.id === '${id}').nombre`) === 'Versión de A sin subir' && A3.E(`plantillas.some(p => p.nombre === 'Versión de B (copia de la nube)')`),
+      'si cambiaron las dos, se queda la de aquí y la de la nube entra como copia', A3.E(`plantillas.map(p => p.nombre).join(' | ')`));
+
+    // Borrar aquí borra en la base.
+    await listo(A3.w); llamadas.length = 0;
+    const quitar = A3.E('plantillas[3].id');
+    A3.w.eval(`plantillas = plantillas.filter(p => p.id !== '${quitar}'); guardar()`); await listo(A3.w);
+    ok(!filas.has('pl:' + quitar) && llamadas.includes('delete pl:' + quitar), 'una plantilla quitada se borra de la base', llamadas.join());
+
+    // Un navegador con trabajo propio que nunca se sincronizó: se pregunta, y «Seguir solo aquí» no toca nada.
+    const ls0 = guardado(new JSDOM('', { url: 'http://localhost/' }).window);
+    const errs0 = []; const vc0 = new VirtualConsole(); vc0.on('jsdomError', e => errs0.push(e.message));
+    const dom0 = new JSDOM(HTML, { url: 'http://localhost/instrumentos/index.html', runScripts: 'dangerously', pretendToBeVisual: true, virtualConsole: vc0,
+      beforeParse(w){ Object.entries(ls0).forEach(([k, v]) => w.localStorage.setItem(k, v));
+        w.fetch = () => Promise.reject(new Error('sin red')); w.alert = () => {}; w.confirm = () => true;
+        w.supabase = { createClient: () => ({ auth: { getSession: async () => ({ data:{ session: null } }) }, from: () => cliente('x').from('x') }) }; } });
+    const C = dom0.window;
+    for(let i = 0; i < 60 && C.eval('NUBE.estado') === ''; i++) await espera(50);
+    ok(C.eval('NUBE.estado') === 'entrar' && /solo aquí/.test(C.document.getElementById('chip-nube').textContent), 'sin sesión, el chip dice que la biblioteca está solo en este navegador');
+    C.eval(`historial.unshift({ fecha:'2026-12-01T10:00:00Z', plantilla:'x', archivo:'propio.docx', datos:{} }); guardar()`);
+    C.supabase = { createClient: () => cliente('legal@fias.org.ec') }; C.eval('sbCliente = null');
+    const antes = filas.size; llamadas.length = 0;
+    const p0 = C.eval('nubeIniciar()');
+    for(let i = 0; i < 40 && !C.document.querySelector('#modal .m-pie'); i++) await espera(50);
+    ok(/Tu biblioteca en la nube/.test(C.document.getElementById('modal').textContent), 'con trabajo propio y una biblioteca en la nube, pregunta qué hacer');
+    C.document.querySelector('#modal .m-pie .btn.sec').click();
+    await p0; await espera(900);
+    ok(C.eval('NUBE.estado') === 'local' && !llamadas.length && filas.size === antes && C.eval('historial.length') === 1, '«Seguir solo aquí» no sube ni trae nada', llamadas.join());
+    ok(![...A.errs, ...B.errs, ...A2.errs, ...B2.errs, ...A3.errs, ...errs0].length, 'sin errores de JavaScript', [...A.errs, ...B.errs, ...A2.errs, ...B2.errs, ...A3.errs, ...errs0].join(' | '));
   }
 
   ok(!errores.length, 'ningún error de JavaScript en todo el recorrido', errores.join(' | '));

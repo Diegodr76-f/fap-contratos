@@ -1,6 +1,6 @@
 -- CLM FAP · prueba de las reglas de acceso, con personas INVENTADAS
 --
--- Se pega entero en Supabase → SQL Editor → Run, después de 01, 06, 07, 08 y 09.
+-- Se pega entero en Supabase → SQL Editor → Run, después de 01, 06, 07, 08, 09 y 11.
 -- Crea dos administradoras y una de la unidad operativa de mentira, intenta lo que no
 -- deben poder hacer, y al final lo DESHACE TODO (rollback): no deja ni una fila.
 -- Si una regla falla, se detiene con un error que dice cuál. Si llega al final, muestra
@@ -38,6 +38,14 @@ insert into public.bienes (clave, codigo, sigla, hoja, datos, corrida) values
 -- DDD es el área del contrato de Rosa: la ve por su contrato, como en el CLM, sin ac_areas.
 insert into public.area_siglas (nombre, sigla) values ('Área B', 'DDD');
 insert into public.bienes_nuevos (correo, sigla, datos) values ('rosa.prueba@ejemplo.invalid', 'CCC', '{"de":"Rosa"}');
+
+-- Generador de Instrumentos: Lidia lo usa (no es de la UO ni AC); nadie más.
+insert into public.acceso_instrumentos (email, nombre) values ('lidia.prueba@ejemplo.invalid', 'Lidia de prueba');
+insert into public.proveedores_registro (id, generado, filas) values (1, now(), '[{"nombre":"Proveedor 1","identificacion":"1790000000001"}]')
+  on conflict (id) do update set filas = excluded.filas;
+insert into public.instrumentos (dueno, clave, datos) values
+  ('lidia.prueba@ejemplo.invalid', 'pl:p1', '{"de":"Lidia"}'),
+  ('ana.prueba@ejemplo.invalid',   'pl:p1', '{"de":"Ana"}');
 
 create or replace function pg_temp.como(correo text, rol text) returns void language plpgsql as $$
 begin
@@ -215,9 +223,9 @@ begin
   begin perform count(*) from public.bienes; falla := false; exception when insufficient_privilege then falla := true; end;
   perform pg_temp.esperar('sin sesión no lee los bienes', falla);
   perform pg_temp.como('ana.prueba@ejemplo.invalid', 'authenticated');
-  select count(*) into n from public.bienes where codigo like '02-___-001-EC';
+  select count(*) into n from public.bienes where corrida = 'r';
   perform pg_temp.esperar('Ana ve los bienes de sus DOS áreas', n = 2);
-  select count(*) into n from public.bienes where sigla = 'CCC';
+  select count(*) into n from public.bienes where corrida = 'r' and sigla = 'CCC';
   perform pg_temp.esperar('Ana NO ve los bienes del área de Rosa', n = 0);
   begin update public.bienes set hoja = 'x' where sigla = 'AAA'; falla := false; exception when insufficient_privilege then falla := true; end;
   perform pg_temp.esperar('Ana no cambia la copia de la matriz', falla);
@@ -240,11 +248,11 @@ begin
   update public.bienes_nuevos set estado = 'revisado';
   get diagnostics n = row_count;
   perform pg_temp.esperar('Ana no se revisa a sí misma', n = 0);
-  select count(*) into n from public.bienes where sigla = 'DDD';
+  select count(*) into n from public.bienes where corrida = 'r' and sigla = 'DDD';
   perform pg_temp.esperar('Ana no ve el área del contrato de Rosa', n = 0);
 
   perform pg_temp.como('rosa.prueba@ejemplo.invalid', 'authenticated');
-  select count(*) into n from public.bienes where sigla = 'DDD';
+  select count(*) into n from public.bienes where corrida = 'r' and sigla = 'DDD';
   perform pg_temp.esperar('Rosa ve los bienes del área de su contrato, sin asignársela', n = 1);
   insert into public.bienes_nuevos (correo, sigla, datos) values ('rosa.prueba@ejemplo.invalid', 'DDD', '{"de":"Rosa"}');
   perform pg_temp.esperar('y registra en ella', true);
@@ -252,7 +260,7 @@ begin
   perform pg_temp.esperar('sus áreas son la asignada y la de su contrato', n = 2);
 
   perform pg_temp.como('uo.prueba@ejemplo.invalid', 'authenticated');
-  select count(*) into n from public.bienes where codigo like '02-___-001-EC';
+  select count(*) into n from public.bienes where corrida = 'r';
   perform pg_temp.esperar('la UO ve los bienes de todas las áreas', n = 4);
   update public.bienes_nuevos set estado = 'corregir', nota = 'Falta la serie' where correo = 'ana.prueba@ejemplo.invalid';
   select count(*) into n from public.bienes_nuevos where revisado_por = 'uo.prueba@ejemplo.invalid' and revisado_en is not null;
@@ -262,6 +270,44 @@ begin
   perform pg_temp.esperar('ni la UO cambia lo que la AC registró', falla);
   insert into public.ac_areas (correo, sigla) values ('rosa.prueba@ejemplo.invalid', 'AAA');
   perform pg_temp.esperar('la UO asigna áreas', true);
+
+  -- ---- Generador de Instrumentos (11_instrumentos.sql): los proveedores con su RUC, solo quien lo usa
+  perform pg_temp.como(null, 'anon');
+  begin perform count(*) from public.proveedores_registro; falla := false; exception when insufficient_privilege then falla := true; end;
+  perform pg_temp.esperar('sin sesión no lee los proveedores', falla);
+  begin perform count(*) from public.instrumentos; falla := false; exception when insufficient_privilege then falla := true; end;
+  perform pg_temp.esperar('ni la biblioteca del Generador', falla);
+  perform pg_temp.como('ana.prueba@ejemplo.invalid', 'authenticated');
+  select count(*) into n from public.proveedores_registro;
+  perform pg_temp.esperar('una AC no lee los proveedores con su RUC', n = 0);
+  perform pg_temp.como('uo.prueba@ejemplo.invalid', 'authenticated');
+  select count(*) into n from public.proveedores_registro;
+  perform pg_temp.esperar('la UO tampoco, por ser UO', n = 0);
+  select count(*) into n from public.acceso_instrumentos;
+  perform pg_temp.esperar('ni ve quién usa el Generador', n = 0);
+  select count(*) into n from public.instrumentos where dueno like '%.prueba@ejemplo.invalid';
+  perform pg_temp.esperar('ni lee la biblioteca de otra persona', n = 0);
+  perform pg_temp.como('lidia.prueba@ejemplo.invalid', 'authenticated');
+  select count(*) into n from public.proveedores_registro;
+  perform pg_temp.esperar('quien usa el Generador lee los proveedores', n = 1);
+  begin update public.proveedores_registro set filas = '[]'; falla := false; exception when insufficient_privilege then falla := true; end;
+  perform pg_temp.esperar('pero no los cambia: los escribe el robot', falla);
+  select count(*) into n from public.contratos where nro in ('FIAS-FAP-2027-901','FIAS-FAP-2027-902');
+  perform pg_temp.esperar('y lee todos los contratos (el de Ana y el de Rosa), como con el archivo y la frase', n = 2);
+  begin insert into public.acceso_instrumentos (email) values ('intrusa@x'); falla := false; exception when insufficient_privilege then falla := true; end;
+  perform pg_temp.esperar('nadie se da acceso a sí misma desde el Generador', falla);
+  select count(*) into n from public.instrumentos where dueno like '%.prueba@ejemplo.invalid';
+  perform pg_temp.esperar('cada una ve solo su biblioteca', n = 1);
+  insert into public.instrumentos (dueno, clave, datos) values ('lidia.prueba@ejemplo.invalid', 'clausulas', '[]'::jsonb);
+  update public.instrumentos set datos = '{"de":"Lidia","editado":true}' where clave = 'pl:p1';
+  get diagnostics n = row_count;
+  perform pg_temp.esperar('guarda y cambia lo suyo, y solo lo suyo', n = 1);
+  begin insert into public.instrumentos (dueno, clave, datos) values ('ana.prueba@ejemplo.invalid', 'pl:p2', '{}'::jsonb); falla := false;
+  exception when insufficient_privilege then falla := true; end;
+  perform pg_temp.esperar('no escribe en la biblioteca de otra', falla);
+  delete from public.instrumentos where dueno = 'ana.prueba@ejemplo.invalid';
+  get diagnostics n = row_count;
+  perform pg_temp.esperar('ni la borra', n = 0);
 
   raise notice '=========== TODAS LAS REGLAS FUNCIONAN ===========';
 end

@@ -9,9 +9,9 @@ los sirve en local, corre el robot como lo corre el workflow y descifra lo que
 publica. Lo que importa de la hoja opcional «Registro de Calificaciones»: SIN
 ella se publica exactamente lo que se publicaba antes, y CON ella no se adivina
 nada. Y que la hoja «Proveedores», con el RUC de cada proveedor, solo se lee si
-existe su propia frase (PROVEEDORES_KEY), se publica aparte y cifrada con ella, y
-la frase del registro —la que tienen las ACs— no la abre: el RUC es información
-privada (el de una persona natural es su cédula) y solo lo usa el Generador.
+existen los secretos de Supabase y va SOLO a la base (proveedores_registro), nunca a un
+archivo del repositorio, que es público: el RUC es información privada (el de una
+persona natural es su cédula) y solo lo usa el Generador.
 
 Uso (necesita lo mismo que el workflow que corre el robot):
     pip install openpyxl requests cryptography
@@ -33,7 +33,6 @@ except ImportError as e:
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ROBOT = os.path.join(RAIZ, "scripts", "actualizar_datos.py")
 CLAVE = "frase-de-prueba"
-CLAVE_PROV = "otra-frase-solo-del-generador"
 
 fallos = pruebas = 0
 def ok(cond, msg, extra=None):
@@ -124,10 +123,9 @@ class SupabaseFalso(http.server.BaseHTTPRequestHandler):
 
 ULTIMA = {}   # lo que dejó la última corrida que no cabe en la tupla: la ruta de los proveedores
 
-def correr(wb, tmp, frase_prov=None, supa=None):
+def correr(wb, tmp, supa=None):
     """Corre el robot contra ese Excel. Devuelve (salida, contratos, registro o None).
-    Con frase_prov, como si existiera el secreto PROVEEDORES_KEY. Con supa=(url, llave),
-    como si existieran los secretos de Supabase."""
+    Con supa=(url, llave), como si existieran los secretos de Supabase."""
     servir = os.path.join(tmp, "servir"); trabajo = os.path.join(tmp, "trabajo")
     for d in (servir, trabajo):
         shutil.rmtree(d, ignore_errors=True); os.makedirs(d)
@@ -148,8 +146,6 @@ def correr(wb, tmp, frase_prov=None, supa=None):
         env["RUNNER_TEMP"] = trabajo
         if supa:
             env["SUPABASE_URL"], env["SUPABASE_SECRET_KEY"] = supa
-        if frase_prov is not None:
-            env["PROVEEDORES_KEY"] = frase_prov
         p = subprocess.run([sys.executable, ROBOT], cwd=trabajo, env=env, capture_output=True, text=True, timeout=120)
     finally:
         srv.shutdown()
@@ -159,6 +155,7 @@ def correr(wb, tmp, frase_prov=None, supa=None):
         return salida, None, None
     contratos, _ = descifrar(os.path.join(trabajo, "crm", "contratos_export.json"))
     ULTIMA["proveedores"] = os.path.join(trabajo, "instrumentos", "proveedores_export.json")
+    ULTIMA["trabajo"] = trabajo
     ULTIMA["marca_supabase"] = os.path.exists(os.path.join(trabajo, "supabase_fallo"))
     reg = os.path.join(trabajo, "crm", "calificaciones_export.json")
     return salida, contratos, (descifrar(reg)[0] if os.path.exists(reg) else None)
@@ -177,18 +174,18 @@ try:
        "tampoco hay resumen de las hojas que no están")
 
     # ------------------------------------------------------------ 2
-    seccion("2 · Sin la frase de proveedores, la hoja «Proveedores» ni se lee")
+    seccion("2 · Sin los secretos de Supabase, la hoja «Proveedores» ni se lee")
     ver = datetime.datetime(2026, 10, 26)
     hoja = [["Servitec S.A.", 1792212502001, "Venta al por mayor", ver, "Activo", 2],
             ["RIVERJARDÍN CÍA. LTDA.", "0992123456001", "Combustibles", ver, None, 2]]
     salida, con, reg = correr(libro(proveedores=hoja, ruc_2026={1: "1792212502001"}), tmp)
     ok(con == base, "con la hoja «Proveedores» y una columna RUC en «2026» se publica exactamente lo mismo que sin ellas")
     ok(reg is None and not os.path.exists(ULTIMA["proveedores"]), "y no aparece ningún archivo nuevo")
-    ok("1792212502001" not in salida and "0992123456001" not in salida and "Proveedores:" not in salida,
+    ok("1792212502001" not in salida and "0992123456001" not in salida and "proveedores" not in salida.lower(),
        "ni el registro del robot menciona un RUC, ni a los proveedores")
 
     # ------------------------------------------------------------ 3
-    seccion("3 · Con su propia frase: un archivo aparte, solo para el Generador de Instrumentos")
+    seccion("3 · Con Supabase: los proveedores van solo a la base, nunca a un archivo")
     hoja = [["Servitec S.A.", 1792212502001, "Rosa Prueba", "servitec@ejemplo.ec", "Av. Amazonas N1-23", "Venta"],
             ["RIVERJARDÍN CÍA. LTDA.", "992123456001", None, None, None, "Combustibles"],     # Excel le quitó el cero
             ["Lucila Eloina Valverde Guevara", 102030405, None, "lucila@ejemplo.ec", None, ""],   # cédula sin el cero
@@ -196,62 +193,72 @@ try:
             [None, "1700000000001", None, None, None, ""],                                    # sin nombre: no es un proveedor
             ["Servitec S.A.", "1799999999001", None, None, None, ""]]                        # otro RUC para el mismo nombre
     enc = ["Razón social", "RUC / CI", "Representante legal", "Correo electrónico", "Dirección", "Actividad económica"]
-    salida, con, _ = correr(libro(proveedores=hoja, encabezado_prov=enc, ruc_2026={4: 1712345678001.0}), tmp, CLAVE_PROV)
-    ok(con == base, "los contratos publicados no cambian ni un byte: el RUC nunca va al registro de las ACs")
-    ruta = ULTIMA["proveedores"]
-    ok(os.path.exists(ruta), "aparece instrumentos/proveedores_export.json")
+    sbp = http.server.ThreadingHTTPServer(("127.0.0.1", 0), SupabaseFalso)
+    threading.Thread(target=sbp.serve_forever, daemon=True).start()
+    urlp = f"http://127.0.0.1:{sbp.server_address[1]}"
     try:
-        descifrar(ruta, CLAVE); abre_con_la_de_las_ac = True
-    except Exception:
-        abre_con_la_de_las_ac = False
-    ok(not abre_con_la_de_las_ac, "y la frase del registro, la que tienen las ACs, NO lo abre")
-    prov, sobre_p = descifrar(ruta, CLAVE_PROV)
-    with open(ruta, encoding="utf-8") as f:
-        crudo = f.read()
-    ok("1792212502001" not in crudo and "Servitec" not in crudo, "en el archivo no hay nada en claro")
-    ok(__import__("re").fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ", sobre_p.get("generado", "")) is not None,
-       "lleva la hora en que se leyó el Excel, fuera del cifrado, para decir «actualizado hoy»")
-    por = {p["nombre"]: p for p in prov}
-    ok(all(set(p) <= {"nombre", "identificacion", "representante", "email", "direccion"} for p in prov),
-       "solo publica lo que usa una contraparte: nombre, cédula o RUC, representante, correo y dirección",
-       sorted(set().union(*[set(p) for p in prov])))
-    ok(por.get("Servitec S.A.") == {"nombre": "Servitec S.A.", "identificacion": "1792212502001", "representante": "Rosa Prueba",
-                                     "email": "servitec@ejemplo.ec", "direccion": "Av. Amazonas N1-23"},
-       "las columnas se encuentran por su rótulo («Razón social», «RUC / CI»…), y un RUC numérico sale como texto", por.get("Servitec S.A."))
-    ok(por.get("RIVERJARDÍN CÍA. LTDA.", {}).get("identificacion") == "0992123456001"
-       and por.get("Lucila Eloina Valverde Guevara", {}).get("identificacion") == "0102030405",
-       "a un RUC de 12 dígitos y a una cédula de 9 se les repone el cero que Excel quita",
-       [por.get("RIVERJARDÍN CÍA. LTDA."), por.get("Lucila Eloina Valverde Guevara")])
-    ok(por.get("RIVERJARDÍN CÍA. LTDA.", {}).get("representante") == "Pedro Prueba" and "Riverjardín Cía. Ltda." not in por,
-       "dos escrituras del mismo nombre son un proveedor, y una completa a la otra")
-    ok(len(prov) == 4 and por.get("Repetido Uno", {}).get("identificacion") == "1712345678001",
-       "la columna RUC de «2026» también cuenta, y una fila sin nombre no", [p["nombre"] for p in prov])
-    ok("Proveedores: 4 publicados, 4 con cédula o RUC" in salida and "dos RUC distintos" in salida,
-       "el robot dice cuántos publicó y avisa del proveedor con dos RUC", salida.strip().splitlines()[-3:])
-    ok(not any(x in salida for x in ("1792212502001", "Servitec", "Lucila", "Rosa Prueba")),
-       "y su registro, que es público, no nombra a ninguno ni muestra un RUC")
+        SupabaseFalso.recibido.clear(); SupabaseFalso.responde = (201, b"")
+        salida, con, _ = correr(libro(proveedores=hoja, encabezado_prov=enc, ruc_2026={4: 1712345678001.0}), tmp, supa=(urlp, "sb_secret_de_prueba"))
+        ok(con == base, "los contratos publicados no cambian ni un byte: el RUC nunca va al registro de las ACs")
+        en_archivos = []
+        for dirpath, _, archivos in os.walk(ULTIMA["trabajo"]):
+            for a in archivos:
+                with open(os.path.join(dirpath, a), encoding="utf-8", errors="ignore") as f:
+                    t = f.read()
+                    if "1792212502001" in t or "Servitec" in t:
+                        en_archivos.append(a)
+        ok(not os.path.exists(ULTIMA["proveedores"]) and not en_archivos,
+           "no se escribe ningún archivo con los proveedores: el repositorio es público", en_archivos)
+        rutas = [x[0] for x in SupabaseFalso.recibido]
+        ok(rutas == ["/rest/v1/contratos?on_conflict=nro", "/rest/v1/proveedores_registro?on_conflict=id"],
+           "van a la base, en su propia tabla, después de los contratos", rutas)
+        cuerpo = SupabaseFalso.recibido[1][2] if len(SupabaseFalso.recibido) > 1 else [{}]
+        ok(len(cuerpo) == 1 and cuerpo[0].get("id") == 1 and __import__("re").fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ", cuerpo[0].get("generado") or "") is not None,
+           "en una sola fila que se reemplaza entera, con la hora en que se leyó el Excel")
+        prov = cuerpo[0].get("filas") or []
+        por = {p["nombre"]: p for p in prov}
+        ok(all(set(p) <= {"nombre", "identificacion", "representante", "email", "direccion"} for p in prov),
+           "solo copia lo que usa una contraparte: nombre, cédula o RUC, representante, correo y dirección",
+           sorted(set().union(*[set(p) for p in prov])) if prov else None)
+        ok(por.get("Servitec S.A.") == {"nombre": "Servitec S.A.", "identificacion": "1792212502001", "representante": "Rosa Prueba",
+                                         "email": "servitec@ejemplo.ec", "direccion": "Av. Amazonas N1-23"},
+           "las columnas se encuentran por su rótulo («Razón social», «RUC / CI»…), y un RUC numérico sale como texto", por.get("Servitec S.A."))
+        ok(por.get("RIVERJARDÍN CÍA. LTDA.", {}).get("identificacion") == "0992123456001"
+           and por.get("Lucila Eloina Valverde Guevara", {}).get("identificacion") == "0102030405",
+           "a un RUC de 12 dígitos y a una cédula de 9 se les repone el cero que Excel quita",
+           [por.get("RIVERJARDÍN CÍA. LTDA."), por.get("Lucila Eloina Valverde Guevara")])
+        ok(por.get("RIVERJARDÍN CÍA. LTDA.", {}).get("representante") == "Pedro Prueba" and "Riverjardín Cía. Ltda." not in por,
+           "dos escrituras del mismo nombre son un proveedor, y una completa a la otra")
+        ok(len(prov) == 4 and por.get("Repetido Uno", {}).get("identificacion") == "1712345678001",
+           "la columna RUC de «2026» también cuenta, y una fila sin nombre no", [p["nombre"] for p in prov])
+        ok("Supabase: 4 proveedores copiados, 4 con cédula o RUC" in salida and "dos RUC distintos" in salida,
+           "el robot dice cuántos copió y avisa del proveedor con dos RUC", salida.strip().splitlines()[-3:])
+        ok(not any(x in salida for x in ("1792212502001", "Servitec", "Lucila", "Rosa Prueba")),
+           "y su registro, que es público, no nombra a ninguno ni muestra un RUC")
 
-    salida, con, _ = correr(libro(proveedores=hoja, encabezado_prov=enc), tmp, CLAVE)
-    ok(not os.path.exists(ULTIMA["proveedores"]) and "igual a DATA_KEY" in salida and con == base,
-       "si alguien pone como frase de proveedores la misma del registro, no se publica, avisando")
-    salida, con, _ = correr(libro(), tmp, CLAVE_PROV)
-    ok(not os.path.exists(ULTIMA["proveedores"]) and "no se publica nada de proveedores" in salida and con == base,
-       "con la frase pero sin hoja ni columna RUC, no se publica nada y el robot no se cae")
-    wb = libro(); p = wb.create_sheet("Proveedores"); p.append(["Proveedor", "Contratos"]); p.append(["Servitec S.A.", 2])
-    salida, con, _ = correr(wb, tmp, CLAVE_PROV)
-    ok(not os.path.exists(ULTIMA["proveedores"]) and "no se lee" in salida and con == base,
-       "una hoja «Proveedores» sin columna de RUC o cédula no se lee, avisando")
+        SupabaseFalso.recibido.clear()
+        salida, con, _ = correr(libro(), tmp, supa=(urlp, "sb_secret_de_prueba"))
+        ok([x[0] for x in SupabaseFalso.recibido] == ["/rest/v1/contratos?on_conflict=nro"] and "no se copia nada de proveedores" in salida and con == base,
+           "sin hoja ni columna RUC no se copia nada de proveedores, y el robot no se cae")
+        SupabaseFalso.recibido.clear()
+        wb = libro(); p = wb.create_sheet("Proveedores"); p.append(["Proveedor", "Contratos"]); p.append(["Servitec S.A.", 2])
+        salida, con, _ = correr(wb, tmp, supa=(urlp, "sb_secret_de_prueba"))
+        ok(len(SupabaseFalso.recibido) == 1 and "no se lee" in salida and con == base,
+           "una hoja «Proveedores» sin columna de RUC o cédula no se lee, avisando")
+    finally:
+        sbp.shutdown()
 
-    # Solo el Generador los lee: ninguna otra herramienta del sitio pide ese archivo.
+    # Solo el Generador los lee: ninguna otra herramienta del sitio pide esa tabla (ni el archivo de antes).
     otros = []
     for dirpath, dirs, archivos in os.walk(RAIZ):
-        dirs[:] = [d for d in dirs if d not in (".git", "node_modules", "instrumentos", "scripts", ".github")]
+        dirs[:] = [d for d in dirs if d not in (".git", "node_modules", "instrumentos", "scripts", ".github", "supabase")]
         for a in archivos:
             if a.endswith((".html", ".js")):
                 with open(os.path.join(dirpath, a), encoding="utf-8", errors="ignore") as f:
-                    if "proveedores_export" in f.read():
+                    t = f.read()
+                    if "proveedores_registro" in t or "proveedores_export" in t:
                         otros.append(os.path.relpath(os.path.join(dirpath, a), RAIZ))
-    ok(not otros, "ninguna herramienta fuera de instrumentos/ menciona proveedores_export.json", otros)
+    ok(not otros, "ninguna herramienta fuera de instrumentos/ lee los proveedores", otros)
 
     # ------------------------------------------------------------ 4
     seccion("4 · «Registro de Calificaciones»: un archivo aparte, cifrado igual")

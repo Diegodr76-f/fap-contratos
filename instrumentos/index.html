@@ -27,136 +27,167 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
 @font-face{font-family:'Titillium Web';font-style:normal;font-weight:700;font-display:swap;src:url(./fuentes/titillium-700.woff2) format('woff2')}
 @font-face{font-family:'Titillium Web';font-style:normal;font-weight:900;font-display:swap;src:url(./fuentes/titillium-900.woff2) format('woff2')}
 :root{
+  /* Los mismos tonos del CLM: el azul FIAS marca la acción y la selección; lo demás es gris. */
   --azul:#00249C;
   --azul-osc:#001A70;
-  --azul-claro:#EAEEFA;
-  --borde:#C9D3EE;
-  --fondo:#F4F6FC;
-  --texto:#101A3D;
-  --gris:#5B6580;
+  --azul-claro:#EEF1FB;
+  --azul-sel:#E4E9FA;
+  --borde:#DDE2EC;
+  --linea:#E3E6F0;
+  --fondo:#F4F6FB;
+  --texto:#0B153F;
+  --gris:#5F6576;
+  --gris-meta:#737A8E;
   --ok:#0E7A4E;
   --warn:#B45309;
   --peligro:#B3261E;
+  accent-color:var(--azul);
 }
 *{box-sizing:border-box;margin:0;padding:0}
 /* Los controles no heredan la letra por defecto: sin esto los chips y los iconos salían en Arial. */
 button,input,select,textarea{font-family:inherit}
-*{scrollbar-width:thin;scrollbar-color:#B8C3E3 transparent}
-/* Un solo anillo de foco para quien navega con teclado; en la cabecera azul, blanco. */
+*{scrollbar-width:thin;scrollbar-color:#C5CBD8 transparent}
+/* Un solo anillo de foco para quien navega con teclado. */
 :focus-visible{outline:2px solid var(--azul);outline-offset:2px}
-header :focus-visible{outline-color:#fff}
 .campo input:focus,.campo textarea:focus,.campo select:focus{border-color:var(--azul);outline:2px solid rgba(0,36,156,.18);outline-offset:0}
-::selection{background:#C9D3EE;color:var(--texto)}
-body{font-family:'Titillium Web',sans-serif;background:var(--fondo);color:var(--texto);height:100vh;display:flex;flex-direction:column;overflow:hidden}
+::selection{background:#D7DEF6;color:var(--texto)}
+body{font-family:'Titillium Web',sans-serif;background:var(--fondo);color:var(--texto);height:100vh;display:flex;flex-direction:column;overflow:hidden;-webkit-font-smoothing:antialiased}
+/* Íconos de línea (ic/icSolo): del color del texto, centrados con la línea. */
+.i{flex-shrink:0;vertical-align:-3px;margin-right:6px}
+.i-solo{margin-right:0}
+.btn.mini .i,.chip .i{width:14px;height:14px;vertical-align:-2px;margin-right:4px}
+.btn.mini .i-solo{margin-right:0}
 
 /* ---------- Encabezado ---------- */
-header{background:var(--azul);color:#fff;padding:8px 20px;display:flex;align-items:center;gap:10px 14px;flex-shrink:0;flex-wrap:wrap}
-header .logo{font-weight:900;font-size:20px;letter-spacing:.5px}
-header .logo span{font-weight:300}
-header .sub{font-size:12px;opacity:.85;font-weight:300}
-header .spacer{flex:1}
-header .acc-cab{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
-header button{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.35);color:#fff;font-family:inherit;font-size:12px;font-weight:600;padding:6px 12px;border-radius:6px;cursor:pointer}
-header button:hover{background:rgba(255,255,255,.22)}
-header .acc-cab button:not(#chip-registro){background:transparent;border-color:transparent}
-header .acc-cab button:not(#chip-registro):hover{background:rgba(255,255,255,.14)}
-header button:active{transform:translateY(1px)}
-#chip-registro.reg-ok{background:rgba(255,255,255,.25);border-color:#8FE3B4}
-#chip-registro.reg-pend{background:#FEF3C7;color:#7A4B0A;border-color:#F5D77A}
-#aviso-storage{display:none;background:#FEF3C7;color:#92400E;font-size:12px;padding:6px 20px;flex-shrink:0}
+/* Blanco, como la barra del CLM: el azul queda para la marca y para lo que se elige. */
+body>header{background:#fff;color:var(--texto);border-bottom:1px solid var(--linea);padding:8px 20px;min-height:60px;display:flex;align-items:center;gap:8px 12px;flex-shrink:0;flex-wrap:wrap}
+body>header .marca{display:flex;align-items:center;gap:12px;min-width:0}
+body>header .logo{font-weight:600;font-size:16px;line-height:20px}
+body>header .sub{font-size:12px;line-height:16px;color:var(--gris)}
+body>header .spacer{flex:1}
+body>header .acc-cab{display:flex;gap:4px;align-items:center;flex-wrap:wrap}
+body>header button{display:inline-flex;align-items:center;height:32px;background:transparent;border:1px solid transparent;color:var(--gris);font-family:inherit;font-size:13px;font-weight:600;padding:0 10px;border-radius:8px;cursor:pointer;transition:background-color .15s,color .15s,border-color .15s}
+body>header button:hover{background:var(--azul-claro);color:var(--azul)}
+body>header button:active{transform:translateY(1px)}
+/* El registro es un estado, no una acción más: un punto dice cómo está. */
+#chip-registro,#chip-nube{border-color:var(--borde);color:var(--texto);margin-right:8px}
+#chip-registro::before,#chip-nube::before{content:'';width:8px;height:8px;border-radius:50%;background:#B8BECC;margin-right:8px;flex-shrink:0}
+#chip-registro.reg-ok::before,#chip-nube.reg-ok::before{background:#1E9E5A}
+#chip-registro.reg-pend::before,#chip-nube.reg-pend::before{background:#D99A0B}
+#chip-registro.reg-pend,#chip-nube.reg-pend{border-color:#EBD9A6;background:#FDF8EA}
+#chip-registro.reg-pend:hover,#chip-nube.reg-pend:hover{background:#FBF1D6;color:var(--texto)}
+#chip-nube[hidden]{display:none}
+#aviso-storage{display:none;background:#FDF8EA;color:#7A4D00;border-bottom:1px solid #EBD9A6;font-size:12.5px;padding:8px 20px;flex-shrink:0}
 
 /* ---------- Layout ---------- */
 main{flex:1;display:flex;min-height:0}
-aside{width:290px;background:#fff;border-right:1px solid var(--borde);flex-shrink:0;overflow:hidden;transition:width .22s ease}
-aside .aside-inner{width:290px;height:100%;display:flex;flex-direction:column}
+aside{width:280px;background:#fff;border-right:1px solid var(--linea);flex-shrink:0;overflow:hidden;transition:width .22s ease}
+aside .aside-inner{width:280px;height:100%;display:flex;flex-direction:column}
 body.aside-oculto aside{width:0;border-right:none}
-#btn-aside{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.35);color:#fff;font-size:16px;line-height:1;padding:6px 10px;border-radius:6px;cursor:pointer}
-#btn-aside:hover{background:rgba(255,255,255,.22)}
-aside .busq{padding:12px;border-bottom:1px solid var(--borde)}
-aside input[type=search]{width:100%;padding:8px 10px;border:1px solid var(--borde);border-radius:6px;font-family:inherit;font-size:13px}
-aside .cats{display:flex;flex-wrap:wrap;gap:5px;padding:10px 12px 4px}
-.chip{font-size:11px;font-weight:600;padding:3px 10px;border-radius:20px;border:1px solid var(--borde);background:#fff;cursor:pointer;color:var(--gris)}
+#btn-aside{width:32px;padding:0;justify-content:center}
+aside .busq{padding:12px 12px 8px}
+aside input[type=search]{width:100%;height:36px;padding:0 12px;border:1px solid var(--borde);border-radius:8px;font-family:inherit;font-size:13.5px;background:#fff;color:var(--texto)}
+aside input[type=search]:hover{border-color:#B9C2D6}
+aside input[type=search]::placeholder{color:var(--gris-meta)}
+aside .cats{display:flex;flex-wrap:wrap;gap:4px;padding:4px 12px 4px}
+.chip{display:inline-flex;align-items:center;font-size:12px;font-weight:600;padding:4px 8px;border-radius:99px;border:1px solid var(--borde);background:#fff;cursor:pointer;color:var(--gris);transition:background-color .15s,color .15s,border-color .15s}
+.chip:hover{color:var(--azul);border-color:#B9C2D6}
 .chip.activo{background:var(--azul);border-color:var(--azul);color:#fff}
-#lista-plantillas{flex:1;overflow-y:auto;padding:8px}
-.item-pl{padding:10px 12px;border-radius:8px;cursor:pointer;border:1px solid transparent;margin-bottom:4px}
-.item-pl:hover{background:var(--azul-claro)}
-.item-pl.sel{background:var(--azul-claro);border-color:var(--azul)}
-.item-pl .nom{font-weight:600;font-size:13.5px;line-height:1.25}
-.item-pl .meta{font-size:11px;color:var(--gris);margin-top:2px;display:flex;gap:6px;align-items:center}
-.badge{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;padding:1px 7px;border-radius:4px;background:var(--azul-claro);color:var(--azul)}
-aside .pie{padding:10px 12px;border-top:1px solid var(--borde);display:flex;gap:8px}
+#lista-plantillas{flex:1;overflow-y:auto;padding:4px 8px 8px}
+.item-pl{display:block;padding:8px 12px;border-radius:8px;cursor:pointer;margin-bottom:2px;transition:background-color .12s}
+.item-pl:hover{background:var(--fondo)}
+.item-pl.sel{background:var(--azul-sel)}
+.item-pl.sel .nom{color:var(--azul)}
+.item-pl .nom{font-weight:600;font-size:13.5px;line-height:18px}
+.item-pl .meta{font-size:11.5px;line-height:16px;color:var(--gris-meta);margin-top:2px;display:flex;gap:8px;align-items:center;font-variant-numeric:tabular-nums}
+.badge{font-size:11px;font-weight:600;line-height:16px;padding:0 6px;border-radius:4px;background:var(--azul-claro);color:var(--azul)}
+aside .pie{padding:12px;border-top:1px solid var(--linea);display:flex;gap:8px}
 /* Árbol de carpetas (plantillas y repositorio de cláusulas) */
-.carpeta-fila{display:flex;align-items:center;gap:6px;padding:7px 8px;border-radius:7px;cursor:pointer;font-size:13px}
-.carpeta-fila:hover{background:var(--azul-claro)}
+.carpeta-fila{display:flex;align-items:center;gap:8px;padding:6px 8px;margin-top:4px;border-radius:8px;cursor:pointer;font-size:13px;color:var(--gris)}
+.carpeta-fila:hover{background:var(--fondo)}
 .carpeta-fila:hover .carpeta-acc{visibility:visible}
-.carpeta-toggle{width:12px;color:var(--gris);font-size:10px;flex-shrink:0}
-.carpeta-nom{font-weight:700;color:var(--texto);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.carpeta-n{font-size:11px;color:var(--gris)}
+.carpeta-toggle{width:14px;display:inline-flex;color:var(--gris-meta);flex-shrink:0}
+.carpeta-toggle .i{width:14px;height:14px;transition:transform .15s}
+.carpeta-toggle.abierta .i{transform:rotate(90deg)}
+.carpeta-nom{font-weight:600;color:var(--texto);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.carpeta-n{font-size:12px;color:var(--gris-meta);font-variant-numeric:tabular-nums}
 .carpeta-acc{visibility:hidden;display:flex;gap:2px;flex-shrink:0}
-.mini-ico{background:none;border:none;cursor:pointer;font-size:12px;min-width:24px;min-height:24px;padding:2px 4px;border-radius:4px;color:var(--gris);line-height:1}
+.mini-ico{display:inline-flex;align-items:center;justify-content:center;background:none;border:none;cursor:pointer;font-size:12px;min-width:24px;min-height:24px;padding:0;border-radius:6px;color:var(--gris);line-height:1}
+.mini-ico .i{width:14px;height:14px}
 .mini-ico:hover{background:#fff;color:var(--azul)}
 .item-pl .mini-ico{margin-left:auto;opacity:0;transition:opacity .12s}
 .item-pl:hover .mini-ico,.item-pl.sel .mini-ico,.item-pl .mini-ico:focus-visible{opacity:1}
-.picker-fila{padding:8px 10px;border-radius:7px;cursor:pointer;font-size:13.5px}
+.item-pl.sel .mini-ico:hover{background:rgba(255,255,255,.7)}
+.picker-fila{padding:8px 12px;border-radius:8px;cursor:pointer;font-size:13.5px}
+.picker-fila .i{color:var(--gris)}
 .picker-fila:hover{background:var(--azul-claro)}
-.picker-fila.raiz{font-weight:600;border-bottom:1px solid var(--borde);border-radius:0;margin-bottom:6px;padding-bottom:10px}
-.carpeta-actual{display:flex;align-items:center;gap:8px;font-size:13px;padding:7px 0}
-.btn{font-family:inherit;font-weight:600;font-size:13px;padding:8px 14px;border-radius:7px;border:1px solid var(--azul);cursor:pointer;background:var(--azul);color:#fff;transition:background-color .15s,border-color .15s,color .15s}
+.picker-fila.raiz{font-weight:600;border-bottom:1px solid var(--linea);border-radius:0;margin-bottom:8px;padding-bottom:12px}
+.carpeta-actual{display:flex;align-items:center;gap:8px;font-size:13px;padding:8px 0}
+.carpeta-actual .i{color:var(--gris);margin-right:0}
+.btn{font-family:inherit;font-weight:600;font-size:13px;line-height:20px;padding:8px 16px;border-radius:8px;border:1px solid var(--azul);cursor:pointer;background:var(--azul);color:#fff;transition:background-color .15s,border-color .15s,color .15s}
 .btn:active:not(:disabled){transform:translateY(1px)}
 .btn:hover{background:var(--azul-osc)}
-.btn.sec{background:#fff;color:var(--azul)}
-.btn.sec:hover{background:var(--azul-claro)}
-.btn.peligro{background:#fff;color:var(--peligro);border-color:var(--peligro)}
-.btn.peligro:hover{background:#FDECEA}
-.btn.mini{font-size:12px;padding:5px 10px}
-.btn:disabled{opacity:.5;cursor:not-allowed}
+.btn.sec{background:#fff;color:var(--azul);border-color:var(--borde)}
+.btn.sec:hover{background:var(--azul-claro);border-color:#B9C2D6}
+.btn.peligro{background:#fff;color:var(--peligro);border-color:#EDC4C1}
+.btn.peligro:hover{background:#FDECEA;border-color:var(--peligro)}
+.btn.mini{font-size:12px;line-height:16px;padding:4px 10px;border-radius:6px}
+.btn:disabled{opacity:.45;cursor:not-allowed}
 
 /* ---------- Panel principal ---------- */
 #panel{flex:1;display:flex;flex-direction:column;min-width:0}
-#tabs{display:flex;gap:4px;padding:4px 18px 0;border-bottom:1px solid var(--borde);background:#fff;flex-shrink:0;flex-wrap:nowrap;max-width:100%;overflow-x:auto;scrollbar-width:none}
+#tabs{display:flex;gap:4px;padding:0 20px;border-bottom:1px solid var(--linea);background:#fff;flex-shrink:0;flex-wrap:nowrap;max-width:100%;overflow-x:auto;scrollbar-width:none}
 #tabs::-webkit-scrollbar{display:none}
 .tab{flex:none;white-space:nowrap}
-.tab{font-family:inherit;font-size:13.5px;font-weight:600;padding:10px 14px 9px;border:none;border-bottom:2px solid transparent;margin-bottom:-1px;border-radius:0;background:transparent;color:var(--gris);cursor:pointer;transition:color .15s,border-color .15s}
+.tab{font-family:inherit;font-size:13.5px;font-weight:600;padding:12px 12px 10px;border:none;border-bottom:2px solid transparent;margin-bottom:-1px;border-radius:0;background:transparent;color:var(--gris);cursor:pointer;transition:color .15s,border-color .15s}
 .tab:hover{color:var(--texto)}
 .tab.activo{color:var(--azul);border-bottom-color:var(--azul)}
-#contenido{flex:1;overflow-y:auto;overflow-x:hidden;padding:18px}
+#contenido{flex:1;overflow-y:auto;overflow-x:hidden;padding:24px}
 .vacio{color:var(--gris);text-align:center;margin-top:60px;font-size:14px;line-height:1.7}
 .vacio b{color:var(--texto)}
+/* Un vacío que explica y ofrece la acción, alineado como el resto del contenido. */
+.guia-vacia{max-width:560px;padding:8px 4px;font-size:13.5px;line-height:1.6;color:var(--gris)}
+.guia-vacia h3{font-size:16px;line-height:22px;font-weight:600;color:var(--texto);margin-bottom:8px}
+.guia-vacia p{margin-bottom:8px}
+.guia-vacia b{color:var(--texto)}
+.guia-vacia .btn{display:inline-flex;align-items:center;margin-top:8px}
+.acciones-gen:not(:has(*)){display:none}
 /* Primera pantalla: los tres pasos como lista, no como líneas centradas */
 .bienvenida{max-width:600px;margin:48px auto 0;color:var(--texto)}
-.bienvenida h2{font-size:20px;font-weight:700;margin-bottom:18px}
-.bv-pasos{list-style:none;background:#fff;border:1px solid var(--borde);border-radius:10px;padding:6px 20px}
-.bv-pasos li{display:flex;gap:14px;align-items:flex-start;padding:14px 0;font-size:14px;line-height:1.5}
-.bv-pasos li+li{border-top:1px solid var(--borde)}
-.bv-pasos .num{flex-shrink:0;width:26px;height:26px;border-radius:50%;background:var(--azul);color:#fff;font-size:13px;font-weight:700;display:inline-flex;align-items:center;justify-content:center}
-.bv-pasos .btn{margin-top:10px!important}
-.bv-extra{margin-top:18px;font-size:13px;line-height:1.6;color:var(--gris);display:flex;flex-direction:column;gap:8px}
+.bienvenida h2{font-size:20px;font-weight:600;margin-bottom:16px}
+.bv-pasos{list-style:none;background:#fff;border:1px solid var(--linea);border-radius:12px;padding:4px 20px}
+.bv-pasos li{display:flex;gap:12px;align-items:flex-start;padding:16px 0;font-size:14px;line-height:1.5}
+.bv-pasos li+li{border-top:1px solid var(--linea)}
+.bv-pasos .num{flex-shrink:0;width:24px;height:24px;border-radius:50%;background:var(--azul-claro);color:var(--azul);font-size:12px;font-weight:600;display:inline-flex;align-items:center;justify-content:center}
+.bv-pasos .btn{margin-top:12px!important}
+.bv-extra{margin-top:16px;font-size:13px;line-height:1.6;color:var(--gris);display:flex;flex-direction:column;gap:8px}
 
 /* ---------- Generar ---------- */
-.gen-grid{display:grid;grid-template-columns:360px 1fr;gap:18px;align-items:start}
+.gen-grid{display:grid;grid-template-columns:360px 1fr;gap:20px;align-items:start}
 /* min-width:0: por defecto un ítem de grid no se encoge más allá del contenido
    que trae dentro; sin esto, la vista previa de Word (~875px) impedía que la
    columna se achicara y el desborde se escapaba hasta la página al redimensionar. */
 .gen-grid>*{min-width:0}
-.card{background:#fff;border:1px solid var(--borde);border-radius:10px;padding:16px}
-.card h3{font-size:15px;line-height:1.3;color:var(--texto);margin-bottom:12px;font-weight:700}
-.campo{margin-bottom:14px}
+.card{background:#fff;border:1px solid var(--linea);border-radius:12px;padding:20px}
+.card h3{font-size:15px;line-height:20px;color:var(--texto);margin-bottom:12px;font-weight:600}
+.campo{margin-bottom:16px}
 .campo label{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 4px;font-size:12.5px;font-weight:600;color:var(--texto);margin-bottom:4px}
-.campo .tag-var{margin-left:auto;font:500 10.5px/1.4 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:#8A93AD}
+.campo .tag-var{margin-left:auto;font:500 10.5px/1.4 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--gris-meta)}
 .campo label .tag-auto{font-size:10px;font-weight:700;color:var(--ok);background:#E7F6EE;border-radius:4px;padding:0 5px;margin-left:5px;text-transform:none}
-.campo input,.campo textarea,.campo select{width:100%;padding:8px 10px;border:1px solid var(--borde);border-radius:7px;font-family:inherit;font-size:13.5px;background-color:#fff;color:var(--texto);transition:border-color .15s}
-.campo input:hover,.campo textarea:hover,.campo select:hover{border-color:#A9B6DD}
-.campo input::placeholder,.campo textarea::placeholder{color:#7C859E}
+.campo input,.campo textarea,.campo select{width:100%;padding:8px 12px;border:1px solid var(--borde);border-radius:8px;font-family:inherit;font-size:13.5px;background-color:#fff;color:var(--texto);transition:border-color .15s}
+.campo input:hover,.campo textarea:hover,.campo select:hover{border-color:#B9C2D6}
+.campo input::placeholder,.campo textarea::placeholder{color:var(--gris-meta)}
 .campo input[readonly]{background:var(--azul-claro);color:var(--azul);font-weight:600}
 .campo textarea.largo{resize:vertical;line-height:1.45;min-height:64px}
-.prov-estado{font-size:12.5px;line-height:1.55;border-radius:8px;padding:8px 12px;margin:0 0 10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-.prov-estado.ok{background:#E7F6EE;border:1px solid #8FD3B0;color:#0B5E3C}
-.prov-estado.pend{background:#FFF7E6;border:1px solid #F0C36D;color:#7A4D00}
+.prov-estado{font-size:12.5px;line-height:1.55;border-radius:8px;padding:8px 12px;margin:0 0 12px;display:flex;gap:4px 8px;align-items:center;flex-wrap:wrap}
+.prov-estado.ok{background:#F0F8F3;border:1px solid #CBE8D7;color:#0B5E3C}
+.prov-estado.pend{background:#FDF8EA;border:1px solid #EBD9A6;color:#7A4D00}
+.prov-estado .i{margin-right:0}
 .tag-excel{font-size:10px;font-weight:700;padding:1px 6px;border-radius:4px;background:#E7F6EE;color:#0B5E3C;white-space:nowrap;vertical-align:1px}
 .btn-hueco{display:inline-block;width:34px}
 .cpx-mapa{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px 12px}
 .cpx-mapa .campo{margin:0}
-.cpx-resumen{font-size:12.5px;line-height:1.6;background:var(--azul-claro);border-radius:8px;padding:9px 12px}
+.cpx-resumen{font-size:12.5px;line-height:1.6;background:var(--azul-claro);border-radius:8px;padding:8px 12px}
 .btn-largo{all:unset;box-sizing:border-box;cursor:pointer;font-size:11px;font-weight:600;color:var(--gris);border:1px solid var(--borde);border-radius:5px;padding:0 6px;margin-left:4px;line-height:1.5}
 .campo:not(.campo-largo) .btn-largo{opacity:0;transition:opacity .12s}
 .campo:not(.campo-largo):hover .btn-largo,.campo:not(.campo-largo):focus-within .btn-largo{opacity:1}
@@ -170,7 +201,7 @@ aside .pie{padding:10px 12px;border-top:1px solid var(--borde);display:flex;gap:
 /* El documento en pantalla replica el formato institucional del Word final
    (el mismo de las plantillas de La Mágica): Titillium Web 10pt negro,
    justificado, cláusulas en negrita negra. */
-#preview{background:#fff;border:1px solid var(--borde);border-radius:10px;padding:34px 40px;min-height:420px;font-family:'Titillium Web',Calibri,sans-serif;font-size:13.5px;color:#000;line-height:1.45;box-shadow:0 1px 4px rgba(16,26,61,.06)}
+#preview{background:#fff;border:1px solid var(--linea);border-radius:12px;padding:32px 40px;min-height:420px;font-family:'Titillium Web',Calibri,sans-serif;font-size:13.5px;color:#000;line-height:1.45;box-shadow:0 1px 2px rgba(11,21,63,.04)}
 #preview h1,#preview h2,#preview h3{color:#000}
 #preview h1{font-size:13.5px;font-weight:700;text-align:center;margin-bottom:14px}
 #preview h2{font-size:13.5px;font-weight:700;margin:14px 0 6px}
@@ -191,26 +222,35 @@ aside .pie{padding:10px 12px;border-top:1px solid var(--borde);display:flex;gap:
 .campo.falta-oblig input,.campo.falta-oblig textarea,.campo.falta-oblig select{border-color:var(--peligro);background:#FDECEA}
 .campo.falta-oblig > label{color:var(--peligro)}
 .oblig-ast{color:var(--peligro);font-weight:700;margin-left:2px}
-.pill-oblig{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;padding:1px 6px;border-radius:4px;background:#FDECEA;color:var(--peligro);white-space:nowrap}
+.pill-oblig{font-size:11px;font-weight:600;line-height:16px;padding:0 6px;border-radius:4px;background:#FDECEA;color:var(--peligro);white-space:nowrap}
 .var-fila.sel .pill-oblig{background:rgba(255,255,255,.2);color:#fff}
 /* Lista de obligatorios que faltan, en el modal que bloquea la descarga */
 .lista-oblig{display:flex;flex-direction:column;gap:6px;margin:10px 0 0}
-.lista-oblig li{display:flex;align-items:center;gap:8px;border:1px solid var(--borde);border-left:3px solid var(--peligro);border-radius:7px;padding:7px 10px;font-size:13px}
+.lista-oblig li{display:flex;align-items:center;gap:8px;border:1px solid var(--linea);border-left:3px solid var(--peligro);border-radius:8px;padding:8px 12px;font-size:13px}
 .lista-oblig li b{flex:1}
 .lista-oblig code{font-size:11.5px;color:var(--gris)}
 .membrete-prev{border-bottom:1px dashed var(--borde);padding-bottom:10px;margin-bottom:16px}
 .membrete-prev img{max-width:100%;display:block}
 .membrete-prev .mb-txt{font-weight:700;font-size:12.5px;margin-top:4px}
-.membrete-prev .mb-nota{font-size:10.5px;color:var(--gris);margin-top:4px;font-style:italic}
+.membrete-prev .mb-nota{font-size:11px;color:var(--gris);margin-top:4px}
 .mb-align{display:flex;gap:6px}
 .mb-align .btn.activo{background:var(--azul);color:#fff;border-color:var(--azul)}
 .membrete-prev.papel{border:1px solid var(--borde);border-radius:8px;padding:12px 14px;background:linear-gradient(180deg,#F7F9FF,#fff)}
 .membrete-prev.papel .pp-logos{display:flex;gap:18px;align-items:center;flex-wrap:wrap;justify-content:space-between;border-bottom:1px solid var(--borde);padding-bottom:8px;margin-bottom:6px}
-.card-conc{border:1px solid var(--borde);background:#F7F9FF}
-.card-conc select{width:100%}
+.card-conc{border:1px solid var(--linea);background:#fff}
+.conc-grupo{border:0;padding:0;margin:0 0 14px;min-width:0}
+.conc-grupo legend{font-size:12.5px;font-weight:600;color:var(--texto);padding:0;margin-bottom:6px}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg label{position:relative;cursor:pointer}
+.seg input{position:absolute;opacity:0;width:1px;height:1px;pointer-events:none}
+.seg span{display:inline-flex;align-items:center;min-height:34px;padding:6px 12px;border:1px solid var(--borde);border-radius:8px;background:#fff;color:var(--texto);font-size:13px;line-height:18px;transition:background-color .15s,border-color .15s,color .15s}
+.seg label:hover span{border-color:#B9C2D6}
+.seg input:checked+span{background:var(--azul-claro);border-color:var(--azul);color:var(--azul);font-weight:600}
+.seg input:focus-visible+span{outline:2px solid var(--azul);outline-offset:2px}
+.conc-grupo .nota{margin-top:4px}
 .conc-lista{display:flex;flex-direction:column;gap:6px}
-.conc-fila{display:flex;gap:8px;align-items:center;border:1px solid var(--borde);border-radius:8px;padding:8px 10px;background:#fff}
-.cc-tag-fila{border:1px solid var(--borde);border-radius:8px;padding:8px;margin-bottom:6px;background:#fff}
+.conc-fila{display:flex;gap:8px;align-items:center;border:1px solid var(--linea);border-radius:8px;padding:8px 12px;background:#fff}
+.cc-tag-fila{border:1px solid var(--linea);border-radius:8px;padding:8px;margin-bottom:6px;background:#fff}
 .cc-tag-fila code{background:var(--azul-claro);padding:1px 5px;border-radius:4px}
 .cc-val{font-family:inherit;font-size:12.5px;border:1px solid var(--borde);border-radius:5px;padding:5px}
 /* Valor lleno en la vista previa: hereda color y negrita del texto que lo rodea
@@ -219,83 +259,89 @@ aside .pie{padding:10px 12px;border-top:1px solid var(--borde);display:flex;gap:
 /* Cláusula vinculada al repositorio (solo se distingue dentro del editor) */
 #editor .cl-vinc{border-left:3px solid #C9D6F2;padding-left:10px}
 #editor .cl-vinc:hover{border-left-color:var(--azul)}
-.acciones-gen{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
+.acciones-gen{display:flex;gap:8px;margin-top:16px;flex-wrap:wrap}
 /* El botón de descargar seguía al final de un formulario de 17 campos: ahora se queda abajo, a la vista. */
-.gen-grid .acciones-gen{position:sticky;bottom:-18px;z-index:5;background:var(--fondo);padding:12px 0 18px;margin-bottom:-18px;border-top:1px solid var(--borde)}
+.gen-grid .acciones-gen{position:sticky;bottom:-24px;z-index:5;background:var(--fondo);padding:12px 0 24px;margin-bottom:-24px;border-top:1px solid var(--linea)}
 
 /* Barra de acciones rápidas + progreso */
 .rapidas{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
-.rapidas .btn{font-size:12.5px;padding:7px 12px}
-.prog{background:#fff;border:1px solid var(--borde);border-radius:10px;padding:10px 14px;margin-bottom:12px}
+.rapidas .btn{font-size:12.5px;padding:6px 12px}
+.prog{background:#fff;border:1px solid var(--linea);border-radius:12px;padding:12px 16px;margin-bottom:12px}
 .prog .txt{font-size:12.5px;font-weight:600;display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 12px;margin-bottom:8px}
-.prog .txt>span:first-child{font-size:13.5px;font-weight:700;white-space:nowrap}
+.prog .txt>span:first-child{font-size:13.5px;font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
 .prog .txt .listo{color:var(--ok)}
-.prog .barra{height:7px;background:var(--azul-claro);border-radius:6px;overflow:hidden}
-.prog .barra > div{height:100%;background:var(--azul);border-radius:6px;transition:width .25s}
+.prog .barra{height:6px;background:var(--azul-claro);border-radius:3px;overflow:hidden}
+.prog .barra > div{height:100%;background:var(--azul);border-radius:3px;transition:width .25s}
 .prog.completo .barra > div{background:var(--ok)}
 .prog .txt .pend{color:var(--warn);cursor:pointer;border-bottom:1px dotted currentColor}
 .prog .txt .pend:hover{color:var(--peligro)}
-.prog .txt .pend.oblig{color:var(--peligro);font-weight:700}
+.prog .txt .pend.oblig{color:var(--peligro);font-weight:600}
 .prog.bloqueado .barra > div{background:var(--peligro)}
 
 /* Formulario dentro del modal (sustituye a las cadenas de prompt del navegador) */
 .m-form .campo:last-of-type{margin-bottom:0}
 .m-form .ayuda{font-size:12.5px;color:var(--gris);line-height:1.5;margin-bottom:12px}
-.m-form .err{display:none;background:#FDECEA;color:var(--peligro);border-radius:7px;padding:8px 10px;font-size:12.5px;font-weight:600;margin-top:10px}
+.m-form .err{display:none;background:#FDECEA;color:var(--peligro);border-radius:8px;padding:8px 12px;font-size:12.5px;font-weight:600;margin-top:10px}
 
 /* Borrador recuperado (lo que se habia llenado antes de recargar) */
-.aviso-borrador{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:#E7F6EE;border:1px solid #8FD3B0;color:#0B5E3C;font-size:12.5px;font-weight:600;border-radius:8px;padding:8px 12px;margin-bottom:12px}
-.aviso-borrador .btn{padding:4px 10px;font-size:12px}
+.aviso-borrador{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:#F0F8F3;border:1px solid #CBE8D7;color:#0B5E3C;font-size:12.5px;font-weight:600;border-radius:8px;padding:8px 12px;margin-bottom:12px}
+.aviso-borrador .btn{padding:4px 8px;font-size:12px}
+.aviso-borrador>.i{margin-right:0}
 
 /* ---------- Aviso de tags mal escritos en plantilla Word ---------- */
-.aviso-tags{background:#FDF0D2;border:1px solid #E9C46A;border-left:4px solid var(--warn);border-radius:10px;padding:14px 16px;margin-bottom:14px;color:#7A4B12;font-size:13px}
-.aviso-tags b{color:var(--warn)}
-.aviso-tags ol{margin:9px 0 0;padding-left:20px;display:flex;flex-direction:column;gap:7px}
+.aviso-tags{background:#FDF8EA;border:1px solid #EBD9A6;border-radius:12px;padding:16px;margin-bottom:16px;color:#6B4A12;font-size:13px}
+.aviso-tags b{color:#8A5E06}
+.aviso-tags ol{margin:8px 0 0;padding-left:20px;display:flex;flex-direction:column;gap:8px}
 .aviso-tags li{line-height:1.5}
 .aviso-tags code{background:rgba(180,83,9,.12);padding:1px 5px;border-radius:4px;font-size:12px}
-.aviso-tags .nota{margin:11px 0 0;font-size:12px;color:#8A6534}
+.aviso-tags .nota{margin:12px 0 0;font-size:12px;color:#7A5A2A}
 
 /* ---------- Editor por bloques (Fase 1) ---------- */
 .eb-barra{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}
 .eb-hint{font-size:12px;color:var(--gris);max-width:60ch}
 .eb-add{display:flex;gap:6px}
 .eb-lista{display:flex;flex-direction:column;gap:8px}
-.eb{background:#fff;border:1px solid var(--borde);border-radius:10px;padding:9px 11px}
-.eb.abierto{border-color:var(--azul);box-shadow:0 3px 10px rgba(0,36,156,.08)}
+.eb{background:#fff;border:1px solid var(--linea);border-radius:12px;padding:8px 12px}
+.eb.abierto{border-color:var(--azul);box-shadow:0 2px 8px rgba(11,21,63,.06)}
 .eb-cab{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .eb-mov{display:inline-flex;flex-direction:column;gap:2px}
-.eb-mov .ic{width:24px;height:20px;font-size:9px;padding:0}
-.eb-num{min-width:72px;text-align:center;font-size:10px;font-weight:800;letter-spacing:.03em;border-radius:6px;padding:5px 6px;line-height:1.15}
-.eb-num small{display:block;font-size:9px;letter-spacing:.04em;color:var(--gris);font-weight:700;margin-top:1px}
+.eb-mov .ic{display:inline-flex;align-items:center;justify-content:center;width:24px;height:20px;padding:0;border:1px solid var(--borde);border-radius:6px;background:#fff;color:var(--gris);cursor:pointer}
+.eb-mov .ic:hover:not([disabled]){color:var(--azul);border-color:#B9C2D6}
+.eb-mov .ic .i{width:14px;height:14px}
+.eb-num{min-width:72px;text-align:center;font-size:11px;font-weight:600;border-radius:6px;padding:4px 8px;line-height:1.2}
+.eb-num small{display:block;font-size:10px;color:var(--gris);font-weight:400;margin-top:0}
 .eb-num.cl{background:var(--azul-claro);color:var(--azul)}
-.eb-num.tx{background:#EEF1F6;color:var(--gris)}
-.eb-tit{flex:1;min-width:150px;font-family:inherit;font-size:13px;font-weight:600;border:1px solid var(--borde);border-radius:6px;padding:6px 9px;background:#fff;color:var(--texto)}
-.eb-prev{font-size:12px;color:var(--gris);margin-top:7px;line-height:1.5;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;cursor:text}
-.eb .toolbar{margin-top:9px}
+.eb-num.tx{background:#F0F2F6;color:var(--gris)}
+.eb-tit{flex:1;min-width:150px;font-family:inherit;font-size:13px;font-weight:600;border:1px solid var(--borde);border-radius:8px;padding:6px 10px;background:#fff;color:var(--texto)}
+.eb-prev{font-size:12px;color:var(--gris);margin-top:8px;line-height:1.5;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;cursor:text}
+.eb .toolbar{margin-top:8px}
 .eb #editor{min-height:180px;border-radius:0 0 8px 8px}
 .ic[disabled]{opacity:.35;cursor:default}
 .eb.vinc{border-left:3px solid var(--azul)}
 .eb.pers{border-left:3px solid var(--warn)}
-.eb-origen{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-top:7px;padding-left:34px}
-.eb-src{font-size:10.5px;font-weight:700;border-radius:6px;padding:3px 8px;display:inline-flex;gap:4px;align-items:center}
+.eb-origen{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px;padding-left:32px}
+.eb-src{font-size:11px;font-weight:600;border-radius:6px;padding:2px 8px;display:inline-flex;align-items:center}
+.eb-src .i{width:12px;height:12px;margin-right:4px}
 .eb-src.repo{background:var(--azul-claro);color:var(--azul)}
 .eb-src.pers{background:#FDF0D2;color:var(--warn)}
 .eb-var{font-family:inherit;font-size:11.5px;border:1px solid var(--borde);border-radius:6px;padding:3px 6px;background:#fff;color:var(--texto)}
-.eb-avlink{margin:8px 0 0;padding:7px 10px;font-size:11.5px;color:var(--warn);background:#FDF0D2;border-radius:7px}
+.eb-avlink{margin:8px 0 0;padding:8px 12px;font-size:12px;color:#8A5E06;background:#FDF8EA;border-radius:8px}
 .eb-tit[readonly]{background:#F5F7FB;color:var(--gris);cursor:default}
 .eb-cab .btn.peligro{border-color:transparent;color:var(--gris);background:transparent}
 .eb-cab .btn.peligro:hover{color:var(--peligro);background:#FDECEA}
 .eb{transition:border-color .15s,box-shadow .15s}
-.eb:hover{border-color:#A9B6DD}
+.eb:hover{border-color:#C5CBD8}
 .ew-tit{font-size:14px}
 
 /* ---------- Editor ---------- */
-.ed-meta{display:grid;grid-template-columns:2fr 1fr 2fr;gap:10px;margin-bottom:12px}
-.toolbar{display:flex;gap:4px;flex-wrap:wrap;background:#fff;border:1px solid var(--borde);border-bottom:none;border-radius:8px 8px 0 0;padding:7px;position:sticky;top:-18px;z-index:20;box-shadow:0 3px 8px rgba(0,36,156,.06)}
-.toolbar button{font-family:inherit;font-size:12.5px;font-weight:600;padding:5px 10px;border:1px solid var(--borde);border-radius:5px;background:#fff;cursor:pointer;color:var(--texto)}
+.ed-meta{display:grid;grid-template-columns:2fr 1fr 2fr;gap:12px;margin-bottom:16px}
+.toolbar{display:flex;gap:4px;flex-wrap:wrap;background:#fff;border:1px solid var(--borde);border-bottom:none;border-radius:8px 8px 0 0;padding:8px;position:sticky;top:-24px;z-index:20;box-shadow:0 2px 6px rgba(11,21,63,.05)}
+.toolbar button{display:inline-flex;align-items:center;font-family:inherit;font-size:12.5px;font-weight:600;line-height:18px;padding:4px 8px;border:1px solid var(--borde);border-radius:6px;background:#fff;cursor:pointer;color:var(--texto)}
+.toolbar button .i{width:14px;height:14px;margin-right:4px}
+.toolbar button .i-solo{margin-right:0}
 .toolbar button:hover{background:var(--azul-claro)}
 .toolbar .sep{width:1px;background:var(--borde);margin:0 4px}
-.toolbar select{font-family:inherit;font-size:12px;border:1px solid var(--borde);border-radius:5px;padding:4px;background:#fff;cursor:pointer}
+.toolbar select{font-family:inherit;font-size:12px;border:1px solid var(--borde);border-radius:6px;padding:4px;background:#fff;cursor:pointer}
 #editor,#rep-editor{background:#fff;border:1px solid var(--borde);border-radius:0 0 8px 8px;min-height:400px;padding:26px 32px;font-family:'Titillium Web',Calibri,sans-serif;font-size:13.5px;color:#000;line-height:1.45;outline:none}
 #editor h1,#rep-editor h1{color:#000;font-size:13.5px;font-weight:700;text-align:center;margin-bottom:14px}
 #editor h2,#rep-editor h2{color:#000;font-size:13.5px;font-weight:700;margin:14px 0 6px}
@@ -306,25 +352,26 @@ aside .pie{padding:10px 12px;border-top:1px solid var(--borde);display:flex;gap:
 #preview td,#preview th,#editor td,#editor th,#rep-editor td,#rep-editor th{border:1px solid #000;padding:4px 8px;font-size:13.5px;text-align:left}
 #preview th,#editor th,#rep-editor th{font-weight:700;text-align:center}
 #preview.editando{border-radius:0 0 10px 10px;outline:none}
-.banner-edicion{background:var(--azul-claro);border:1px solid var(--azul);color:var(--azul);font-size:12.5px;font-weight:600;border-radius:7px;padding:8px 12px;margin-bottom:10px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.banner-edicion{background:var(--azul-claro);border:1px solid #D3DAF0;color:var(--azul-osc);font-size:12.5px;font-weight:400;line-height:1.5;border-radius:8px;padding:8px 12px;margin-bottom:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 
 /* ---------- Repositorio de cláusulas ---------- */
-.rep-cat-titulo{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--gris);margin:14px 0 4px}
+.rep-cat-titulo{font-size:12px;font-weight:600;color:var(--gris);margin:16px 0 4px}
 .rep-cat-titulo:first-child{margin-top:0}
 .rep-clausula{margin-bottom:4px}
-.rep-clausula-nombre{padding:8px 10px;border-radius:7px;cursor:pointer;font-size:13px;font-weight:600;display:flex;align-items:center;gap:6px}
+.rep-clausula-nombre{padding:8px 12px;border-radius:8px;cursor:pointer;font-size:13px;font-weight:600;display:flex;align-items:center;gap:6px}
 .rep-clausula-nombre:hover{background:var(--azul-claro)}
-.rep-clausula-nombre .n-var{margin-left:auto;font-size:11px;font-weight:400;color:var(--gris)}
-.rep-clausula-nombre .del{color:var(--peligro);font-weight:400;font-size:12px;padding:0 2px}
+.rep-clausula-nombre .n-var{margin-left:auto;font-size:12px;font-weight:400;color:var(--gris-meta);font-variant-numeric:tabular-nums}
+.rep-clausula-nombre .del{display:inline-flex;color:var(--gris);font-weight:400;font-size:12px;padding:2px;border-radius:4px}
+.rep-clausula-nombre .del:hover{color:var(--peligro)}
 .rep-variantes{padding-left:14px;margin:2px 0 6px}
-.rep-variante{padding:6px 10px;font-size:12.5px;border-radius:6px;cursor:pointer;color:var(--texto)}
+.rep-variante{padding:6px 12px;font-size:12.5px;border-radius:8px;cursor:pointer;color:var(--texto)}
 .rep-variante:hover{background:var(--azul-claro)}
 .rep-variante.sel{background:var(--azul);color:#fff;font-weight:600}
 .rep-variante.nueva{color:var(--azul);font-weight:600}
-.chip-var{display:inline-block;font-size:10.5px;font-weight:700;background:var(--azul-claro);color:var(--azul);border-radius:4px;padding:1px 6px;margin:2px 3px 0 0}
+.chip-var{display:inline-block;font-size:11px;font-weight:600;background:var(--azul-claro);color:var(--azul);border-radius:4px;padding:1px 6px;margin:2px 3px 0 0}
 .chip-var-warn{background:#FEF3C7;color:#92400E}
-.badge-word{background:#E7F6EE;color:var(--ok)}
-#preview.docx-prev{overflow-x:auto;padding:16px;background:#E9ECF2;border-color:#DDE2EC;box-shadow:inset 0 1px 3px rgba(16,26,61,.06)}
+.badge-word{background:#EEF0F5;color:var(--gris)}
+#preview.docx-prev{overflow-x:auto;padding:12px;background:#E9ECF2;border:0;box-shadow:none}
 #preview.docx-prev>section.docx{background:#fff;margin:0 auto;box-shadow:0 1px 2px rgba(16,26,61,.10),0 6px 18px rgba(16,26,61,.08)}
 #preview.docx-prev>p,#preview.docx-prev>.aviso-tags{margin:14px}
 #preview.docx-prev p{text-align:left}
@@ -338,7 +385,7 @@ aside .pie{padding:10px 12px;border-top:1px solid var(--borde);display:flex;gap:
 /* Barra del texto largo (negrita, cursiva, subrayado, listas) */
 .barra-formato{display:flex;gap:2px;align-items:center;flex-wrap:wrap;border:1px solid var(--borde);border-bottom:0;border-radius:7px 7px 0 0;background:#F7F9FF;padding:3px 4px}
 .barra-formato + textarea{border-top-left-radius:0!important;border-top-right-radius:0!important}
-.bf-btn{min-width:28px;min-height:28px;padding:0 8px;border:1px solid transparent;border-radius:5px;background:transparent;color:var(--texto);font:inherit;font-size:12.5px;cursor:pointer}
+.bf-btn{min-width:28px;min-height:28px;padding:0 8px;border:1px solid transparent;border-radius:6px;background:transparent;color:var(--texto);font:inherit;font-size:12.5px;cursor:pointer}
 .bf-btn:hover{background:#fff;border-color:var(--borde)}
 .bf-sep{align-self:stretch;margin:4px;border-left:1px solid var(--borde)}
 @media(pointer:coarse){.bf-btn{min-width:40px;min-height:40px}}
@@ -347,59 +394,64 @@ aside .pie{padding:10px 12px;border-top:1px solid var(--borde);display:flex;gap:
   .gen-grid .col-prev .card{display:flex;flex-direction:column;min-height:0;flex:1 1 auto}
   .gen-grid .col-prev #preview{flex:1 1 auto;min-height:0;overflow:auto}
 }
-.var-fila{display:flex;gap:10px;align-items:baseline;padding:7px 10px;border-radius:7px;cursor:pointer;font-size:13px}
+.var-fila{display:flex;gap:12px;align-items:baseline;padding:6px 12px;border-radius:8px;cursor:pointer;font-size:13px}
 .var-fila:hover{background:var(--azul-claro)}
 .var-fila.sel{background:var(--azul);color:#fff}
 .var-fila.sel .var-desc,.var-fila.sel code{color:#fff;background:rgba(255,255,255,.15)}
-.var-fila code{background:var(--azul-claro);color:var(--azul);font-weight:700;font-size:12px;padding:1px 6px;border-radius:4px;white-space:nowrap}
+.var-fila code{background:none;color:var(--azul);font-weight:600;font-size:12px;padding:0;white-space:nowrap}
 .var-fila .var-desc{color:var(--gris);font-size:12px;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.tipo-pill{font-size:10px;font-weight:700;text-transform:uppercase;padding:1px 6px;border-radius:4px;background:#EEF1F8;color:var(--gris);white-space:nowrap}
-.modal-cat{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--gris);margin:14px 0 6px}
+.tipo-pill{font:400 11px/16px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--gris-meta);white-space:nowrap}
+.var-fila.sel .tipo-pill{color:rgba(255,255,255,.8)}
+.modal-cat{font-size:12px;font-weight:600;color:var(--gris);margin:16px 0 8px}
 .modal-cat:first-child{margin-top:0}
-.modal-clausula{border:1px solid var(--borde);border-radius:8px;margin-bottom:8px;overflow:hidden}
+.modal-clausula{border:1px solid var(--linea);border-radius:8px;margin-bottom:8px;overflow:hidden}
 .modal-clausula-titulo{padding:8px 12px;font-weight:600;font-size:13px;background:var(--azul-claro);color:var(--azul-osc)}
-.modal-variante{padding:8px 12px;font-size:13px;cursor:pointer;border-top:1px solid var(--borde)}
+.modal-variante{padding:8px 12px;font-size:13px;cursor:pointer;border-top:1px solid var(--linea)}
 .modal-variante:hover{background:var(--azul-claro)}
 .modal-variante .mv-extracto{font-size:11.5px;color:var(--gris);margin-top:2px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .ed-acciones{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap;align-items:center}
 .ed-acciones .estado{font-size:12px;color:var(--ok);font-weight:600;margin-left:auto}
-.ayuda-var{font-size:12px;color:var(--gris);background:var(--azul-claro);border-radius:7px;padding:9px 12px;margin-top:10px;line-height:1.5}
+.ayuda-var{font-size:12px;color:var(--gris);background:var(--azul-claro);border-radius:8px;padding:8px 12px;margin-top:10px;line-height:1.5}
 .ayuda-var code{background:#fff;padding:1px 5px;border-radius:4px;font-size:11.5px;color:var(--azul);font-weight:700}
 
 /* ---------- Tablas ---------- */
-table{width:100%;border-collapse:collapse;background:#fff;border:1px solid var(--borde);font-size:13px}
-th{background:var(--azul);color:#fff;text-align:left;padding:8px 10px;font-size:11.5px;text-transform:uppercase;letter-spacing:.4px;white-space:nowrap}
-td{padding:7px 10px;border-top:1px solid var(--borde);vertical-align:top}
-tr:hover td{background:var(--azul-claro)}
-.tabla-scroll{overflow-x:auto;border:1px solid var(--borde);border-radius:10px;background:#fff}
+/* La interfaz no toca las tablas del Word de la vista previa (section.docx): esas se ven como en Word. */
+table:not(.docx table){width:100%;border-collapse:collapse;background:#fff;border:1px solid var(--linea);font-size:13px;font-variant-numeric:tabular-nums}
+th:not(.docx th){background:#FAFBFE;color:var(--gris);text-align:left;padding:8px 12px;font-size:12px;font-weight:600;border-bottom:1px solid var(--linea);white-space:nowrap}
+/* Dentro del documento la tabla se ve como antes: eso es contenido, no la interfaz. */
+#preview th,#editor th,#rep-editor th{background:var(--azul);color:#fff;text-transform:uppercase;letter-spacing:.4px}
+td:not(.docx td){padding:8px 12px;border-top:1px solid var(--linea);vertical-align:top}
+tr:not(.docx tr):hover td{background:#F7F8FC}
+.tabla-scroll{overflow-x:auto;border:1px solid var(--linea);border-radius:12px;background:#fff}
 .tabla-scroll table{border:none}
 .hist-acciones{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap}
 
 /* ---------- Lote ---------- */
 .lote-sec{margin-bottom:16px}
-.paso-tit{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:700;color:var(--texto);margin-bottom:10px}
-.paso-tit .num{background:var(--azul);color:#fff;border-radius:50%;width:22px;height:22px;display:inline-flex;align-items:center;justify-content:center;font-size:11px;flex-shrink:0}
-.reg-lista{max-height:260px;overflow-y:auto;border:1px solid var(--borde);border-radius:8px;background:#fff}
-.reg-fila{display:flex;gap:9px;align-items:flex-start;padding:7px 11px;border-bottom:1px solid var(--borde);cursor:pointer;font-size:12.5px}
+.paso-tit{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:600;color:var(--texto);margin-bottom:10px}
+.paso-tit .num{background:var(--azul-claro);color:var(--azul);font-weight:600;border-radius:50%;width:24px;height:24px;display:inline-flex;align-items:center;justify-content:center;font-size:11px;flex-shrink:0}
+.reg-lista{max-height:260px;overflow-y:auto;border:1px solid var(--linea);border-radius:8px;background:#fff}
+.reg-fila{display:flex;gap:8px;align-items:flex-start;padding:8px 12px;border-bottom:1px solid var(--linea);cursor:pointer;font-size:12.5px}
 .reg-fila:hover{background:var(--azul-claro)}
 .reg-fila:last-child{border-bottom:none}
 .reg-fila .d{flex:1;min-width:0}
 .reg-fila .l1{font-weight:600}
 .reg-fila .l2{color:var(--gris);font-size:11.5px}
+.reg-fila .l2 .i{width:12px;height:12px;margin-right:4px;vertical-align:-1px}
 .reg-filtros{display:flex;gap:8px;margin-bottom:8px;flex-wrap:wrap}
-.reg-filtros input,.reg-filtros select{padding:6px 9px;border:1px solid var(--borde);border-radius:6px;font-family:inherit;font-size:12.5px}
+.reg-filtros input,.reg-filtros select{padding:6px 10px;border:1px solid var(--borde);border-radius:8px;font-family:inherit;font-size:12.5px}
 .reg-filtros input{flex:1;min-width:160px}
-.lote-tabla input{width:100%;min-width:110px;border:1px solid transparent;background:transparent;font-family:inherit;font-size:12.5px;padding:3px 5px;border-radius:4px}
+.lote-tabla input{width:100%;min-width:110px;border:1px solid transparent;background:transparent;font-family:inherit;font-size:12.5px;padding:4px 6px;border-radius:6px}
 .lote-tabla input:hover,.lote-tabla input:focus{border-color:var(--borde);background:#fff;outline:none}
 .lote-tabla input.falta{background:#FEF3C7}
 .lote-tabla input.falta-ob{background:#FDECEA;box-shadow:inset 2px 0 0 var(--peligro)}
-.lote-tabla td{padding:3px 5px}
+.lote-tabla td{padding:4px}
 .pegar-caja{width:100%;min-height:80px;border:1px dashed var(--borde);border-radius:8px;padding:10px;font-family:inherit;font-size:12.5px;background:#fff}
 
 /* ---------- Modal ---------- */
 /* Aviso breve que no bloquea: para confirmar algo que ya pasó o avisar de un
    requisito menor, donde un alert() del navegador corta el trabajo sin motivo. */
-#toast{position:fixed;inset:auto auto 26px 50%;margin:0;border:0;overflow:visible;transform:translateX(-50%) translateY(14px);background:var(--texto);color:#fff;font-size:13px;font-weight:600;line-height:1.45;padding:10px 16px;border-radius:9px;box-shadow:0 6px 24px rgba(16,26,61,.28);opacity:0;pointer-events:none;transition:opacity .18s ease,transform .18s ease;z-index:80;max-width:min(560px,92vw);text-align:center}
+#toast{position:fixed;inset:auto auto 26px 50%;margin:0;border:0;overflow:visible;transform:translateX(-50%) translateY(14px);background:var(--texto);color:#fff;font-size:13px;font-weight:600;line-height:1.45;padding:10px 16px;border-radius:10px;box-shadow:0 6px 24px rgba(11,21,63,.24);opacity:0;pointer-events:none;transition:opacity .18s ease,transform .18s ease;z-index:80;max-width:min(560px,92vw);text-align:center}
 #toast.visible{opacity:1;transform:translateX(-50%) translateY(0)}
 #toast.err{background:var(--peligro)}
 #modal-fondo{position:fixed;inset:0;width:auto;height:auto;max-width:none;max-height:none;margin:0;border:0;background:transparent;padding:20px;overflow:visible}
@@ -407,22 +459,24 @@ tr:hover td{background:var(--azul-claro)}
 #modal-fondo::backdrop{background:rgba(16,26,61,.45)}
 #modal-fondo:modal,#modal-fondo::backdrop{overscroll-behavior:contain}
 #modal-fondo::backdrop{overflow:hidden}
-#modal{background:#fff;border-radius:12px;max-width:640px;width:100%;max-height:85vh;display:flex;flex-direction:column;box-shadow:0 10px 40px rgba(16,26,61,.3)}
-#modal .m-cab{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border-bottom:1px solid var(--borde)}
-#modal .m-cab h3{font-size:15px;color:var(--azul)}
-#modal .m-cab button{background:none;border:none;font-size:20px;cursor:pointer;color:var(--gris);line-height:1}
-#modal .m-cuerpo{padding:16px 18px;overflow-y:auto}
-#modal .m-pie{padding:12px 18px;border-top:1px solid var(--borde);display:flex;gap:8px;justify-content:flex-end}
+#modal{background:#fff;border-radius:14px;max-width:640px;width:100%;max-height:85vh;display:flex;flex-direction:column;box-shadow:0 12px 40px rgba(11,21,63,.22)}
+#modal .m-cab{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 12px 12px 20px;border-bottom:1px solid var(--linea)}
+#modal .m-cab h3{font-size:15px;font-weight:600;color:var(--texto)}
+#modal .m-cab button{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;flex-shrink:0;background:none;border:none;border-radius:8px;cursor:pointer;color:var(--gris)}
+#modal .m-cab button:hover{background:var(--azul-claro);color:var(--azul)}
+#modal .m-cuerpo{padding:16px 20px;overflow-y:auto}
+#modal .m-pie{padding:12px 20px;border-top:1px solid var(--linea);display:flex;gap:8px;justify-content:flex-end}
 /* Llevar una mejora del Word a las demás plantillas (traspaso de cláusulas) */
 .tr-ayuda{font-size:12.5px;color:var(--gris);line-height:1.5;margin-bottom:12px}
-.tr-cambio{border:1px solid var(--borde);border-radius:8px;padding:10px 12px;margin-bottom:10px}
+.tr-cambio{border:1px solid var(--linea);border-radius:8px;padding:12px;margin-bottom:12px}
 .tr-tit{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13.5px;color:var(--azul-osc);margin-bottom:6px}
 .tr-op{display:flex;gap:8px;align-items:flex-start;font-size:13px;padding:4px 0;cursor:pointer}
+.tr-op .i{width:14px;height:14px;margin-right:4px;color:var(--gris)}
 .tr-op input{margin-top:3px}
 .tr-op.no{color:var(--gris);cursor:default}
 .tr-nota{display:block;font-size:11.5px;color:var(--gris);margin-top:2px}
 .tr-op.no .tr-nota{color:var(--warn)}
-.tr-diff{font-size:12.5px;line-height:1.6;background:var(--fondo);border-radius:6px;padding:8px 10px;margin-bottom:8px}
+.tr-diff{font-size:12.5px;line-height:1.6;background:var(--fondo);border-radius:8px;padding:8px 12px;margin-bottom:8px}
 .tr-diff del{background:#FDE2E1;color:var(--peligro)}
 .tr-diff ins{background:#DDF4E7;color:var(--ok);text-decoration:none}
 .tr-elip{color:var(--gris)}
@@ -440,12 +494,14 @@ tr:hover td{background:var(--azul-claro)}
 #editor.ed-word .w-ctl{background:#EEF3FF;border-bottom:1px dotted var(--azul)}
 #editor.ed-word .w-tab{display:inline-block;min-width:2.5em}
 #editor.ed-word .w-fijo{background:#F3F4F7;border:1px dashed var(--borde);border-radius:6px;padding:6px 10px;margin:0 0 8px;color:var(--gris);cursor:not-allowed;font-size:.92em}
-#editor.ed-word .w-fijo::before{content:'🔒 '}
+#editor.ed-word .w-fijo::before{content:'';display:inline-block;width:12px;height:12px;margin-right:6px;vertical-align:-1px;background:currentColor;-webkit-mask:var(--candado) center/contain no-repeat;mask:var(--candado) center/contain no-repeat}
+#editor.ed-word .w-fijo{--candado:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Crect x='4' y='11' width='16' height='10' rx='2'/%3E%3Cpath d='M8 11V7a4 4 0 0 1 8 0v4'/%3E%3C/svg%3E")}
 #modal.ancho{max-width:980px}
-.ew-previa{background:#E9ECF2;border-radius:8px;padding:8px;min-height:200px;overflow-x:auto}
+.ew-previa{background:#E9ECF2;border-radius:12px;padding:8px;min-height:200px;overflow-x:auto}
 .fj-fila{display:grid;grid-template-columns:1fr 1.4fr 30px;gap:7px;margin-bottom:7px}
-.fj-fila input{padding:7px 9px;border:1px solid var(--borde);border-radius:6px;font-family:inherit;font-size:13px}
-.fj-fila button{background:none;border:none;color:var(--peligro);font-size:16px;cursor:pointer}
+.fj-fila input{padding:8px 10px;border:1px solid var(--borde);border-radius:8px;font-family:inherit;font-size:13px}
+.fj-fila button{display:inline-flex;align-items:center;justify-content:center;background:none;border:none;border-radius:6px;color:var(--gris);cursor:pointer}
+.fj-fila button:hover{color:var(--peligro);background:#FDECEA}
 
 @media(max-width:900px){
   .gen-grid{grid-template-columns:1fr}
@@ -453,27 +509,27 @@ tr:hover td{background:var(--azul-claro)}
      encima, como un cajón, con el resto oscurecido. Antes se quedaba al lado y
      el formulario se quedaba en 160 px. */
   main{position:relative}
-  aside{position:absolute;top:0;bottom:0;left:0;z-index:20;width:min(300px,86vw);box-shadow:4px 0 18px rgba(16,26,61,.25)}
+  aside{position:absolute;top:0;bottom:0;left:0;z-index:20;width:min(300px,86vw);box-shadow:4px 0 16px rgba(11,21,63,.18)}
   aside .aside-inner{width:min(300px,86vw)}
   body.aside-oculto aside{box-shadow:none}
   body:not(.aside-oculto) main::before{content:'';position:absolute;inset:0;background:rgba(16,26,61,.4);z-index:15}
   body:not(.aside-oculto) aside{z-index:20}
-  #tabs{flex-wrap:nowrap;padding:8px 10px 0;-webkit-overflow-scrolling:touch}
-  .tab{white-space:nowrap;flex-shrink:0;padding:9px 12px}
+  #tabs{flex-wrap:nowrap;padding:0 12px;-webkit-overflow-scrolling:touch}
+  .tab{white-space:nowrap;flex-shrink:0;padding:12px 10px 10px}
   #contenido{padding:12px}
   /* En el teléfono la cabecera ocupaba casi una cuarta parte de la pantalla:
      sin subtítulo, y los botones en una sola fila que se desliza. */
-  header{padding:8px 12px;gap:8px}
-  header .sub{display:none}
-  header .logo{font-size:17px}
-  header .spacer{display:none}
-  header .acc-cab{flex:1 0 100%;flex-wrap:nowrap;gap:8px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
-  header .acc-cab::-webkit-scrollbar{display:none}
-  header .acc-cab button{flex-shrink:0;white-space:nowrap}
+  body>header{padding:8px 12px;gap:8px}
+  body>header .sub{display:none}
+  body>header .logo{font-size:15px}
+  body>header .spacer{display:none}
+  body>header .acc-cab{flex:1 0 100%;flex-wrap:nowrap;gap:8px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+  body>header .acc-cab::-webkit-scrollbar{display:none}
+  body>header .acc-cab button{flex-shrink:0;white-space:nowrap}
   .ed-meta{grid-template-columns:1fr}
   /* Las cuatro acciones rápidas, de dos en dos: apiladas ocupaban media pantalla. */
   .rapidas{display:grid;grid-template-columns:1fr 1fr;gap:6px}
-  .rapidas .btn{font-size:12px;padding:8px 9px;text-align:left;line-height:1.3}
+  .rapidas .btn{font-size:12px;padding:8px;text-align:left;line-height:1.3}
   .gen-grid .acciones-gen{bottom:-12px;padding-bottom:12px;margin-bottom:-12px}
 }
 /* Sin ratón no hay «pasar por encima»: los iconos de carpeta se ven siempre. */
@@ -486,23 +542,26 @@ tr:hover td{background:var(--azul-claro)}
 <body>
 
 <header>
-  <button id="btn-aside" onclick="toggleAside()" title="Mostrar / ocultar la biblioteca de plantillas" aria-label="Biblioteca de plantillas">☰</button>
-  <div>
-    <div class="logo">FAP <span>· Generador de Instrumentos Legales</span></div>
-    <div class="sub">Fondo de Áreas Protegidas — Unidad Legal</div>
+  <button id="btn-aside" onclick="toggleAside()" title="Mostrar / ocultar la biblioteca de plantillas" aria-label="Biblioteca de plantillas"><svg class="i i-solo" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg></button>
+  <div class="marca">
+    <div>
+      <div class="logo">Generador de Instrumentos Legales</div>
+      <div class="sub">Fondo de Áreas Protegidas · Unidad Legal</div>
+    </div>
   </div>
   <div class="spacer"></div>
   <div class="acc-cab">
-  <button id="chip-registro" onclick="clicChipRegistro()" title="Registro de contratos del CRM (Excel maestro)">📇 Registro: cargando…</button>
+  <button id="chip-registro" onclick="clicChipRegistro()" title="Registro de contratos del CRM (Excel maestro)">Registro: cargando…</button>
+  <button id="chip-nube" onclick="clicChipNube()" hidden>Biblioteca</button>
   <input type="file" id="reg-file" accept=".json" style="display:none" onchange="cargarRegistroArchivo(event)">
-  <button onclick="abrirFijos()" title="Valores institucionales que se llenan solos en todos los documentos">⚙ Datos fijos</button>
-  <button onclick="abrirMembrete()" title="Encabezado institucional con logos que se repite en todas las páginas del Word">🖼 Membrete</button>
-  <button onclick="exportarBiblioteca()">⬇ Exportar biblioteca</button>
-  <button onclick="document.getElementById('imp-file').click()">⬆ Importar</button>
+  <button onclick="abrirFijos()" title="Valores institucionales que se llenan solos en todos los documentos"><svg class="i" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h9M17 7h3M4 12h3M11 12h9M4 17h11M19 17h1"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="17" r="2"/></svg>Datos fijos</button>
+  <button onclick="abrirMembrete()" title="Encabezado institucional con logos que se repite en todas las páginas del Word"><svg class="i" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.5"/><path d="m21 16-5-5L5 20"/></svg>Membrete</button>
+  <button onclick="exportarBiblioteca()"><svg class="i" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Exportar biblioteca</button>
+  <button onclick="document.getElementById('imp-file').click()"><svg class="i" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4M7 9l5-5 5 5M5 20h14"/></svg>Importar</button>
   <input type="file" id="imp-file" accept=".json" style="display:none" onchange="importarBiblioteca(event)">
   </div>
 </header>
-<div id="aviso-storage">⚠ El almacenamiento local no está disponible en esta vista. Los cambios se guardan en memoria; usa <b>Exportar biblioteca</b> para no perderlos. Al abrir el archivo en tu navegador, el guardado será automático.</div>
+<div id="aviso-storage"><svg class="i" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.3 3.9 2.4 17.5a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg>El almacenamiento local no está disponible en esta vista. Los cambios se guardan en memoria; usa <b>Exportar biblioteca</b> para no perderlos. Al abrir el archivo en tu navegador, el guardado será automático.</div>
 
 <main>
   <aside>
@@ -511,8 +570,8 @@ tr:hover td{background:var(--azul-claro)}
       <div class="cats" id="cats"></div>
       <div id="lista-plantillas"></div>
       <div class="pie">
-        <button class="btn" style="flex:1.4" onclick="document.getElementById('docx-nuevo').click()" title="Sube un .docx etiquetado con {tags}: el formato queda intacto en Word y la herramienta solo lo rellena">⬆ Plantilla Word</button>
-        <button class="btn sec" style="flex:1" onclick="nuevaPlantilla()" title="Plantilla simple redactada aquí mismo (formato limitado)">+ HTML</button>
+        <button class="btn" style="flex:1.4" onclick="document.getElementById('docx-nuevo').click()" title="Sube un .docx etiquetado con {tags}: el formato queda intacto en Word y la herramienta solo lo rellena"><svg class="i" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4M7 9l5-5 5 5M5 20h14"/></svg>Plantilla Word</button>
+        <button class="btn sec" style="flex:1" onclick="nuevaPlantilla()" title="Plantilla simple redactada aquí mismo (formato limitado)"><svg class="i" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>HTML</button>
         <input type="file" id="docx-nuevo" accept=".docx" style="display:none" onchange="crearPlantillaDesdeDocx(event)">
       </div>
     </div>
@@ -640,7 +699,7 @@ const store = {
       // guardado caería a memoria y se perdería todo al recargar, en silencio.
       memStore[k] = v;
       const av = document.getElementById('aviso-storage');
-      if(av){ av.style.display='block'; av.innerHTML = '⚠ <b>El almacenamiento del navegador está lleno</b>: los últimos cambios NO quedaron guardados. Elimina plantillas Word que no uses o haz <b>Exportar biblioteca</b> ya para no perder nada.'; }
+      if(av){ av.style.display='block'; av.innerHTML = ic('alerta') + '<b>El almacenamiento del navegador está lleno</b>: los últimos cambios NO quedaron guardados. Elimina plantillas Word que no uses o haz <b>Exportar biblioteca</b> ya para no perder nada.'; }
       if(!avisoQuotaDado){ avisoQuotaDado = true; alert('El almacenamiento del navegador está lleno y los últimos cambios NO se pudieron guardar.\n\nElimina plantillas Word que no uses (pesan mucho) o usa «Exportar biblioteca» ahora mismo como respaldo.'); }
     }
   },
@@ -825,6 +884,50 @@ const uid = () => 'p' + Date.now().toString(36) + Math.random().toString(36).sli
 // La fecha local: toISOString() da la de Greenwich, que desde las 19h00 de Ecuador ya es mañana.
 const hoy = () => { const t = new Date(), p = n => String(n).padStart(2,'0'); return t.getFullYear()+'-'+p(t.getMonth()+1)+'-'+p(t.getDate()); };
 const esc = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+/* Íconos de línea, con el trazo de los del CLM: toman el color del texto que acompañan.
+   ic() va delante de una palabra (deja su hueco); icSolo() es un botón sin texto. */
+const CARPETA_SVG = '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>';
+const DOC_SVG = '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/>';
+const ICONOS = {
+  panel: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/>',
+  ajustes: '<path d="M4 7h9M17 7h3M4 12h3M11 12h9M4 17h11M19 17h1"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="17" r="2"/>',
+  imagen: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.5"/><path d="m21 16-5-5L5 20"/>',
+  bajar: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
+  subir: '<path d="M12 15V4M7 9l5-5 5 5M5 20h14"/>',
+  alerta: '<path d="M10.3 3.9 2.4 17.5a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/>',
+  carpeta: CARPETA_SVG,
+  carpetaMas: CARPETA_SVG + '<path d="M12 10v6M9 13h6"/>',
+  mover: CARPETA_SVG + '<path d="M9 13h6M13 10.5l2.5 2.5-2.5 2.5"/>',
+  mas: '<path d="M12 5v14M5 12h14"/>',
+  lapiz: '<path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z"/><path d="m13.5 6.5 4 4"/>',
+  basura: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/>',
+  x: '<path d="M18 6 6 18M6 6l12 12"/>',
+  check: '<path d="m5 12 5 5L20 7"/>',
+  derecha: '<path d="m9 6 6 6-6 6"/>',
+  doc: DOC_SVG + '<path d="M9 13h6M9 17h6"/>',
+  excel: DOC_SVG + '<path d="m9.5 12 5 6M14.5 12l-5 6"/>',
+  persona: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+  tabla: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M9 10v10"/>',
+  numero: '<path d="M5 9h14M5 15h14M10 4 8 20M16 4l-2 16"/>',
+  candado: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+  abierto: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.6-1.7"/>',
+  enlace: '<path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1"/>',
+  ojo: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+  libro: '<path d="M3 5h6a3 3 0 0 1 3 3v12a2 2 0 0 0-2-2H3zM21 5h-6a3 3 0 0 0-3 3v12a2 2 0 0 1 2-2h7z"/>',
+  clausula: '<rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2M8 12h8M8 16h5"/>',
+  marcador: '<path d="M19 21l-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/><path d="M12 7v6M9 10h6"/>',
+  numerar: '<path d="M10 6h11M10 12h11M10 18h11M4 6h1v4M4 10h2M6 18H4c0-1 2-2 2-3s-1-1.5-2-1"/>',
+  izq: '<path d="M4 6h16M4 10h10M4 14h16M4 18h10"/>',
+  centro: '<path d="M4 6h16M7 10h10M4 14h16M7 18h10"/>',
+  justificar: '<path d="M4 6h16M4 10h16M4 14h16M4 18h16"/>',
+  deshacer: '<path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-4"/>',
+  rehacer: '<path d="m15 14 5-5-5-5"/><path d="M20 9H9a5 5 0 0 0 0 10h4"/>',
+  arriba: '<path d="m6 15 6-6 6 6"/>',
+  abajo: '<path d="m6 9 6 6 6-6"/>'
+};
+const svgIcono = (n, clase) => `<svg class="${clase}" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONOS[n]}</svg>`;
+function ic(n){ return svgIcono(n, 'i'); }
+function icSolo(n){ return svgIcono(n, 'i i-solo'); }
 const normalizar = s => String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'_').replace(/^_+|_+$/g,'');
 /* B\u00fasqueda por palabras: todas las palabras del texto tecleado deben aparecer
    (en cualquier orden) en alguno de los campos; ignora acentos y may\u00fasculas. */
@@ -952,14 +1055,14 @@ function validarCedula(c){
 function avisoIdentificacion(val){
   const s = String(val||'').replace(/[^\d]/g,'');
   if(!s) return '';
-  if(s.length === 10) return validarCedula(s) ? '' : '⚠ La cédula no pasa la verificación (revisa los dígitos)';
+  if(s.length === 10) return validarCedula(s) ? '' : 'La cédula no pasa la verificación (revisa los dígitos)';
   if(s.length === 13){
-    if(!/001$/.test(s)) return '⚠ Un RUC normalmente termina en 001';
+    if(!/001$/.test(s)) return 'Un RUC normalmente termina en 001';
     const tercero = +s[2];
-    if(tercero < 6 && !validarCedula(s.slice(0,10))) return '⚠ RUC de persona natural: la cédula base no valida';
+    if(tercero < 6 && !validarCedula(s.slice(0,10))) return 'RUC de persona natural: la cédula base no valida';
     return '';
   }
-  return '⚠ Debe tener 10 dígitos (cédula) o 13 (RUC)';
+  return 'Debe tener 10 dígitos (cédula) o 13 (RUC)';
 }
 const esIdVar = v => /cedula|ruc|identificacion/i.test(v);
 
@@ -1667,10 +1770,10 @@ function pasarAlSiguiente(p, archivo){
 }
 function htmlAvisoDescarga(){
   if(!ultimaDescarga || ultimaDescarga.plId !== seleccion) return '';
-  return `<div class="aviso-borrador" id="aviso-descarga">✓ Se descargó «${esc(ultimaDescarga.archivo)}». El formulario quedó listo para el siguiente.
+  return `<div class="aviso-borrador" id="aviso-descarga">${ic('check')}Se descargó «${esc(ultimaDescarga.archivo)}». El formulario quedó listo para el siguiente.
     <button class="btn sec" onclick="volverAUltimaDescarga()">↩ Volver a los datos de este</button>
     <button class="btn sec" onclick="usarUltimaDescargaEnOtra()" title="Por ejemplo: del acta a su autorización, sin teclear de nuevo lo que comparten">→ Usar estos datos en otra plantilla</button>
-    <button class="btn sec" onclick="cerrarAvisoDescarga()" title="Los datos siguen en Historial → Reusar datos">✕</button></div>`;
+    <button class="btn sec" onclick="cerrarAvisoDescarga()" title="Los datos siguen en Historial → Reusar datos" aria-label="Cerrar">${icSolo('x')}</button></div>`;
 }
 function volverAUltimaDescarga(){
   const u = ultimaDescarga;
@@ -1849,6 +1952,7 @@ function guardar(){
   }
   store.set('fap_gen_membrete', JSON.stringify(membreteGuardar));
   store.set('fap_gen_concordancias', JSON.stringify(concordancias));
+  nubeProgramar();
 }
 /* Manda un blob a IndexedDB y, cuando se confirma, vuelve a guardar para que
    esta vez sí salga de localStorage. Así el primer guardado nunca arriesga el
@@ -2060,25 +2164,25 @@ function arbolPickerHtml(cual, excluirId, nivel, padreId){
   const excluidos = excluirId ? descendientesIds(cual, excluirId) : new Set();
   if(excluirId) excluidos.add(excluirId);
   return nodosHijos(cual, padreId).filter(f => !excluidos.has(f.id)).map(f => `
-    <div class="picker-fila" style="padding-left:${8+nivel*16}px" onclick="ejecutarMoverItem('${cual}','${f.id}')">📁 ${esc(f.nombre)}</div>
+    <div class="picker-fila" style="padding-left:${8+nivel*16}px" onclick="ejecutarMoverItem('${cual}','${f.id}')">${ic('carpeta')}${esc(f.nombre)}</div>
     ${arbolPickerHtml(cual, excluirId, nivel+1, f.id)}
   `).join('');
 }
 function abrirMoverItem(cual, itemId){
   moverEnCurso = { cual, tipo:'item', id: itemId };
   abrirModal(`
-    <div class="m-cab"><h3>Mover a carpeta</h3><button onclick="cerrarModal()">✕</button></div>
+    <div class="m-cab"><h3>Mover a carpeta</h3><button onclick="cerrarModal()" aria-label="Cerrar">${icSolo('x')}</button></div>
     <div class="m-cuerpo">
-      <div class="picker-fila raiz" onclick="ejecutarMoverItem('${cual}', null)">📥 Sin carpeta (raíz)</div>
+      <div class="picker-fila raiz" onclick="ejecutarMoverItem('${cual}', null)">Sin carpeta (raíz)</div>
       ${arbolPickerHtml(cual, null, 0, null) || '<p style="font-size:13px;color:var(--gris)">Todavía no hay carpetas. Crea una con «+ Carpeta».</p>'}
     </div>`);
 }
 function abrirMoverCarpeta(cual, id){
   moverEnCurso = { cual, tipo:'carpeta', id };
   abrirModal(`
-    <div class="m-cab"><h3>Mover carpeta</h3><button onclick="cerrarModal()">✕</button></div>
+    <div class="m-cab"><h3>Mover carpeta</h3><button onclick="cerrarModal()" aria-label="Cerrar">${icSolo('x')}</button></div>
     <div class="m-cuerpo">
-      <div class="picker-fila raiz" onclick="ejecutarMoverItem('${cual}', null)">📥 Nivel raíz</div>
+      <div class="picker-fila raiz" onclick="ejecutarMoverItem('${cual}', null)">Nivel raíz</div>
       ${arbolPickerHtml(cual, id, 0, null)}
     </div>`);
 }
@@ -2098,14 +2202,14 @@ function renderNodoCarpeta(cual, folder, nivel, renderItem){
   const n = contarItemsCarpeta(cual, folder.id);
   const pad = 8 + nivel*14;
   let html = `<div class="carpeta-fila" style="padding-left:${pad}px" onclick="toggleCarpeta('${cual}','${folder.id}')">
-    <span class="carpeta-toggle">${abierta ? '▾' : '▸'}</span>
-    <span class="carpeta-nom" title="${esc(folder.nombre)}">📁 ${esc(folder.nombre)}</span>
+    <span class="carpeta-toggle${abierta ? ' abierta' : ''}">${icSolo('derecha')}</span>
+    ${icSolo('carpeta')}<span class="carpeta-nom" title="${esc(folder.nombre)}">${esc(folder.nombre)}</span>
     <span class="carpeta-n">${n}</span>
     <span class="carpeta-acc">
-      <button class="mini-ico" title="Nueva subcarpeta" onclick="event.stopPropagation();crearSubcarpeta('${cual}','${folder.id}')">＋</button>
-      <button class="mini-ico" title="Mover carpeta" onclick="event.stopPropagation();abrirMoverCarpeta('${cual}','${folder.id}')">📂</button>
-      <button class="mini-ico" title="Renombrar" onclick="event.stopPropagation();renombrarCarpetaUI('${cual}','${folder.id}')">✎</button>
-      <button class="mini-ico" title="Eliminar carpeta" onclick="event.stopPropagation();eliminarCarpetaUI('${cual}','${folder.id}')">🗑</button>
+      <button class="mini-ico" title="Nueva subcarpeta" onclick="event.stopPropagation();crearSubcarpeta('${cual}','${folder.id}')">${icSolo('mas')}</button>
+      <button class="mini-ico" title="Mover carpeta" onclick="event.stopPropagation();abrirMoverCarpeta('${cual}','${folder.id}')">${icSolo('mover')}</button>
+      <button class="mini-ico" title="Renombrar" onclick="event.stopPropagation();renombrarCarpetaUI('${cual}','${folder.id}')">${icSolo('lapiz')}</button>
+      <button class="mini-ico" title="Eliminar carpeta" onclick="event.stopPropagation();eliminarCarpetaUI('${cual}','${folder.id}')">${icSolo('basura')}</button>
     </span>
   </div>`;
   if(abierta){
@@ -2168,10 +2272,10 @@ let registroGenerado = null;    // cuándo lo escribió el robot (va fuera del c
    registro sale de la tabla `contratos` y no hay frase que escribir. Sin sesión se pide entrar;
    si la base no responde (sin red, el conector no cargó) queda el camino de siempre, el archivo. */
 const SB_URL = 'https://ydbjbrxfejcvtlhcslza.supabase.co', SB_KEY = 'sb_publishable_V4aHNDinxcKd66h1DbjJjg_rZvjznGJ';
-let sbCliente = null, registroSinSesion = false;
+let sbCliente = null, sbCargando = null, registroSinSesion = false;
 async function clienteSb(){
-  if(!window.supabase) await new Promise((ok, mal) => { const t = document.createElement('script'); t.src = 'vendor/supabase.js';
-    t.onload = ok; t.onerror = () => mal(new Error('no cargó el conector de la base')); document.head.appendChild(t); });
+  if(!window.supabase) await (sbCargando = sbCargando || new Promise((ok, mal) => { const t = document.createElement('script'); t.src = 'vendor/supabase.js';
+    t.onload = ok; t.onerror = () => mal(new Error('no cargó el conector de la base')); document.head.appendChild(t); }));
   return sbCliente || (sbCliente = window.supabase.createClient(SB_URL, SB_KEY, { auth:{ flowType:'pkce', detectSessionInUrl:true, persistSession:true } }));
 }
 // Una fila de `contratos` con los nombres del archivo del robot (los mismos de MAPA_REGISTRO).
@@ -2252,26 +2356,23 @@ async function desbloquearRegistro(){
 }
 /* ============ Proveedores del Excel maestro (solo en esta herramienta) ============
    Cédula o RUC, representante, correo y dirección de cada proveedor. Son datos
-   privados —el RUC de una persona natural es su cédula—, así que el robot los
-   publica aparte (instrumentos/proveedores_export.json) y cifrados con OTRA frase,
-   que solo tiene quien usa el Generador: la del registro la tienen las 20 ACs y no
-   abre este archivo. Ninguna otra herramienta lo pide (lo vigila probar_robot.py).
-   Lo descifrado vive solo en memoria: no se guarda en el navegador. La frase sí
-   (como la del registro), bajo su propia clave. */
-const RUTAS_PROVEEDORES = [
-  './proveedores_export.json',
-  'https://diegodr76-f.github.io/fap-contratos/instrumentos/proveedores_export.json'
-];
-const PROV_KEY_LS = 'fap_gen_clave_proveedores';
+   privados —el RUC de una persona natural es su cédula—: el robot los copia a la base
+   (proveedores_registro), que los da SOLO a quien está en acceso_instrumentos
+   (supabase/11_instrumentos.sql), con su sesión de Microsoft. Antes iban cifrados con
+   una frase propia en un archivo del repositorio, que es público: ahí no se podía
+   quitar el acceso a nadie ni borrar una copia. Ninguna otra herramienta los pide (lo
+   vigila probar_robot.py). Lo leído vive solo en memoria: no se guarda en el navegador. */
 let provExcel = [];            // [{ nombre, identificacion, representante, email, direccion }]
 let provPorClave = new Map();  // normalizar(nombre) → fila de provExcel
-let provEstado = 'cargando';   // cargando | ok | protegido | sin (no se publica) | error (sin conexión)
-let provSobre = null, provGenerado = null;
+let provEstado = 'cargando';   // cargando | ok | entrar (sin sesión) | sin (sin acceso o aún sin copiar) | error (sin conexión)
+let provGenerado = null;
+// La frase de antes ya no sirve para nada: no se deja guardada en el navegador.
+try{ localStorage.removeItem('fap_gen_clave_proveedores'); }catch(e){}
 function ponerProvExcel(lista){
   provExcel = (Array.isArray(lista) ? lista : []).filter(p => p && p.nombre);
   provPorClave = new Map();
   provExcel.forEach(p => { const k = normalizar(p.nombre); if(k && !provPorClave.has(k)) provPorClave.set(k, p); });
-  provEstado = 'ok'; provSobre = null;
+  provEstado = 'ok';
 }
 /* El catálogo de variables (generador/variables_fap.json) es el vocabulario de todas las
    herramientas, y cambia en el repositorio: al abrir se trae y se suma lo que falte, sin que
@@ -2315,58 +2416,19 @@ function fusionarCatalogo(lista){
   return { nuevas, refrescadas };
 }
 async function cargarProveedores(){
-  let sobre = null, faltaArchivo = false;
-  for(const url of RUTAS_PROVEEDORES){
-    const ctl = window.AbortController ? new AbortController() : null;
-    const reloj = setTimeout(() => { if(ctl) ctl.abort(); }, 20000);
-    try{
-      const r = await fetch(url, { cache:'no-store', signal: ctl ? ctl.signal : undefined });
-      if(r.ok){ sobre = await r.json(); break; }
-      if(r.status === 404) faltaArchivo = true;
-    }catch(e){ /* siguiente ruta */ }
-    finally{ clearTimeout(reloj); }
-  }
-  if(!sobre || !fapIsEnc(sobre)){
-    // Sin archivo publicado (falta el secreto PROVEEDORES_KEY) no es un error: queda
-    // el camino de siempre, traerlos del Excel a mano.
-    provEstado = faltaArchivo && !sobre ? 'sin' : 'error';
-    if(tabActual === 'contrapartes') renderContenido();
-    return;
-  }
-  provGenerado = sobre.generado || null;
-  let pass = '';
-  try{ pass = localStorage.getItem(PROV_KEY_LS) || ''; }catch(e){}
-  let lista = null;
-  if(pass){ try{ lista = await fapDecrypt(sobre, pass); }catch(e){ lista = null; } }
-  if(Array.isArray(lista)) ponerProvExcel(lista);
-  else { provSobre = sobre; provEstado = 'protegido'; }
-  if(tabActual === 'contrapartes') renderContenido();
-}
-async function desbloquearProveedores(){
-  if(!provSobre){ await cargarProveedores(); if(provEstado !== 'protegido') return provEstado === 'ok'; }
-  let aviso = '';
-  for(;;){
-    const r = await pedirDatos({
-      titulo: 'Abrir los proveedores del Excel maestro',
-      ok: 'Abrir',
-      ayuda: (aviso ? `<b style="color:var(--peligro)">${esc(aviso)}</b><br>` : '') +
-        'Los datos de los proveedores (cédula o RUC, representante, correo, dirección) se publican cifrados con <b>su propia frase</b>: la que guardaste en el secreto <code>PROVEEDORES_KEY</code> del repositorio. <b>No es la del registro</b>, que tienen las ACs. Queda guardada en este navegador.',
-      campos: [{ nombre:'frase', etiqueta:'Frase de proveedores', tipo:'clave' }],
-      validar: v => v.frase ? '' : 'Escribe la frase de proveedores.'
-    });
-    if(!r) return false;
-    let lista = null;
-    try{ lista = await fapDecrypt(provSobre, r.frase); }catch(e){ lista = null; }
-    if(Array.isArray(lista)){
-      let guardada = true;
-      try{ localStorage.setItem(PROV_KEY_LS, r.frase); }catch(e){ guardada = false; }
-      ponerProvExcel(lista);
-      renderContenido();
-      avisar(`Proveedores abiertos: ${provExcel.length}.` + (guardada ? '' : ' Este navegador no deja guardar la frase: se pedirá de nuevo la próxima vez.'));
-      return true;
+  try{
+    const db = await Promise.race([clienteSb(), new Promise((_, no) => setTimeout(() => no(new Error('sin respuesta')), 8000))]);
+    const { data:{ session } } = await db.auth.getSession();
+    if(!session) provEstado = 'entrar';
+    else {
+      // Sin acceso la base no da error: no devuelve la fila. Es lo mismo que «el robot aún no copió».
+      const r = await db.from('proveedores_registro').select('generado,filas').eq('id', 1).maybeSingle();
+      if(r.error) provEstado = 'error';
+      else if(!r.data) provEstado = 'sin';
+      else { provGenerado = r.data.generado || null; ponerProvExcel(r.data.filas); }
     }
-    aviso = 'Frase incorrecta. Inténtalo de nuevo.';
-  }
+  }catch(e){ provEstado = 'error'; }
+  if(tabActual === 'contrapartes') renderContenido();
 }
 function edadDe(generado){
   if(!generado) return null;
@@ -2380,10 +2442,12 @@ function edadDe(generado){
 function htmlEstadoProveedores(){
   if(provEstado === 'ok'){
     const e = edadDe(provGenerado);
-    return `<div class="prov-estado ok">📇 <b>${provExcel.length}</b> proveedores del Excel maestro${e ? ' (' + esc(e.txt) + ')' : ''}${e && e.vieja ? ' <b>— el robot no ha vuelto a correr</b>' : ''}. Se leen con tu frase de proveedores: las ACs no los ven. Lo que edites aquí manda sobre el Excel.</div>`;
+    return `<div class="prov-estado ok">${ic('tabla')}<b>${provExcel.length}</b> proveedores del Excel maestro${e ? ' (' + esc(e.txt) + ')' : ''}${e && e.vieja ? ' <b>— el robot no ha vuelto a correr</b>' : ''}. Vienen de la base y solo los lee tu cuenta: las ACs no los ven. Lo que edites aquí manda sobre el Excel.</div>`;
   }
-  if(provEstado === 'protegido')
-    return `<div class="prov-estado pend">🔒 Los datos de los proveedores del Excel maestro están publicados, cifrados con tu frase de proveedores. <button class="btn sec mini" onclick="desbloquearProveedores()">Abrir</button></div>`;
+  if(provEstado === 'entrar')
+    return `<div class="prov-estado pend">${ic('candado')}Los proveedores del Excel maestro, con su cédula o RUC, están en la base. Entra con tu cuenta del FIAS para verlos. <button class="btn sec mini" onclick="entrarMicrosoft()">Entrar con Microsoft</button></div>`;
+  if(provEstado === 'sin')
+    return `<div class="prov-estado pend">${ic('candado')}Tu cuenta no tiene acceso a los proveedores del Excel maestro, o el robot aún no los copió a la base. El acceso se da en Supabase, en la tabla <code>acceso_instrumentos</code>.</div>`;
   if(provEstado === 'error')
     return `<div class="prov-estado pend">No se pudo descargar la lista de proveedores del Excel maestro. <button class="btn sec mini" onclick="provEstado='cargando';renderContenido();cargarProveedores()">Reintentar</button></div>`;
   return '';
@@ -2404,19 +2468,19 @@ function pintarChipRegistro(){
   b.classList.remove('reg-ok', 'reg-pend');
   if(registroEstado==='ok'){
     const e = edadRegistro();
-    b.textContent = `📇 Registro: ${registro.length} contratos${e && e.vieja ? ' · sin actualizar' : ''}`;
+    b.textContent = `Registro: ${registro.length} contratos${e && e.vieja ? ' · sin actualizar' : ''}`;
     b.classList.add(e && e.vieja ? 'reg-pend' : 'reg-ok');
     b.title = `Registro de contratos cargado${e ? ' (' + e.txt + ')' : ''}. Clic para recargar.`;
   }
   else if(registroEstado==='protegido'){
-    b.textContent = registroSinSesion ? '📇 Registro: entrar con Microsoft' : '📇 Registro: protegido · desbloquear'; b.classList.add('reg-pend');
+    b.textContent = registroSinSesion ? 'Registro: entrar con Microsoft' : 'Registro: protegido · desbloquear'; b.classList.add('reg-pend');
     b.title = registroSinSesion ? 'Pulsa para entrar con tu cuenta del FIAS: es la misma sesión del CLM.' : 'El registro de contratos se publica cifrado. Pulsa y escribe la frase de acceso (la misma del CLM): queda guardada y abre las dos herramientas.';
   }
   else if(registroEstado==='error'){
-    b.textContent = '📇 Registro: sin conexión · reintentar'; b.classList.add('reg-pend');
+    b.textContent = 'Registro: sin conexión · reintentar'; b.classList.add('reg-pend');
     b.title = 'No se pudo descargar el registro. Clic para reintentar; si sigue sin conexión, te dejo cargar el archivo contratos_export.json a mano.';
   }
-  else { b.textContent = '📇 Registro: cargando…'; b.title = 'Registro de contratos del CRM (Excel maestro)'; }
+  else { b.textContent = 'Registro: cargando…'; b.title = 'Registro de contratos del CRM (Excel maestro)'; }
 }
 async function clicChipRegistro(){
   if(registroEstado === 'cargando') return;
@@ -2867,13 +2931,13 @@ function aplicarFijos(vars, datos){
 /* ============ Render: sidebar ============ */
 function renderCats(){
   const c = document.getElementById('cats');
-  c.innerHTML = `<button class="chip" onclick="crearSubcarpeta('pl', null)">📁＋ Carpeta</button>`;
+  c.innerHTML = `<button class="chip" onclick="crearSubcarpeta('pl', null)">${ic('carpetaMas')}Carpeta</button>`;
 }
 function renderItemPlantilla(p, nivel){
   const pad = 8 + (nivel||0)*14;
   return `<div class="item-pl ${seleccion===p.id?'sel':''}" style="padding-left:${pad}px" onclick="seleccionar('${p.id}')">
       <div class="nom">${esc(p.nombre)}</div>
-      <div class="meta">${p.tipo==='docx' ? '<span class="badge badge-word">WORD</span>' : ''}<span>act. ${p.actualizado}</span><button class="mini-ico" title="Mover a otra carpeta" onclick="event.stopPropagation();abrirMoverItem('pl','${p.id}')">📂</button></div>
+      <div class="meta">${p.tipo==='docx' ? '<span class="badge badge-word">Word</span>' : ''}<span>act. ${p.actualizado}</span><button class="mini-ico" title="Mover a otra carpeta" aria-label="Mover a otra carpeta" onclick="event.stopPropagation();abrirMoverItem('pl','${p.id}')">${icSolo('mover')}</button></div>
     </div>`;
 }
 function renderLista(){
@@ -2886,7 +2950,7 @@ function renderLista(){
     cont.innerHTML = filtradas.map(p => `
       <div class="item-pl ${seleccion===p.id?'sel':''}" onclick="seleccionar('${p.id}')">
         <div class="nom">${esc(p.nombre)}</div>
-        <div class="meta">${p.carpetaId ? `<span class="badge" title="Carpeta">${esc(rutaCarpeta('pl',p.carpetaId))}</span>` : ''}${p.tipo==='docx' ? '<span class="badge badge-word">WORD</span>' : ''}<span>act. ${p.actualizado}</span><button class="mini-ico" title="Mover a otra carpeta" onclick="event.stopPropagation();abrirMoverItem('pl','${p.id}')">📂</button></div>
+        <div class="meta">${p.carpetaId ? `<span class="badge" title="Carpeta">${esc(rutaCarpeta('pl',p.carpetaId))}</span>` : ''}${p.tipo==='docx' ? '<span class="badge badge-word">Word</span>' : ''}<span>act. ${p.actualizado}</span><button class="mini-ico" title="Mover a otra carpeta" aria-label="Mover a otra carpeta" onclick="event.stopPropagation();abrirMoverItem('pl','${p.id}')">${icSolo('mover')}</button></div>
       </div>`).join('');
     cont.scrollTop = top;
     return;
@@ -3036,7 +3100,7 @@ function renderContenidoInterno(){
   const p = plActual();
   if(!p){
     const pedir = { lote: 'Para generar varios documentos a la vez, primero elige la plantilla.', editar: 'Elige la plantilla que quieres editar.' }[tabActual];
-    const boton = `<button class="btn" onclick="abrirLista()" style="margin-top:14px">📂 Elegir una plantilla</button>`;
+    const boton = `<button class="btn" onclick="abrirLista()" style="margin-top:14px">${ic('carpeta')}Elegir una plantilla</button>`;
     if(pedir){ c.innerHTML = `<div class="vacio"><b>${pedir}</b><br>${boton}</div>`; return; }
     c.innerHTML = `<div class="bienvenida">
       <h2>¿Cómo genero un documento?</h2>
@@ -3059,18 +3123,23 @@ function renderContenidoInterno(){
 
 /* ============ Generar (uno) ============ */
 const mismoTexto = (a, b) => normalizar(a) === normalizar(b);
+/* «Nombre del área protegida» bajo «Área protegida», o «Número del contrato» bajo
+   «N.º de contrato», no ayudan: dicen lo mismo con relleno. Se comparan sin esas palabras. */
+const RELLENO_ROTULO = new Set(['nombre','numero','n','no','de','del','la','el','los','las','a','o']);
+const nucleoRotulo = s => normalizar(s).split('_').filter(w => w && !RELLENO_ROTULO.has(w)).join(' ');
+const repiteRotulo = (desc, rot) => mismoTexto(desc, rot) || nucleoRotulo(desc) === nucleoRotulo(rot);
 function renderGenerar(c, p){
   if(editandoDoc){
     c.innerHTML = `
       ${htmlAvisoBorrador()}
-      <div class="banner-edicion">✏ Estás editando el documento final: lo que ves es exactamente lo que se descargará. Puedes insertar cláusulas del repositorio (📋) y renumerar (🔢).
+      <div class="banner-edicion">${ic('lapiz')}Estás editando el documento final: lo que ves es exactamente lo que se descargará. Puedes insertar cláusulas del repositorio (${icSolo('clausula')}) y renumerar (${icSolo('numerar')}).
         <button class="btn sec mini" style="margin-left:auto" onclick="salirEdicionDoc()">← Volver al formulario</button>
       </div>
       ${membreteHTMLPreview(datosForm) ? `<div style="background:#fff;border:1px solid var(--borde);border-radius:8px;padding:12px 32px 2px;margin-bottom:10px">${membreteHTMLPreview(datosForm)}</div>` : ''}
       ${buildToolbar('preview', false, false)}
       <div id="preview" class="editando" contenteditable="true" oninput="sincronizarDocEditado()">${docEditado}</div>
       <div class="acciones-gen">
-        <button class="btn" onclick="descargarWord()">⬇ Descargar Word (.docx)</button>
+        <button class="btn" onclick="descargarWord()">${ic('bajar')}Descargar Word (.docx)</button>
       </div>`;
     return;
   }
@@ -3090,11 +3159,10 @@ function renderGenerar(c, p){
   const selectoresConc = concs.filter(g => !seDeriva(g, vars)).map(g => {
     const idx = indiceConc(g.nombre);
     const gobernadas = Object.keys(g.tags||{}).filter(t => vars.includes(t));
-    return `<div class="campo"><label for="conc_${esc(g.nombre)}">${esc(g.etiqueta)}</label>
-      <select id="conc_${esc(g.nombre)}" onchange="aplicarConcordanciaUI('${esc(g.nombre)}', this.selectedIndex)">
-        ${(g.opciones||[]).map((o,i)=>`<option value="${i}" ${i===idx?'selected':''}>${esc(o)}</option>`).join('')}
-      </select>
-      <div class="nota" title="${esc(gobernadas.map(t=>`{{${t}}}`).join(' '))}">${gobernadas.length ? `Ajusta ${gobernadas.length} ${gobernadas.length===1?'palabra':'palabras'} del documento` : 'No cambia nada en esta plantilla'}</div></div>`;
+    const n = esc(g.nombre);
+    return `<fieldset class="conc-grupo" id="conc_${n}"><legend>${esc(g.etiqueta)}</legend>
+      <div class="seg">${(g.opciones||[]).map((o,i)=>`<label><input type="radio" name="conc_${n}" value="${i}" ${i===idx?'checked':''} onchange="aplicarConcordanciaUI('${n}', ${i})"><span>${esc(o)}</span></label>`).join('')}</div>
+      <div class="nota" title="${esc(gobernadas.map(t=>`{{${t}}}`).join(' '))}">${gobernadas.length ? `Ajusta ${gobernadas.length} ${gobernadas.length===1?'palabra':'palabras'} del documento` : 'No cambia nada en esta plantilla'}</div></fieldset>`;
   }).join('');
 
   const campos = varsCampo.map(v => {
@@ -3110,7 +3178,7 @@ function renderGenerar(c, p){
     }
     if(esLargo(v)){
       const phL = reg && reg.ejemplo ? ` placeholder="p. ej. ${esc(reg.ejemplo)}"` : ' placeholder="Escribe o pega el texto. Cada Enter es un párrafo nuevo en el documento."';
-      const notaL = reg && reg.descripcion && !mismoTexto(reg.descripcion, etiqueta(v)) ? `<div class="nota">${esc(reg.descripcion)}</div>` : '';
+      const notaL = reg && reg.descripcion && !repiteRotulo(reg.descripcion, etiqueta(v)) ? `<div class="nota">${esc(reg.descripcion)}</div>` : '';
       const astL = esRequerido(v) ? '<span class="oblig-ast" title="Obligatorio: sin este dato no se genera el documento">*</span>' : '';
       return `<div class="campo campo-largo"><label for="f_${v}">${esc(etiqueta(v))}${astL} <span class="tag-var">{{${esc(v)}}}</span>${fijos[v] ? ' <span class="tag-auto">fijo</span>' : ''}
         <button type="button" class="btn-largo" onclick="alternarLargo('${v}')" title="Volver a una casilla de una sola línea">¶ texto largo ✕</button></label>
@@ -3124,7 +3192,7 @@ function renderGenerar(c, p){
     const pegar = cortoLibre ? ` onpaste="pegarEnCampo(event, '${v}')"` : '';
     const ph = reg && reg.ejemplo ? ` placeholder="p. ej. ${esc(reg.ejemplo)}"` : '';
     const tagFijo = fijos[v] ? ' <span class="tag-auto">fijo</span>' : '';
-    const nota = reg && reg.descripcion && !mismoTexto(reg.descripcion, etiqueta(v)) ? `<div class="nota">${esc(reg.descripcion)}</div>` : '';
+    const nota = reg && reg.descripcion && !repiteRotulo(reg.descripcion, etiqueta(v)) ? `<div class="nota">${esc(reg.descripcion)}</div>` : '';
     const warn = esIdVar(v) ? `<div class="warn-txt" id="w_${v}">${avisoIdentificacion(datosForm[v])}</div>` : '';
     // El campo del que sale un grupo de número dice qué ajusta: no hay que elegirlo aparte.
     const sigue = concs.filter(g => g.segun === v).map(g => {
@@ -3146,10 +3214,10 @@ function renderGenerar(c, p){
   c.innerHTML = `
     ${htmlAvisoDescarga()}${htmlAvisoBorrador()}${htmlAvisoDatosTraidos()}
     <div class="rapidas">
-      <button class="btn sec" onclick="abrirPickerRegistro()" ${registroEstado==='protegido'?'title="El registro está protegido: te pediré la frase de acceso"':(registroEstado!=='ok'?'title="El registro aún no está cargado"':'')}>📇 Tomar datos del registro</button>
-      <button class="btn sec" onclick="abrirPickerContraparte()">👤 Usar contraparte guardada</button>
-      <button class="btn sec" onclick="abrirPickerDocumento()" title="Pasa a este formulario los datos de un documento que ya generaste">📄 Tomar datos de otro documento</button>
-      ${tieneNumero ? `<button class="btn sec" onclick="aplicarNumeroSugerido()">№ Sugerir número siguiente</button>` : ''}
+      <button class="btn sec" onclick="abrirPickerRegistro()" ${registroEstado==='protegido'?'title="El registro está protegido: te pediré la frase de acceso"':(registroEstado!=='ok'?'title="El registro aún no está cargado"':'')}>${ic('tabla')}Tomar datos del registro</button>
+      <button class="btn sec" onclick="abrirPickerContraparte()">${ic('persona')}Usar contraparte guardada</button>
+      <button class="btn sec" onclick="abrirPickerDocumento()" title="Pasa a este formulario los datos de un documento que ya generaste">${ic('doc')}Tomar datos de otro documento</button>
+      ${tieneNumero ? `<button class="btn sec" onclick="aplicarNumeroSugerido()">${ic('numero')}Sugerir número siguiente</button>` : ''}
     </div>
     <div class="gen-grid">
       <div>
@@ -3164,8 +3232,8 @@ function renderGenerar(c, p){
         </div>
         ${esDocx ? htmlCondiciones(p) + htmlListas(p) : ''}
         <div class="acciones-gen">
-          <button class="btn" onclick="descargarWord()">⬇ Descargar Word (.docx)</button>
-          ${esDocx ? '' : '<button class="btn sec" onclick="editarDocumento()" title="Retocar el texto final: cambiar redacción, insertar o quitar cláusulas">✏ Editar documento final</button>'}
+          <button class="btn" onclick="descargarWord()">${ic('bajar')}Descargar Word (.docx)</button>
+          ${esDocx ? '' : '<button class="btn sec" onclick="editarDocumento()" title="Retocar el texto final: cambiar redacción, insertar o quitar cláusulas">' + ic('lapiz') + 'Editar documento final</button>'}
           <button class="btn sec" onclick="limpiarForm()">Limpiar campos</button>
         </div>
       </div>
@@ -3288,7 +3356,7 @@ function estadoCampos(p){
 }
 function htmlProgreso(est){
   const total = est.editables.length;
-  if(!est.pendientes.length) return `<span class="listo">✓ ${total} de ${total} campos</span>`;
+  if(!est.pendientes.length) return `<span class="listo">${ic('check')}${total} de ${total} campos</span>`;
   const n = est.pendientesOblig.length;
   const cola = n
     ? `<span class="pend oblig" onclick="irAPrimerFaltante()" title="Sin estos datos no se genera el documento">${n} obligatorio${n===1?'':'s'} sin llenar →</span>`
@@ -3345,7 +3413,7 @@ function confirmarPendientes(p){
    plantillas y queda registrado en el repositorio. */
 function bloquearPorObligatorios(lista){
   abrirModal(`
-    <div class="m-cab"><h3>⛔ Faltan datos obligatorios</h3><button onclick="cerrarModal()">✕</button></div>
+    <div class="m-cab"><h3>Faltan datos obligatorios</h3><button onclick="cerrarModal()" aria-label="Cerrar">${icSolo('x')}</button></div>
     <div class="m-cuerpo">
       <p style="font-size:13px;line-height:1.55">Sin ${lista.length === 1 ? 'este dato' : 'estos datos'} el instrumento saldría defectuoso, así que el Word no se genera:</p>
       <ul class="lista-oblig">
@@ -3591,7 +3659,7 @@ async function abrirPickerRegistro(){
     return;
   }
   abrirModal(`
-    <div class="m-cab"><h3>Tomar datos de un contrato del registro</h3><button onclick="cerrarModal()">✕</button></div>
+    <div class="m-cab"><h3>Tomar datos de un contrato del registro</h3><button onclick="cerrarModal()" aria-label="Cerrar">${icSolo('x')}</button></div>
     <div class="m-cuerpo">
       <div class="reg-filtros">
         <input type="search" id="pk-busq" placeholder="Buscar por número, proveedor, área…" aria-label="Buscar por número, proveedor, área…" oninput="renderPickerRegistro()">
@@ -3673,14 +3741,14 @@ function renderContrapartes(c){
       <td style="white-space:nowrap">
         <button class="btn sec mini" onclick="${r.i >= 0 ? `usarContraparte(${r.i})` : `usarProveedorExcel(${r.j})`}">Usar</button>
         <button class="btn sec mini" onclick="editarContraparte(${r.i}${r.i < 0 ? ', ' + r.j : ''})" title="${r.i < 0 ? 'Guarda una copia aquí con tus cambios: lo tuyo manda sobre el Excel' : 'Editar'}">Editar</button>
-        ${r.i >= 0 ? `<button class="btn peligro mini" onclick="eliminarContraparte(${r.i})">✕</button>` : '<span class="btn-hueco" title="Viene del Excel maestro: para quitarlo, quítalo del Excel"></span>'}
+        ${r.i >= 0 ? `<button class="btn peligro mini" onclick="eliminarContraparte(${r.i})" aria-label="Quitar">${icSolo('x')}</button>` : '<span class="btn-hueco" title="Viene del Excel maestro: para quitarlo, quítalo del Excel"></span>'}
       </td>
     </tr>`; }).join('');
   c.innerHTML = `
     <div class="hist-acciones">
       <button class="btn" onclick="editarContraparte(-1)">+ Nueva contraparte</button>
       <button class="btn sec" onclick="importarProveedoresRegistro()" ${registroEstado!=='ok'?'disabled title="El registro no está cargado: desbloquéalo con el botón «Registro» de la cabecera"':'title="Trae los nombres de los proveedores del registro de contratos"'}>Importar proveedores del registro</button>
-      <button class="btn sec" onclick="abrirContrapartesExcel()" title="Completa cédula o RUC, representante, correo y dirección desde el Excel. Se lee en esta computadora: no se sube ni se publica.">📊 Traer datos del Excel maestro</button>
+      <button class="btn sec" onclick="abrirContrapartesExcel()" title="Completa cédula o RUC, representante, correo y dirección desde el Excel. Se lee en esta computadora: no se sube ni se publica.">${ic('excel')}Traer datos del Excel maestro</button>
     </div>
     ${htmlEstadoProveedores()}
     ${provEstado !== 'ok' && contrapartes.length && contrapartes.some(x => !x.identificacion) ? `<div class="nota" style="margin:-4px 0 10px">${contrapartes.filter(x => !x.identificacion).length} de ${contrapartes.length} contrapartes no tienen cédula ni RUC. El registro de contratos solo trae el nombre; el resto se completa de una vez con «Traer datos del Excel maestro».</div>` : ''}
@@ -3698,7 +3766,7 @@ function editarContraparte(i, j){
   const x = i >= 0 ? contrapartes[i] : e ? { nombre: e.nombre || '', identificacion: e.identificacion || '', representante: e.representante || '', email: e.email || '', direccion: e.direccion || '' }
     : { nombre:'', identificacion:'', representante:'', email:'', direccion:'' };
   abrirModal(`
-    <div class="m-cab"><h3>${i>=0?'Editar':e?'Editar proveedor del Excel maestro':'Nueva'} contraparte</h3><button onclick="cerrarModal()">✕</button></div>
+    <div class="m-cab"><h3>${i>=0?'Editar':e?'Editar proveedor del Excel maestro':'Nueva'} contraparte</h3><button onclick="cerrarModal()" aria-label="Cerrar">${icSolo('x')}</button></div>
     <div class="m-cuerpo">
       ${e ? '<p class="nota" style="margin:0 0 10px">Se guarda una copia aquí, y lo que cambies manda sobre el Excel maestro. El Excel no se toca.</p>' : ''}
       <div class="campo"><label for="cp-nombre">Nombre / Razón social</label><input id="cp-nombre" value="${esc(x.nombre)}"></div>
@@ -3709,7 +3777,7 @@ function editarContraparte(i, j){
     </div>
     <div class="m-pie">
       <button class="btn sec" onclick="cerrarModal()">Cancelar</button>
-      <button class="btn" onclick="guardarContraparte(${i})">💾 Guardar</button>
+      <button class="btn" onclick="guardarContraparte(${i})">Guardar</button>
     </div>`);
 }
 function guardarContraparte(i){
@@ -3926,10 +3994,10 @@ function fusionarContrapartesExcel(filas, agregar, simular){
 function abrirContrapartesExcel(){
   cpExcel = null;
   abrirModal(`
-    <div class="m-cab"><h3>Traer contrapartes del Excel maestro</h3><button onclick="cerrarModal()">✕</button></div>
+    <div class="m-cab"><h3>Traer contrapartes del Excel maestro</h3><button onclick="cerrarModal()" aria-label="Cerrar">${icSolo('x')}</button></div>
     <div class="m-cuerpo">
       <p style="font-size:13px;line-height:1.55;margin:0 0 10px">Elige el Excel donde están los datos de los proveedores (cédula o RUC, representante, correo, dirección). <b>Se lee en esta computadora: no se sube ni se publica.</b></p>
-      <label class="btn" style="cursor:pointer;display:inline-block">📂 Elegir el archivo .xlsx<input type="file" id="cpx-archivo" accept=".xlsx,.xlsm" style="display:none" onchange="cargarExcelContrapartes(event)"></label>
+      <label class="btn" style="cursor:pointer;display:inline-block">${ic('carpeta')}Elegir el archivo .xlsx<input type="file" id="cpx-archivo" accept=".xlsx,.xlsm" style="display:none" onchange="cargarExcelContrapartes(event)"></label>
       <div class="campo" style="margin-top:14px"><label>…o copia las filas en Excel, con su fila de encabezados, y pégalas aquí</label>
         <textarea class="pegar-caja" id="cpx-pegar" rows="4" placeholder="Nombre del proveedor&#9;RUC&#9;Correo&#9;Dirección"></textarea></div>
       <button class="btn sec" onclick="pegarExcelContrapartes()">Usar lo pegado</button>
@@ -3983,7 +4051,7 @@ function renderContrapartesExcel(){
   const muestra = filas.slice(0, 3).map(d => `<tr>${CAMPOS_CP.map(c => `<td>${esc(d[c.campo] || '')}</td>`).join('')}</tr>`).join('');
   const hayOtros = ['identificacion','representante','email','direccion'].some(c => x.mapa[c] >= 0);
   abrirModal(`
-    <div class="m-cab"><h3>Traer contrapartes del Excel maestro</h3><button onclick="cerrarModal()">✕</button></div>
+    <div class="m-cab"><h3>Traer contrapartes del Excel maestro</h3><button onclick="cerrarModal()" aria-label="Cerrar">${icSolo('x')}</button></div>
     <div class="m-cuerpo">
       <div class="reg-filtros">
         ${x.hojas.length > 1 ? `<label style="font-size:12.5px">Hoja <select id="cpx-hoja" onchange="cambiarHojaCpExcel(this.value)">${x.hojas.map((o, i) => `<option value="${i}" ${i === x.hoja ? 'selected' : ''}>${esc(o.nombre)}</option>`).join('')}</select></label>` : ''}
@@ -4067,16 +4135,15 @@ function usarContraparte(i){
 }
 let pickerCp = [];   // la vista con la que se abrió el selector, para elegir por índice
 function abrirPickerContraparte(){
-  if(provEstado === 'protegido' && !contrapartes.length){ desbloquearProveedores().then(ok => { if(ok) abrirPickerContraparte(); }); return; }
   pickerCp = contrapartesVista();
   if(!pickerCp.length){
     if(confirm('Aún no tienes contrapartes guardadas.\n\n¿Quieres crear la primera ahora?')) { editarContraparte(-1); }
     return;
   }
   abrirModal(`
-    <div class="m-cab"><h3>Usar contraparte guardada</h3><button onclick="cerrarModal()">✕</button></div>
+    <div class="m-cab"><h3>Usar contraparte guardada</h3><button onclick="cerrarModal()" aria-label="Cerrar">${icSolo('x')}</button></div>
     <div class="m-cuerpo">
-      ${provEstado === 'protegido' ? `<div class="prov-estado pend" style="margin-bottom:8px">🔒 Faltan los proveedores del Excel maestro. <button class="btn sec mini" onclick="desbloquearProveedores().then(ok => { if(ok) abrirPickerContraparte(); })">Abrir</button></div>` : ''}
+      ${provEstado === 'entrar' ? `<div class="prov-estado pend" style="margin-bottom:8px">${ic('candado')}Faltan los proveedores del Excel maestro. <button class="btn sec mini" onclick="entrarMicrosoft()">Entrar con Microsoft</button></div>` : ''}
       <div class="reg-filtros"><input type="search" id="pc-busq" placeholder="Buscar por nombre, cédula o RUC…" aria-label="Buscar por nombre, cédula o RUC…" oninput="renderPickerContraparte()"></div>
       <div class="reg-lista" id="pc-lista"></div>
     </div>`);
@@ -4176,7 +4243,7 @@ function fuentesDeDatos(){
 function abrirPickerDocumento(){
   const p = plActual(); if(!p) return;
   abrirModal(`
-    <div class="m-cab"><h3>Tomar datos de otro documento</h3><button onclick="cerrarModal()">✕</button></div>
+    <div class="m-cab"><h3>Tomar datos de otro documento</h3><button onclick="cerrarModal()" aria-label="Cerrar">${icSolo('x')}</button></div>
     <div class="m-cuerpo">
       <p class="nota" style="margin:0 0 8px">Pasa a «${esc(p.nombre)}» los datos que ya escribiste en otro documento: lo que se llama igual llega tal cual, con el género y las tablas.</p>
       <div class="reg-filtros"><input type="search" id="pd-busq" placeholder="Buscar por plantilla, archivo o dato (contrato, proveedor…)" aria-label="Buscar por plantilla, archivo o dato (contrato, proveedor…)" oninput="renderPickerDocumento()"></div>
@@ -4246,16 +4313,16 @@ function htmlAvisoDatosTraidos(){
   const a = avisoDatosTraidos, p = plActual();
   if(!a || !p) return '';
   const faltan = estadoCampos(p).pendientes.length;
-  return `<div class="aviso-borrador" id="aviso-traidos">✓ Se trajeron ${a.n} dato${a.n === 1 ? '' : 's'} de «${esc(a.origen)}».
+  return `<div class="aviso-borrador" id="aviso-traidos">${ic('check')}Se trajeron ${a.n} dato${a.n === 1 ? '' : 's'} de «${esc(a.origen)}».
     ${faltan ? `<button class="btn sec" onclick="irAPrimerFaltante()">Falta${faltan === 1 ? '' : 'n'} ${faltan} por llenar →</button>` : 'No falta ninguno.'}
     ${a.sinGenero.length ? `<span style="color:#8A5A00">Elige a mano: ${esc(a.sinGenero.join(', '))} (el documento de origen no lo dejaba claro).</span>` : ''}
-    <button class="btn sec" onclick="avisoDatosTraidos=null;renderContenido()">✕</button></div>`;
+    <button class="btn sec" onclick="avisoDatosTraidos=null;renderContenido()" aria-label="Cerrar">${icSolo('x')}</button></div>`;
 }
 /* El camino inverso: con los datos en la mano, elegir a qué plantilla van. */
 function abrirPickerDestino(f){
   fuenteParaDestino = f;
   abrirModal(`
-    <div class="m-cab"><h3>Usar estos datos en otra plantilla</h3><button onclick="cerrarModal()">✕</button></div>
+    <div class="m-cab"><h3>Usar estos datos en otra plantilla</h3><button onclick="cerrarModal()" aria-label="Cerrar">${icSolo('x')}</button></div>
     <div class="m-cuerpo">
       <p class="nota" style="margin:0 0 8px">Datos de «${esc(f.nombre)}». Elige el documento que sigue: llega con todo lo que comparten ya escrito.</p>
       <div class="reg-filtros"><input type="search" id="pt-busq" placeholder="Buscar plantilla…" aria-label="Buscar plantilla…" oninput="renderPickerDestino()"></div>
@@ -4275,7 +4342,7 @@ function renderPickerDestino(){
   }).filter(r => r.n > 0).sort((a, b) => b.n - a.n);
   lista.innerHTML = filas.length ? filas.map(({ p, n }) => `
     <div class="reg-fila" onclick="usarDatosEn('${esc(p.id)}')">
-      <div class="d"><div class="l1">${esc(p.nombre)}</div>${p.carpetaId ? `<div class="l2">📁 ${esc(rutaCarpeta('pl', p.carpetaId))}</div>` : ''}</div>
+      <div class="d"><div class="l1">${esc(p.nombre)}</div>${p.carpetaId ? `<div class="l2">${ic('carpeta')}${esc(rutaCarpeta('pl', p.carpetaId))}</div>` : ''}</div>
       <div class="l2" style="white-space:nowrap;font-weight:600">llena ${n} campo${n === 1 ? '' : 's'}</div>
     </div>`).join('') : '<div style="padding:14px;color:var(--gris);font-size:13px">Ninguna otra plantilla pide estos datos.</div>';
 }
@@ -4322,7 +4389,7 @@ function renderLote(c, p){
         ${concsLote.map(g => { const sel = fila._conc && fila._conc[g.nombre] != null ? fila._conc[g.nombre] : '';
           return `<td><select class="lt-conc" onchange="editarConcLote(${i},'${g.nombre}',this.value)" aria-label="${esc(g.etiqueta)} del documento ${i+1}"><option value="">Como en Generar</option>${(g.opciones||[]).map((o, k) => `<option value="${k}" ${String(sel) === String(k) ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select></td>`; }).join('')}
         ${columnas.map(v => `<td><input class="${String(fila[v]||'').trim()?'':(esRequerido(v)?'falta falta-ob':'falta')}" value="${esc(fila[v]||'')}" oninput="editarCeldaLote(${i},'${v}',this)"></td>`).join('')}
-        <td><button class="btn peligro mini" onclick="loteFilas.splice(${i},1);guardar();renderContenido()">✕</button></td>
+        <td><button class="btn peligro mini" onclick="loteFilas.splice(${i},1);guardar();renderContenido()" aria-label="Quitar">${icSolo('x')}</button></td>
       </tr>`).join('')}
     </tbody></table></div>` : '<div style="font-size:13px;color:var(--gris);background:#fff;border:1px dashed var(--borde);border-radius:8px;padding:16px">El lote está vacío. Añade contratos desde el registro o pega filas desde Excel.</div>';
 
@@ -4342,11 +4409,11 @@ function renderLote(c, p){
             </div>
             <div class="reg-lista" id="lt-lista"></div>
             <div style="display:flex;gap:8px;margin-top:8px;align-items:center">
-              <button class="btn mini" onclick="agregarMarcadosAlLote()">＋ Añadir marcados al lote</button>
+              <button class="btn mini" onclick="agregarMarcadosAlLote()">${ic('mas')}Añadir marcados al lote</button>
               <button class="btn sec mini" onclick="marcarVisibles(true)">Marcar todos</button>
               <button class="btn sec mini" onclick="marcarVisibles(false)">Desmarcar</button>
             </div>` : registroEstado==='protegido'
-              ? `<div style="font-size:12.5px;color:var(--gris)">${registroSinSesion ? 'El registro es de quien entra con su cuenta del FIAS.' : 'El registro está protegido con la frase de acceso del CLM.'}<div style="margin-top:8px"><button class="btn mini" onclick="desbloquearRegistro()">${registroSinSesion ? '🔓 Entrar con Microsoft' : '🔓 Desbloquear el registro'}</button></div></div>`
+              ? `<div style="font-size:12.5px;color:var(--gris)">${registroSinSesion ? 'El registro es de quien entra con su cuenta del FIAS.' : 'El registro está protegido con la frase de acceso del CLM.'}<div style="margin-top:8px"><button class="btn mini" onclick="desbloquearRegistro()">${ic('abierto')}${registroSinSesion ? 'Entrar con Microsoft' : 'Desbloquear el registro'}</button></div></div>`
               : `<div style="font-size:12.5px;color:var(--gris)">El registro no está disponible. Usa el botón «Registro» de la cabecera para reintentar o para cargar el archivo contratos_export.json, o pega los datos desde Excel aquí a la derecha. →</div>`}
         </div>
         <div>
@@ -4360,11 +4427,11 @@ function renderLote(c, p){
     <div class="lote-sec">
       <div class="paso-tit"><span class="num">3</span> Revisar y corregir (${loteFilas.length} documento${loteFilas.length===1?'':'s'})</div>
       <div style="font-size:12px;color:var(--gris);margin-bottom:8px">Las celdas amarillas están vacías y saldrán como «__________» en el Word; las <b style="color:var(--peligro)">rojas son obligatorias</b> e impiden generar el lote. Los montos en letras${vars.some(v => derivadaDe(v, vars)) ? ', las fechas largas y el monto total (original + aumento)' : ' y las fechas largas'} se escriben solos al generar.</div>
-      ${concsLote.length ? `<div class="nota" style="margin-bottom:8px">⚥ Concordancia: salvo que lo cambies en la columna de cada documento, saldrán con ${concsLote.map(g => `<b>${esc(g.etiqueta)}</b> = «${esc((g.opciones||[])[indiceConc(g.nombre)]||'')}»`).join(' · ')} (se elige en la pestaña Generar). Al pegar desde Excel puedes traer una columna con el nombre del grupo (p. ej. «${esc(concsLote[0].nombre)}») y el texto de la opción: «femenino», «empresa», «varios bienes»…</div>` : ''}
+      ${concsLote.length ? `<div class="nota" style="margin-bottom:8px">Concordancia: salvo que lo cambies en la columna de cada documento, saldrán con ${concsLote.map(g => `<b>${esc(g.etiqueta)}</b> = «${esc((g.opciones||[])[indiceConc(g.nombre)]||'')}»`).join(' · ')} (se elige en la pestaña Generar). Al pegar desde Excel puedes traer una columna con el nombre del grupo (p. ej. «${esc(concsLote[0].nombre)}») y el texto de la opción: «femenino», «empresa», «varios bienes»…</div>` : ''}
       ${tablaLote}
     </div>
     <div class="lote-sec" style="display:flex;gap:8px;flex-wrap:wrap">
-      <button class="btn" onclick="generarLote()" ${loteFilas.length?'':'disabled'}>⬇ Generar ${loteFilas.length ? loteFilas.length + ' ' : ''}Word en un ZIP</button>
+      <button class="btn" onclick="generarLote()" ${loteFilas.length?'':'disabled'}>${ic('bajar')}Generar ${loteFilas.length ? loteFilas.length + ' ' : ''}Word en un ZIP</button>
       <button class="btn sec" onclick="if(confirm('¿Vaciar el lote actual?')){loteFilas=[];guardar();renderContenido()}" ${loteFilas.length?'':'disabled'}>Vaciar lote</button>
     </div>`;
   if(registroEstado==='ok') renderLoteRegistro();
@@ -5165,10 +5232,10 @@ function abrirTraspaso(p, cambios, op){
   traspaso = { origen: p, cambios };
   const opcion = (attrs, motivo, texto, nota) => `<label class="tr-op${motivo ? ' no' : ''}"><input type="checkbox" ${attrs} ${motivo ? 'disabled' : 'checked'}><span>${texto}${motivo ? `<span class="tr-nota">No se puede: ${esc(motivo)}. Ahí cámbiala a mano en Word.</span>` : nota ? `<span class="tr-nota">${nota}</span>` : ''}</span></label>`;
   const bloques = cambios.map((c, i) => {
-    const words = c.words.map(w => opcion(`data-c="${i}" data-pl="${w.t.id}"`, w.motivo, `📄 ${esc(w.t.nombre)}`)).join('');
+    const words = c.words.map(w => opcion(`data-c="${i}" data-pl="${w.t.id}"`, w.motivo, `${ic('doc')}${esc(w.t.nombre)}`)).join('');
     const vars = c.variantes.map(({ cl, v }) => {
       const compos = composicionesQueUsan(v);
-      return opcion(`data-c="${i}" data-cl="${cl.id}" data-var="${v.id}"`, '', `📚 Repositorio: ${esc(cl.nombre)} · variante «${esc(v.nombre)}»`,
+      return opcion(`data-c="${i}" data-cl="${cl.id}" data-var="${v.id}"`, '', `${ic('libro')}Repositorio: ${esc(cl.nombre)} · variante «${esc(v.nombre)}»`,
         compos.length ? `Con ella se actualiza${compos.length > 1 ? 'n' : ''}: ${compos.map(esc).join(', ')}` : '');
     }).join('');
     return `<div class="tr-cambio">
@@ -5180,7 +5247,7 @@ function abrirTraspaso(p, cambios, op){
       </div>`;
   }).join('');
   abrirModal(`
-    <div class="m-cab"><h3>${op.desdeRepo ? `Cambiaste «${esc(cambios[0].titulo)}» en el repositorio` : `Cambiaste ${cambios.length === 1 ? 'una cláusula' : cambios.length + ' cláusulas'} de este Word`}</h3><button onclick="cerrarModal()">✕</button></div>
+    <div class="m-cab"><h3>${op.desdeRepo ? `Cambiaste «${esc(cambios[0].titulo)}» en el repositorio` : `Cambiaste ${cambios.length === 1 ? 'una cláusula' : cambios.length + ' cláusulas'} de este Word`}</h3><button onclick="cerrarModal()" aria-label="Cerrar">${icSolo('x')}</button></div>
     <div class="m-cuerpo">
       <div class="tr-ayuda">${op.desdeRepo ? 'La variante ya quedó guardada. Estas plantillas Word tienen el <b>texto anterior</b>' : `«${esc(p.nombre)}» ya quedó guardada. Estas cláusulas tenían el <b>mismo texto</b> en otros sitios`}: marca a dónde llevar el cambio. En cada plantilla Word se cambia <b>solo ese texto, con el formato de esa plantilla</b>, y cada una conserva el número de su cláusula.</div>
       ${bloques}
@@ -5246,7 +5313,7 @@ async function aplicarTraspaso(){
     if(!r.b64) continue;
     previo.words.push({ id: t.id, archivoB64: t.archivoB64 || null, seedKey: t.seedKey || null, actualizado: t.actualizado });
     await reemplazarDocx(t, r.b64);
-    r.hechos.forEach(c => hechos.push(`📄 ${t.nombre} · ${c.titulo}`));
+    r.hechos.forEach(c => hechos.push(`${t.nombre} · ${c.titulo}`));
   }
   const tocadas = new Set();
   aVariantes.forEach(({ c, clId, varId }) => {
@@ -5255,7 +5322,7 @@ async function aplicarTraspaso(){
     if(!v) return;
     previo.variantes.push({ clId, varId, cuerpo: v.cuerpo });
     v.cuerpo = c.ahora.html; tocadas.add(cl);
-    hechos.push(`📚 Repositorio · ${cl.nombre} («${v.nombre}»)`);
+    hechos.push(`Repositorio · ${cl.nombre} («${v.nombre}»)`);
   });
   const compos = new Set();
   tocadas.forEach(cl => propagarClausulaABloques(cl).plantillas.forEach(n => compos.add(n)));
@@ -5263,7 +5330,7 @@ async function aplicarTraspaso(){
   traspaso = null;
   ultimoTraspaso = hechos.length ? previo : null;
   abrirModal(`
-    <div class="m-cab"><h3>${hechos.length ? '✓ Mejora llevada' : 'No se llevó la mejora'}</h3><button onclick="cerrarModal()">✕</button></div>
+    <div class="m-cab"><h3>${hechos.length ? 'Mejora llevada' : 'No se llevó la mejora'}</h3><button onclick="cerrarModal()" aria-label="Cerrar">${icSolo('x')}</button></div>
     <div class="m-cuerpo">
       ${hechos.length ? `<p>Quedó al día en:</p><ul class="tr-lista">${hechos.map(h => `<li>${esc(h)}</li>`).join('')}</ul>` : ''}
       ${compos.size ? `<p class="tr-nota">Y, con el repositorio, las composiciones: ${Array.from(compos).map(esc).join(', ')}.</p>` : ''}
@@ -6143,13 +6210,13 @@ function seccionesDe(p){
 function toolbarWord(target){
   const b = (cmd, rot, tit) => `<button onclick="fmtEn('${target}','${cmd}')" title="${tit}">${rot}</button>`;
   return `<div class="toolbar">
-    ${b('undo','↶','Deshacer')}${b('redo','↷','Rehacer')}<div class="sep"></div>
+    ${b('undo',icSolo('deshacer'),'Deshacer')}${b('redo',icSolo('rehacer'),'Rehacer')}<div class="sep"></div>
     ${b('bold','<b>N</b>','Negrita')}${b('italic','<i>C</i>','Cursiva')}${b('underline','<u>S</u>','Subrayado')}<div class="sep"></div>
-    ${b('justifyLeft','⮜','Alinear a la izquierda')}${b('justifyCenter','↔','Centrar')}${b('justifyFull','☰','Justificar')}<div class="sep"></div>
+    ${b('justifyLeft',icSolo('izq'),'Alinear a la izquierda')}${b('justifyCenter',icSolo('centro'),'Centrar')}${b('justifyFull',icSolo('justificar'),'Justificar')}<div class="sep"></div>
     ${b('insertUnorderedList','• Lista','Lista con viñetas')}${b('insertOrderedList','1. Lista','Lista numerada')}
     <button onclick="sangria('${target}',false)" title="Subir de nivel en la lista">⇤</button><button onclick="sangria('${target}',true)" title="Bajar de nivel en la lista">⇥</button>
     <div class="sep"></div><button onclick="mayusculas('${target}')" title="Convertir la selección a mayúsculas">AA</button>
-    ${b('removeFormat','✘ Formato','Quitar negrita, cursiva y subrayado de la selección')}
+    ${b('removeFormat','Sin formato','Quitar negrita, cursiva y subrayado de la selección')}
     <div class="sep"></div><button onclick="abrirModalVariables('${target}')" style="color:var(--azul);font-weight:700" title="Insertar una variable">{ Variable }</button>
   </div>`;
 }
@@ -6162,7 +6229,7 @@ function htmlTextoWord(p){
   let n = 0;
   const tarjetas = d.secciones.map((s, k) => {
     const esCl = s.tipo === 'clausula';
-    const insignia = esCl ? `<span class="eb-num cl">${ORDINALES[n++] || n + '.ª'}<small>CLÁUSULA</small></span>` : '<span class="eb-num tx">Inicio<small>TEXTO</small></span>';
+    const insignia = esCl ? `<span class="eb-num cl">${ORDINALES[n++] || n + '.ª'}<small>cláusula</small></span>` : '<span class="eb-num tx">Inicio<small>texto</small></span>';
     const titulo = esCl ? s.titulo : (nCl ? 'Antes de la primera cláusula' : 'Todo el documento');
     if(k === abierta){
       return `<div class="eb abierto">
@@ -6170,32 +6237,32 @@ function htmlTextoWord(p){
         ${toolbarWord('editor')}
         <div id="editor" class="ed-word" contenteditable="true" style="${edWord.letra}">${edWord.html}</div>
         <div class="ew-acc">
-          <button class="btn" onclick="guardarSeccionWord()">💾 Guardar en el Word</button>
-          <button class="btn sec" onclick="verPreviaWord()">👁 Ver cómo queda</button>
+          <button class="btn" onclick="guardarSeccionWord()">Guardar en el Word</button>
+          <button class="btn sec" onclick="verPreviaWord()">${ic('ojo')}Ver cómo queda</button>
           <button class="btn sec" onclick="cancelarSeccionWord()">Cancelar</button>
-          <span class="nota">Se guarda con el formato de este Word: solo cambia lo que tocas. Lo que lleva 🔒 se edita en Word.</span>
+          <span class="nota">Se guarda con el formato de este Word: solo cambia lo que tocas. Lo que lleva ${icSolo('candado')} se edita en Word.</span>
         </div>
       </div>`;
     }
     return `<div class="eb">
       <div class="eb-cab">
-        ${esCl ? `<span class="eb-mov"><button class="ic" title="Subir" onclick="moverSeccionWord(${k},-1)" ${k <= 1 ? 'disabled' : ''}>▲</button><button class="ic" title="Bajar" onclick="moverSeccionWord(${k},1)" ${k >= nCl ? 'disabled' : ''}>▼</button></span>` : ''}
+        ${esCl ? `<span class="eb-mov"><button class="ic" title="Subir" onclick="moverSeccionWord(${k},-1)" ${k <= 1 ? 'disabled' : ''} aria-label="Subir">${icSolo('arriba')}</button><button class="ic" title="Bajar" onclick="moverSeccionWord(${k},1)" ${k >= nCl ? 'disabled' : ''} aria-label="Bajar">${icSolo('abajo')}</button></span>` : ''}
         ${insignia}<span class="ew-tit">${esc(titulo)}</span>
-        <button class="btn sec mini" onclick="abrirSeccionWord(${k})">✎ Editar</button>
-        ${esCl ? `<button class="btn peligro mini" onclick="quitarSeccionWord(${k})" title="Quitar esta cláusula del Word">✕</button>` : ''}
+        <button class="btn sec mini" onclick="abrirSeccionWord(${k})">${ic('lapiz')}Editar</button>
+        ${esCl ? `<button class="btn peligro mini" onclick="quitarSeccionWord(${k})" title="Quitar esta cláusula del Word" aria-label="Quitar">${icSolo('x')}</button>` : ''}
       </div>
       <div class="eb-prev" title="Doble clic para editar" ondblclick="abrirSeccionWord(${k})">${esc(recorte(s.resumen, 220)) || '‹vacío›'}</div>
     </div>`;
   }).join('');
   const deshacer = (versionesWord[p.id] || []).length;
   return `<div class="card ew">
-    <h3>✎ Texto del documento</h3>
+    <h3>Texto del documento</h3>
     <p class="ew-ayuda">Edita aquí cualquier parte: se guarda <b>en este Word, con su formato</b>, y solo cambia lo que tocas. Si la misma cláusula está igual en otras plantillas Word o en el repositorio, te ofrezco llevar el cambio.</p>
     <div class="eb-lista">${tarjetas}</div>
     <div class="eb-add ew-pie">
-      ${nCl ? `<button class="btn mini" onclick="agregarClausulaWordRepo()" title="Añadir una cláusula del repositorio, con el formato de este Word">🔗 Cláusula del repositorio</button>
-      <button class="btn sec mini" onclick="agregarClausulaWordNueva()">＋ Cláusula nueva</button>` : ''}
-      <button class="btn sec mini" onclick="verPreviaWord()">👁 Ver el Word</button>
+      ${nCl ? `<button class="btn mini" onclick="agregarClausulaWordRepo()" title="Añadir una cláusula del repositorio, con el formato de este Word">${ic('enlace')}Cláusula del repositorio</button>
+      <button class="btn sec mini" onclick="agregarClausulaWordNueva()">${ic('mas')}Cláusula nueva</button>` : ''}
+      <button class="btn sec mini" onclick="verPreviaWord()">${ic('ojo')}Ver el Word</button>
       ${deshacer ? `<button class="btn sec mini" onclick="deshacerWord()" title="Vuelve el Word a como estaba antes del último cambio hecho aquí">↶ Deshacer el último cambio</button>` : ''}
     </div>
   </div>`;
@@ -6295,13 +6362,13 @@ async function insertarSeccionWord(titulo, html){
   const pos = nCl >= 2 ? nCl : nCl + 1;
   const plan = planIdentidad(d);
   plan.splice(pos, 0, { s: null, titulo, html });
-  if(await aplicarPlanWord(p, plan, { renumerar: true, aviso: `✓ Cláusula «${titulo}» añadida al Word, con su formato. Muévela con ▲▼.` })) abrirSeccionWord(pos);
+  if(await aplicarPlanWord(p, plan, { renumerar: true, aviso: `✓ Cláusula «${titulo}» añadida al Word, con su formato. Muévela con las flechas.` })) abrirSeccionWord(pos);
 }
 async function agregarClausulaWordNueva(){
   if(!soltarEdicionWord()) return;
   const r = await pedirDatos({
     titulo: 'Cláusula nueva en el Word', ok: 'Añadir',
-    ayuda: 'Entra antes de la última cláusula, con el formato de las demás y numerada en su sitio. Después escribes su texto y la mueves con ▲▼.',
+    ayuda: 'Entra antes de la última cláusula, con el formato de las demás y numerada en su sitio. Después escribes su texto y la mueves con las flechas.',
     campos: [{ nombre: 'titulo', etiqueta: 'Nombre de la cláusula', ejemplo: 'GARANTÍAS' }],
     validar: v => v.titulo ? '' : 'Ponle un nombre a la cláusula.'
   });
@@ -6332,7 +6399,7 @@ async function verPreviaWord(){
     try{ b64 = componerWordB64(p, plan, {}); titulo = 'Así quedaría el Word (aún sin guardar)'; }
     catch(e){ alert(`No se puede mostrar: ${e.message}.`); return; }
   }
-  abrirModal(`<div class="m-cab"><h3>${titulo}</h3><button onclick="cerrarModal()">✕</button></div>
+  abrirModal(`<div class="m-cab"><h3>${titulo}</h3><button onclick="cerrarModal()" aria-label="Cerrar">${icSolo('x')}</button></div>
     <div class="m-cuerpo"><div id="ew-previa" class="ew-previa">Preparando la vista…</div></div>`);
   document.getElementById('modal').classList.add('ancho');
   const el = document.getElementById('ew-previa');
@@ -6397,7 +6464,7 @@ function validarTagsDocx(p){
   return [...new Set(problemas)];
 }
 function avisoTagsHTML(probs){
-  return `<div class="aviso-tags"><b>⚠ La plantilla tiene ${probs.length} problema(s) de tags que impiden generar el documento:</b>
+  return `<div class="aviso-tags"><b>${ic('alerta')}La plantilla tiene ${probs.length} problema(s) de tags que impiden generar el documento:</b>
     <ol>${probs.map(x => `<li>${x}</li>`).join('')}</ol>
     <p class="nota">Corrígelos en Word y vuelve a subir la plantilla. Recuerda: un tag es <code>{nombre}</code> — con llaves rectas <code>{ }</code> (no comillas), sin espacios ni puntos, y los bloques abren con <code>{#nombre}</code> y cierran con <code>{/nombre}</code> escrito <b>igual</b>.</p></div>`;
 }
@@ -6584,7 +6651,7 @@ function actualizarPreviewDocx(){
         el.innerHTML = '<p style="color:var(--gris)">Vista previa no disponible; el Word se genera igual.</p>';
       }
     }catch(e){
-      el.innerHTML = `<div class="aviso-tags"><b>⚠ La plantilla tiene un problema de tags</b><p>${esc(explicarErrorDocx(e))}</p><p class="nota">Descarga la plantilla, corrige el tag en Word y vuelve a subirla.</p></div>`;
+      el.innerHTML = `<div class="aviso-tags"><b>${ic('alerta')}La plantilla tiene un problema de tags</b><p>${esc(explicarErrorDocx(e))}</p><p class="nota">Descarga la plantilla, corrige el tag en Word y vuelve a subirla.</p></div>`;
     }
   }, 350);
 }
@@ -6658,7 +6725,7 @@ function htmlListas(p){
     const filas = listasForm[l.nombre] || (listasForm[l.nombre] = [{}]);
     return `<div class="card" style="margin-top:12px"><h3>${esc(etiqueta(l.nombre))} · tabla repetible</h3>
       <div class="tabla-scroll"><table class="lote-tabla"><thead><tr>${l.campos.map(cmp => `<th>${esc(etiqueta(cmp))}</th>`).join('')}<th></th></tr></thead><tbody>
-      ${filas.map((f,i) => `<tr>${l.campos.map(cmp => `<td><input value="${esc(f[cmp]||'')}" oninput="listasForm['${l.nombre}'][${i}]['${cmp}']=this.value;programarGuardadoBorrador();actualizarPreviewDocx()"></td>`).join('')}<td><button class="btn peligro mini" onclick="listasForm['${l.nombre}'].splice(${i},1);renderContenido()">✕</button></td></tr>`).join('')}
+      ${filas.map((f,i) => `<tr>${l.campos.map(cmp => `<td><input value="${esc(f[cmp]||'')}" oninput="listasForm['${l.nombre}'][${i}]['${cmp}']=this.value;programarGuardadoBorrador();actualizarPreviewDocx()"></td>`).join('')}<td><button class="btn peligro mini" onclick="listasForm['${l.nombre}'].splice(${i},1);renderContenido()" aria-label="Quitar">${icSolo('x')}</button></td></tr>`).join('')}
       </tbody></table></div>
       <div style="margin-top:8px"><button class="btn sec mini" onclick="listasForm['${l.nombre}'].push({});renderContenido()">+ Fila</button></div>
       ${l.campos.includes('ptotal') ? '<div class="nota" style="margin-top:6px">«P. total», subtotal, IVA y total se calculan solos al generar si los dejas vacíos.</div>' : ''}
@@ -7045,7 +7112,7 @@ async function descargarWord(){
 function abrirFijos(){
   const filas = Object.entries(fijos).map(([k,v]) => filaFijoHTML(k,v)).join('');
   abrirModal(`
-    <div class="m-cab"><h3>⚙ Datos fijos institucionales</h3><button onclick="cerrarModal()">✕</button></div>
+    <div class="m-cab"><h3>Datos fijos institucionales</h3><button onclick="cerrarModal()" aria-label="Cerrar">${icSolo('x')}</button></div>
     <div class="m-cuerpo">
       <p style="font-size:12.5px;color:var(--gris);margin-bottom:12px">Escríbelos una sola vez. Cada variable de plantilla con este nombre (p. ej. <b>representante_fias</b>, <b>ciudad</b>) se llenará sola en todos los documentos, incluido el lote. Siempre puedes editarla en el formulario antes de descargar.</p>
       <div id="fj-lista">${filas}</div>
@@ -7053,11 +7120,11 @@ function abrirFijos(){
     </div>
     <div class="m-pie">
       <button class="btn sec" onclick="cerrarModal()">Cancelar</button>
-      <button class="btn" onclick="guardarFijos()">💾 Guardar</button>
+      <button class="btn" onclick="guardarFijos()">Guardar</button>
     </div>`);
 }
 function filaFijoHTML(k, v){
-  return `<div class="fj-fila"><input class="fj-k" placeholder="nombre_variable" value="${esc(k)}"><input class="fj-v" placeholder="Valor" value="${esc(v)}"><button onclick="this.parentElement.remove()" title="Quitar">✕</button></div>`;
+  return `<div class="fj-fila"><input class="fj-k" placeholder="nombre_variable" value="${esc(k)}"><input class="fj-v" placeholder="Valor" value="${esc(v)}"><button onclick="this.parentElement.remove()" title="Quitar" aria-label="Quitar">${icSolo('x')}</button></div>`;
 }
 function agregarFijo(){
   document.getElementById('fj-lista').insertAdjacentHTML('beforeend', filaFijoHTML('',''));
@@ -7079,7 +7146,7 @@ const RE_VAR = /\{\{\s*([\wáéíóúñÁÉÍÓÚÑ]+)\s*\}\}/g;
 const escXml = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 function abrirMembrete(){
   abrirModal(`
-    <div class="m-cab"><h3>🖼 Papel membretado institucional</h3><button onclick="cerrarModal()">✕</button></div>
+    <div class="m-cab"><h3>Papel membretado institucional</h3><button onclick="cerrarModal()" aria-label="Cerrar">${icSolo('x')}</button></div>
     <div class="m-cuerpo">
       <p style="font-size:12.5px;color:var(--gris);margin-bottom:12px">Los instrumentos jurídicos que redactes aquí (plantillas HTML) salen <b>sobre el papel membretado oficial</b>: se vierte el texto dentro del .docx del FIAS/FAP, conservando su encabezado con logos, su pie de página y sus márgenes reales. En las plantillas Word el formato ya vive dentro del propio archivo y no se toca.</p>
       <div class="campo"><label style="display:flex;gap:8px;align-items:center;cursor:pointer"><input type="checkbox" id="mb-activo" style="width:auto" ${membrete.activo?'checked':''}> Aplicar el papel membretado a los documentos</label></div>
@@ -7110,7 +7177,7 @@ function abrirMembrete(){
       <div class="campo">
         <label>Alineación del encabezado</label>
         <div class="mb-align" id="mb-align">
-          ${['left','center','right'].map(a => `<button type="button" class="btn sec mini ${(membrete.alineacion||'left')===a?'activo':''}" data-al="${a}" onclick="fijarAlineacionMembrete('${a}')">${a==='left'?'⬅ Izquierda':a==='center'?'⬍ Centro':'Derecha ➡'}</button>`).join('')}
+          ${['left','center','right'].map(a => `<button type="button" class="btn sec mini ${(membrete.alineacion||'left')===a?'activo':''}" data-al="${a}" onclick="fijarAlineacionMembrete('${a}')">${a==='left'?'Izquierda':a==='center'?'Centro':'Derecha'}</button>`).join('')}
         </div>
       </div>
       <div class="campo">
@@ -7127,7 +7194,7 @@ function abrirMembrete(){
     </div>
     <div class="m-pie">
       <button class="btn sec" onclick="cerrarModal()">Cancelar</button>
-      <button class="btn" onclick="guardarMembrete()">💾 Guardar</button>
+      <button class="btn" onclick="guardarMembrete()">Guardar</button>
     </div>`);
   pintarPapelLogos('mb-papel-logos');
 }
@@ -7382,7 +7449,7 @@ function pedirDatos(cfg){
   // abrirModal() suelta cualquier petición anterior; el resolver se guarda
   // DESPUÉS para que no se cancele a sí misma.
   abrirModal(`
-    <div class="m-cab"><h3>${esc(cfg.titulo)}</h3><button onclick="cerrarModal()">✕</button></div>
+    <div class="m-cab"><h3>${esc(cfg.titulo)}</h3><button onclick="cerrarModal()" aria-label="Cerrar">${icSolo('x')}</button></div>
     <form class="m-cuerpo m-form" onsubmit="event.preventDefault();aceptarPedirDatos()">
       ${cfg.ayuda ? `<div class="ayuda">${cfg.ayuda}</div>` : ''}
       ${(cfg.campos || []).map(campoPedirHTML).join('')}
@@ -7555,36 +7622,36 @@ function renderEditar(c, p){
     const r = b.refCl ? buscarVariante(b.refCl, b.refVar) : null;
     const vinculado = !!r && !b.personalizado;
     const insignia = esCl
-      ? `<span class="eb-num cl">${ORDINALES[nCl++] || (nCl+'ª')}<small>CLÁUSULA</small></span>`
-      : `<span class="eb-num tx">${esc(b.titulo||'Texto').slice(0,10)||'Texto'}<small>TEXTO</small></span>`;
+      ? `<span class="eb-num cl">${ORDINALES[nCl++] || (nCl+'ª')}<small>cláusula</small></span>`
+      : `<span class="eb-num tx">${esc(b.titulo||'Texto').slice(0,10)||'Texto'}<small>texto</small></span>`;
     // Chip de origen + (si vinculado) selector de variante
     let origen = '';
     if(r && b.personalizado){
-      origen = `<span class="eb-src pers" title="Salió del repositorio pero la editaste; una actualización de la cláusula base no la toca.">⚿ Personalizada · ${esc(r.cl.nombre)}</span>
+      origen = `<span class="eb-src pers" title="Salió del repositorio pero la editaste; una actualización de la cláusula base no la toca.">Personalizada · ${esc(r.cl.nombre)}</span>
         <button class="btn sec mini" onclick="revertirBloque('${b.id}')" title="Descartar tus cambios y volver a la versión del repositorio">↺ Volver a la del repositorio</button>`;
     } else if(r){
       const opts = r.cl.variantes.map(v => `<option value="${v.id}" ${v.id===r.v.id?'selected':''}>${esc(v.nombre)}</option>`).join('');
-      origen = `<span class="eb-src repo" title="Referencia viva al repositorio: si la cláusula cambia allá, esta plantilla se actualiza sola.">🔗 Repositorio</span>
+      origen = `<span class="eb-src repo" title="Referencia viva al repositorio: si la cláusula cambia allá, esta plantilla se actualiza sola.">${ic('enlace')}Repositorio</span>
         <select class="eb-var" onchange="cambiarVarianteBloque('${b.id}',this.value)" title="Variante de la cláusula">${opts}</select>
-        <button class="btn sec mini" onclick="desvincularBloque('${b.id}')" title="Soltar la referencia y quedarte con este texto como propio">✂ Desvincular</button>`;
+        <button class="btn sec mini" onclick="desvincularBloque('${b.id}')" title="Soltar la referencia y quedarte con este texto como propio">Desvincular</button>`;
     } else if(esCl){
-      origen = `<button class="btn sec mini" onclick="vincularBloque('${b.id}')" title="Enlazar este bloque a una cláusula del repositorio">🔗 Vincular al repositorio</button>`;
+      origen = `<button class="btn sec mini" onclick="vincularBloque('${b.id}')" title="Enlazar este bloque a una cláusula del repositorio">${ic('enlace')}Vincular al repositorio</button>`;
     }
     const cabecera = `
       <div class="eb-cab">
         <span class="eb-mov">
-          <button class="ic" title="Subir" onclick="moverBloque('${b.id}',-1)" ${i===0?'disabled':''}>▲</button>
-          <button class="ic" title="Bajar" onclick="moverBloque('${b.id}',1)" ${i===bloques.length-1?'disabled':''}>▼</button>
+          <button class="ic" title="Subir" onclick="moverBloque('${b.id}',-1)" ${i===0?'disabled':''} aria-label="Subir">${icSolo('arriba')}</button>
+          <button class="ic" title="Bajar" onclick="moverBloque('${b.id}',1)" ${i===bloques.length-1?'disabled':''} aria-label="Bajar">${icSolo('abajo')}</button>
         </span>
         ${insignia}
         <input class="eb-tit" value="${esc(b.titulo||'')}" ${vinculado?'readonly title="El nombre viene de la cláusula del repositorio"':''} placeholder="${esCl?'Nombre de la cláusula (ej. ANTECEDENTES)':'Etiqueta del bloque (ej. Firmas)'}" oninput="fijarTituloBloque('${b.id}',this.value)">
         ${!r ? `<button class="btn sec mini" onclick="alternarTipoBloque('${b.id}')" title="Cambiar entre cláusula numerada y texto libre">${esCl?'≡ Cláusula':'¶ Texto'}</button>` : ''}
-        <button class="btn ${abierto?'':'sec'} mini" onclick="${abierto?`cerrarBloque()`:`editarBloque('${b.id}')`}">${abierto?'✓ Listo':'✎ Editar'}</button>
-        <button class="btn peligro mini" onclick="eliminarBloque('${b.id}')" title="Quitar bloque">✕</button>
+        <button class="btn ${abierto?'':'sec'} mini" onclick="${abierto?`cerrarBloque()`:`editarBloque('${b.id}')`}">${abierto?ic('check')+'Listo':ic('lapiz')+'Editar'}</button>
+        <button class="btn peligro mini" onclick="eliminarBloque('${b.id}')" title="Quitar bloque" aria-label="Quitar">${icSolo('x')}</button>
       </div>
       ${origen ? `<div class="eb-origen">${origen}</div>` : ''}`;
     if(abierto){
-      const aviso = vinculado ? `<div class="eb-avlink">🔗 Vinculada al repositorio. Si editas el texto aquí, este bloque quedará <b>personalizado</b> y dejará de recibir las actualizaciones de la cláusula.</div>` : '';
+      const aviso = vinculado ? `<div class="eb-avlink">${ic('enlace')}Vinculada al repositorio. Si editas el texto aquí, este bloque quedará <b>personalizado</b> y dejará de recibir las actualizaciones de la cláusula.</div>` : '';
       return `<div class="eb abierto">${cabecera}${aviso}${buildToolbar('editor', true, false)}<div id="editor" contenteditable="true">${b.cuerpo||''}</div></div>`;
     }
     const prev = (b.cuerpo||'').replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim().slice(0,150);
@@ -7595,7 +7662,7 @@ function renderEditar(c, p){
   c.innerHTML = `
     <div class="ed-meta">
       <div class="campo"><label for="ed-nombre">Nombre de la plantilla</label><input id="ed-nombre" value="${esc(p.nombre)}"></div>
-      <div class="campo"><label>Carpeta</label><div class="carpeta-actual">📁 ${p.carpetaId ? esc(rutaCarpeta('pl', p.carpetaId)) : 'Sin carpeta (raíz)'}<button class="btn sec mini" onclick="abrirMoverItem('pl','${p.id}')">Mover…</button></div></div>
+      <div class="campo"><label>Carpeta</label><div class="carpeta-actual">${ic('carpeta')}${p.carpetaId ? esc(rutaCarpeta('pl', p.carpetaId)) : 'Sin carpeta (raíz)'}<button class="btn sec mini" onclick="abrirMoverItem('pl','${p.id}')">Mover…</button></div></div>
       <div class="campo"><label for="ed-desc">Descripción</label><input id="ed-desc" value="${esc(p.descripcion||'')}"></div>
     </div>
     ${(() => {
@@ -7603,16 +7670,16 @@ function renderEditar(c, p){
       return w ? `<div class="aviso-tags" style="background:var(--azul-claro);border-left-color:var(--azul);color:var(--texto);margin-bottom:12px"><b>Esta composición viene de «${esc(w.nombre)}».</b> Lo que generes desde aquí sale con el formato institucional, no con el del Word. Para editar el texto y que salga <b>con el formato del Word</b>, edítalo en el propio Word, en «Texto del documento». <button class="btn mini" style="margin-left:6px" onclick="seleccionar('${w.id}');cambiarTab('editar')">Abrir «${esc(w.nombre)}»</button></div>` : '';
     })()}
     <div class="eb-barra">
-      <span class="eb-hint">La plantilla es una lista de bloques. Arrastra el orden con ▲▼, edita cada uno con ✎. Las cláusulas se numeran solas (PRIMERA, SEGUNDA…) según su orden.</span>
+      <span class="eb-hint">La plantilla es una lista de bloques. Cambia el orden con las flechas y edita cada uno con «Editar». Las cláusulas se numeran solas (PRIMERA, SEGUNDA…) según su orden.</span>
       <div class="eb-add">
-        <button class="btn mini" onclick="agregarClausulaDelRepositorio()" title="Insertar una cláusula del repositorio como bloque vinculado">🔗 Cláusula del repositorio</button>
-        <button class="btn sec mini" onclick="agregarBloque('clausula')">＋ Cláusula propia</button>
-        <button class="btn sec mini" onclick="agregarBloque('texto')">＋ Texto</button>
+        <button class="btn mini" onclick="agregarClausulaDelRepositorio()" title="Insertar una cláusula del repositorio como bloque vinculado">${ic('enlace')}Cláusula del repositorio</button>
+        <button class="btn sec mini" onclick="agregarBloque('clausula')">${ic('mas')}Cláusula propia</button>
+        <button class="btn sec mini" onclick="agregarBloque('texto')">${ic('mas')}Texto</button>
       </div>
     </div>
     <div class="eb-lista">${tarjetas}</div>
     <div class="ed-acciones">
-      <button class="btn" onclick="guardarPlantilla()">💾 Guardar cambios</button>
+      <button class="btn" onclick="guardarPlantilla()">Guardar cambios</button>
       <button class="btn sec" onclick="duplicarPlantilla()">Duplicar</button>
       <button class="btn sec" onclick="exportarPlantilla()">Exportar esta plantilla</button>
       <button class="btn peligro" onclick="eliminarPlantilla()">Eliminar</button>
@@ -7675,7 +7742,7 @@ function agregarBloque(tipo){
   const p = plActual(); if(!p) return;
   commitBloqueAbierto(p);
   const b = tipo === 'clausula'
-    ? { id: uid(), tipo:'clausula', titulo:'NUEVA CLÁUSULA', cuerpo:'<p>Redacta aquí el texto de la cláusula. Inserta variables con {{ Variable }} o cláusulas del repositorio con 📋.</p>' }
+    ? { id: uid(), tipo:'clausula', titulo:'NUEVA CLÁUSULA', cuerpo:'<p>Redacta aquí el texto de la cláusula. Inserta variables con {{ Variable }} o cláusulas del repositorio con el botón «Cláusula».</p>' }
     : { id: uid(), tipo:'texto', titulo:'Texto', cuerpo:'<p>Texto libre (encabezado, comparecientes, firmas…).</p>' };
   p.bloques.push(b);
   bloqueEditando = b.id;
@@ -7768,7 +7835,7 @@ function revertirBloque(id){
 function buildToolbar(target, conVariables, esRepo){
   const b = (cmd, val, rot, tit) => `<button onclick="fmtEn('${target}','${cmd}'${val?`,'${val}'`:''})" title="${tit||''}">${rot}</button>`;
   return `<div class="toolbar">
-    ${b('undo',null,'↶','Deshacer')}${b('redo',null,'↷','Rehacer')}
+    ${b('undo',null,icSolo('deshacer'),'Deshacer')}${b('redo',null,icSolo('rehacer'),'Rehacer')}
     <div class="sep"></div>
     ${b('bold',null,'<b>N</b>','Negrita')}${b('italic',null,'<i>C</i>','Cursiva')}${b('underline',null,'<u>S</u>','Subrayado')}
     <select onchange="if(this.value)aplicarTamano('${target}',this.value);this.selectedIndex=0" title="Tamaño de letra (puntos, como en Word)">
@@ -7777,18 +7844,18 @@ function buildToolbar(target, conVariables, esRepo){
     <div class="sep"></div>
     ${b('formatBlock','h1','Título')}${b('formatBlock','h2','Cláusula')}${b('formatBlock','p','Párrafo')}
     <div class="sep"></div>
-    ${b('justifyLeft',null,'⮜','Alinear a la izquierda')}${b('justifyCenter',null,'↔','Centrar')}${b('justifyFull',null,'☰','Justificar')}
+    ${b('justifyLeft',null,icSolo('izq'),'Alinear a la izquierda')}${b('justifyCenter',null,icSolo('centro'),'Centrar')}${b('justifyFull',null,icSolo('justificar'),'Justificar')}
     <select onchange="if(this.value)fmtEn('${target}','foreColor',this.value);this.selectedIndex=0" title="Color de letra">
       <option value="">Color</option><option value="#101A3D">Negro</option><option value="#00249C">Azul FAP</option><option value="#B3261E">Rojo</option><option value="#0E7A4E">Verde</option><option value="#B45309">Naranja</option><option value="#5B6580">Gris</option>
     </select>
     ${b('insertUnorderedList',null,'• Lista')}${b('insertOrderedList',null,'1. Lista')}<button onclick="listaLetras('${target}')" title="Lista con letras a., b., c.">a. Lista</button>
     <button onclick="sangria('${target}',false)" title="Reducir sangría (Shift+Tab)">⇤</button><button onclick="sangria('${target}',true)" title="Aumentar sangría (Tab)">⇥</button>
     <div class="sep"></div>
-    <button onclick="insertarTabla('${target}')" title="Insertar tabla">▦ Tabla</button>
+    <button onclick="insertarTabla('${target}')" title="Insertar tabla">${ic('tabla')}Tabla</button>
     <button onclick="mayusculas('${target}')" title="Convertir selección a mayúsculas">AA</button>
-    ${b('removeFormat',null,'✘ Formato','Quitar formato de la selección')}
+    ${b('removeFormat',null,'Sin formato','Quitar formato de la selección')}
     ${conVariables ? `<div class="sep"></div><button onclick="abrirModalVariables('${target}')" style="color:var(--azul);font-weight:700" title="Insertar una variable del repositorio (Catálogo de Tags FAP)">{{ Variable }}</button>` : ''}
-    ${!esRepo ? `<div class="sep"></div><button onclick="abrirModalClausulas('${target}')" style="color:var(--azul);font-weight:700" title="Insertar una cláusula del repositorio">📋 Cláusula</button><button onclick="guardarSeleccionComoClausula('${target}')" title="Guarda el texto seleccionado como cláusula del repositorio">📌 Guardar cláusula</button><button onclick="renumerarClausulas('${target}')" title="Renumera automáticamente los encabezados de cláusula">🔢 Renumerar</button>` : ''}
+    ${!esRepo ? `<div class="sep"></div><button onclick="abrirModalClausulas('${target}')" style="color:var(--azul);font-weight:700" title="Insertar una cláusula del repositorio">${ic('clausula')}Cláusula</button><button onclick="guardarSeleccionComoClausula('${target}')" title="Guarda el texto seleccionado como cláusula del repositorio">${ic('marcador')}Guardar cláusula</button><button onclick="renumerarClausulas('${target}')" title="Renumera automáticamente los encabezados de cláusula">${ic('numerar')}Renumerar</button>` : ''}
   </div>`;
 }
 function fmtEn(target, cmd, val){ document.getElementById(target).focus({ preventScroll: true }); document.execCommand(cmd, false, val || null); }
@@ -7865,7 +7932,7 @@ function mayusculas(target){
 function abrirModalVariables(target){
   varInsertTarget = target;
   abrirModal(`
-    <div class="m-cab"><h3>{{ }} Insertar variable del repositorio</h3><button onclick="cerrarModal()">✕</button></div>
+    <div class="m-cab"><h3>{{ }} Insertar variable del repositorio</h3><button onclick="cerrarModal()" aria-label="Cerrar">${icSolo('x')}</button></div>
     <div class="m-cuerpo">
       <div class="campo" style="margin-bottom:10px"><input type="search" id="busq-var" placeholder="Buscar variable… (ej. proveedor, fecha, monto)" aria-label="Buscar variable… (ej. proveedor, fecha, monto)" oninput="renderModalVariables()"></div>
       <div id="modal-variables-body"></div>
@@ -7885,11 +7952,11 @@ function renderModalVariables(){
   // El grupo «Concordancia» (el/la, del/de la) primero: es lo que suele buscarse.
   const claves = Object.keys(grupos).sort((a,b) => (a==='Concordancia'?-1:0) - (b==='Concordancia'?-1:0));
   body.innerHTML = claves.map(g => `
-    <div class="modal-cat">${g==='Concordancia' ? '⚥ Concordancia — el/la, del/de la (eliges una vez al generar)' : esc(g)}</div>
+    <div class="modal-cat">${g==='Concordancia' ? 'Concordancia — el/la, del/de la (eliges una vez al generar)' : esc(g)}</div>
     ${grupos[g].map(v => {
       const pv = previewConc(v.nombre);
       const desc = pv ? `elige al generar: <b>${esc(pv)}</b>` : esc(v.descripcion||'');
-      return `<div class="var-fila" onclick="insertarVariableEnDoc('${esc(v.nombre)}')"><code>{{${esc(v.nombre)}}}</code><span class="var-desc">${desc}</span><span class="tipo-pill">${pv?'⚥':esc(v.tipo)}</span></div>`;
+      return `<div class="var-fila" onclick="insertarVariableEnDoc('${esc(v.nombre)}')"><code>{{${esc(v.nombre)}}}</code><span class="var-desc">${desc}</span><span class="tipo-pill">${pv?'concordancia':esc(v.tipo)}</span></div>`;
     }).join('')}`
   ).join('');
 }
@@ -7984,11 +8051,11 @@ function renderVariables(c){
   const huerfanas = concordanciasHuerfanas();
   const avisoHuerfanas = huerfanas.length ? `
     <div class="aviso-tags" style="background:#FDF0D2">
-      <b>⚥ ${huerfanas.length} variable(s) de concordancia no pertenecen a ningún grupo</b>
+      <b>${huerfanas.length} variable(s) de concordancia no pertenecen a ningún grupo</b>
       <p style="margin:7px 0">Están marcadas como «Concordancia» pero <b>no producen selector de género/opción al generar</b>, porque el selector lo crea el <b>grupo</b> (con sus opciones), no la etiqueta del diccionario. Por eso una como <code>{{ellaadministradorcontador}}</code> «no se lee como opción».</p>
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin:6px 0">${huerfanas.slice(0,24).map(v=>`<code onclick="abrirConcordancias()" style="cursor:pointer" title="Añádela a un grupo en «Grupos de concordancia»">{{${esc(v.nombre)}}}</code>`).join('')}${huerfanas.length>24?` <span style="font-size:11px;color:var(--gris)">y ${huerfanas.length-24} más…</span>`:''}</div>
       <p class="nota" style="margin-top:8px">Para que funcionen: <b>Grupos de concordancia → edita o crea el grupo</b> (p. ej. «Administrador/a Contador/a»), define sus <b>opciones</b> (Masculino | Femenino…) y <b>añade estos tags</b> con la palabra que sale en cada opción. <button class="btn sec mini" onclick="abrirConcordancias()">Abrir Grupos de concordancia</button></p>
-      <p class="nota" style="margin-top:6px">💡 Muchas de estas coinciden con familias conocidas (administrador/a del AP, administrador/a contador/a, género del área protegida…). <button class="btn mini" onclick="ejecutarConsolidacionAuto()">🧹 Consolidar automáticamente</button> las agrupa por ti sin pisar nada de lo que ya tengas.</p>
+      <p class="nota" style="margin-top:6px">Muchas de estas coinciden con familias conocidas (administrador/a del AP, administrador/a contador/a, género del área protegida…). <button class="btn mini" onclick="ejecutarConsolidacionAuto()">Consolidar automáticamente</button> las agrupa por ti sin pisar nada de lo que ya tengas.</p>
     </div>` : '';
   c.innerHTML = `
     <div class="banner-edicion" style="margin-bottom:12px">Este es el diccionario único de variables del ecosistema FAP: el mismo catálogo de tags que usan las plantillas Word (docxtemplater), La Mágica y el CRM. Las plantillas y cláusulas de esta herramienta deben usar estos nombres para que todo el sistema hable el mismo idioma.</div>
@@ -8027,7 +8094,7 @@ function renderVariables(c){
             <div class="nota">Vacío = se adivina quitando el sufijo («montoLetras» → «monto»). Si el nombre no sigue ese patrón (como aquí), indica el tag exacto.</div>
           </div>
           <div class="ed-acciones" style="margin-top:6px">
-            <button class="btn" onclick="guardarVariableEd()">💾 Guardar</button>
+            <button class="btn" onclick="guardarVariableEd()">Guardar</button>
             <button class="btn peligro" onclick="eliminarVariableEd()">Eliminar</button>
             <span class="estado" id="var-estado"></span>
           </div>
@@ -8037,10 +8104,10 @@ function renderVariables(c){
           <button class="btn sec" onclick="exportarVariables()">Exportar variables</button>
         </div>
         <div class="card" style="margin-top:12px">
-          <h3 style="margin:0 0 6px">⚥ Grupos de concordancia</h3>
+          <h3 style="margin:0 0 6px">Grupos de concordancia</h3>
           <p style="font-size:12.5px;color:var(--gris);margin-bottom:8px">Cuadros combinados: una sola elección al llenar (p. ej. contratista masculino/femenino/empresa) cambia varias palabras a la vez en todo el documento.</p>
-          ${huerfanas.length ? `<button class="btn mini" style="margin-bottom:8px" onclick="ejecutarConsolidacionAuto()">🧹 Consolidar automáticamente (${huerfanas.length})</button>` : ''}
-          ${(() => { const n = gruposConcordanciaDuplicados().length; return n ? `<button class="btn mini" style="margin-bottom:8px" onclick="consolidarConcordanciasDuplicadas()">🧹 Unir duplicados (${n})</button>` : ''; })()}
+          ${huerfanas.length ? `<button class="btn mini" style="margin-bottom:8px" onclick="ejecutarConsolidacionAuto()">Consolidar automáticamente (${huerfanas.length})</button>` : ''}
+          ${(() => { const n = gruposConcordanciaDuplicados().length; return n ? `<button class="btn mini" style="margin-bottom:8px" onclick="consolidarConcordanciasDuplicadas()">Unir duplicados (${n})</button>` : ''; })()}
           <button class="btn sec" onclick="abrirConcordancias()">Administrar grupos (${concordancias.length})</button>
         </div>
       </div>
@@ -8056,29 +8123,29 @@ function abrirConcordancias(){
         <div style="font-size:11.5px;color:var(--gris)">${tags.map(t=>`<code>{{${esc(t)}}}</code>`).join(' ')||'sin tags'}</div>
       </div>
       <button class="btn sec mini" onclick="editarConcordancia('${g.id}')">Editar</button>
-      <button class="btn peligro mini" onclick="eliminarConcordancia('${g.id}')">✕</button>
+      <button class="btn peligro mini" onclick="eliminarConcordancia('${g.id}')" aria-label="Quitar">${icSolo('x')}</button>
     </div>`;
   }).join('');
   abrirModal(`
-    <div class="m-cab"><h3>⚥ Grupos de concordancia</h3><button onclick="cerrarModal()">✕</button></div>
+    <div class="m-cab"><h3>Grupos de concordancia</h3><button onclick="cerrarModal()" aria-label="Cerrar">${icSolo('x')}</button></div>
     <div class="m-cuerpo">
       <div style="background:var(--azul-claro);border-radius:8px;padding:10px 12px;font-size:12.5px;margin-bottom:12px">
         <b>Cómo se usa (el/la, del/de la):</b>
         <ol style="margin:6px 0 0 18px;padding:0;line-height:1.7">
-          <li>En tu plantilla, donde iría «el/la contratista», inserta el tag con el botón <b>{{ Variable }}</b> → grupo <b>⚥ Concordancia</b> → <code>{{elLaContratista}}</code>. Para «del/de la» usa <code>{{delDeLaContratista}}</code>.</li>
+          <li>En tu plantilla, donde iría «el/la contratista», inserta el tag con el botón <b>{{ Variable }}</b> → grupo <b>Concordancia</b> → <code>{{elLaContratista}}</code>. Para «del/de la» usa <code>{{delDeLaContratista}}</code>.</li>
           <li>Al <b>generar</b>, arriba del formulario aparece un desplegable (masculino / femenino / empresa). Eliges <b>una sola vez</b>.</li>
           <li>Todas las apariciones de esos tags se ajustan solas en todo el documento.</li>
         </ol>
       </div>
       <p style="font-size:12.5px;color:var(--gris);margin-bottom:10px">Cada grupo tiene unas <b>opciones</b> (lo que eliges al llenar) y unos <b>tags</b>; para cada tag defines qué palabra sale en cada opción.</p>
-      ${concordanciasHuerfanas().length ? `<div class="aviso-tags" style="margin-bottom:10px"><b>⚥ ${concordanciasHuerfanas().length} tag(s) sueltos sin grupo.</b> <button class="btn mini" onclick="ejecutarConsolidacionAuto()">🧹 Consolidar automáticamente</button></div>` : ''}
+      ${concordanciasHuerfanas().length ? `<div class="aviso-tags" style="margin-bottom:10px"><b>${concordanciasHuerfanas().length} tag(s) sueltos sin grupo.</b> <button class="btn mini" onclick="ejecutarConsolidacionAuto()">Consolidar automáticamente</button></div>` : ''}
       ${(() => { const dup = gruposConcordanciaDuplicados(); return dup.length ? `<div class="aviso-tags" style="margin-bottom:10px;background:#FDF0D2">
-        <b>⚠ ${dup.length} grupo(s) se pisan</b> (gobiernan los mismos tags): se te pregunta lo mismo más de una vez.
+        <b>${ic('alerta')}${dup.length} grupo(s) se pisan</b> (gobiernan los mismos tags): se te pregunta lo mismo más de una vez.
         <div style="margin:6px 0;font-size:12px">${dup.map(g => g.map(x=>`«${esc(x.etiqueta)}»`).join(' = ')).join('<br>')}</div>
-        <button class="btn mini" onclick="consolidarConcordanciasDuplicadas()">🧹 Unir duplicados (${dup.length})</button>
+        <button class="btn mini" onclick="consolidarConcordanciasDuplicadas()">Unir duplicados (${dup.length})</button>
       </div>` : ''; })()}
       ${(() => { const col = colisionesTagsConcordancia(); return col.length ? `<div class="aviso-tags" style="margin-bottom:10px">
-        <b>⚠ ${col.length} tag(s) reclamados por grupos que NO se pueden unir</b> (opciones distintas — son roles distintos, p. ej. contratista y consultor).
+        <b>${ic('alerta')}${col.length} tag(s) reclamados por grupos que NO se pueden unir</b> (opciones distintas — son roles distintos, p. ej. contratista y consultor).
         <div style="margin:6px 0;font-size:12px">${col.map(([t,gs]) => `<code>{{${esc(t)}}}</code> en ${gs.map(g=>`«${esc(g.etiqueta)}»`).join(' y ')}`).join('<br>')}</div>
         <span style="font-size:12px">El que se aplique de último pisa al otro en silencio. Renombra el tag en uno de los dos grupos (y en las plantillas que lo usan) para separarlos.</span>
       </div>` : ''; })()}
@@ -8104,7 +8171,7 @@ function editarConcordancia(id){
   const opcionesTxt = (g.opciones||[]).join(' | ');
   const tagsRows = Object.keys(g.tags||{}).map(t => filaTagConc(t, g.tags[t], g.opciones)).join('');
   abrirModal(`
-    <div class="m-cab"><h3>${id?'Editar':'Nuevo'} grupo de concordancia</h3><button onclick="abrirConcordancias()">✕</button></div>
+    <div class="m-cab"><h3>${id?'Editar':'Nuevo'} grupo de concordancia</h3><button onclick="abrirConcordancias()" aria-label="Cerrar">${icSolo('x')}</button></div>
     <div class="m-cuerpo">
       <div class="campo"><label for="cc-nombre">Nombre corto del grupo (sin espacios)</label><input id="cc-nombre" value="${esc(g.nombre)}" placeholder="contratista"></div>
       <div class="campo"><label for="cc-etiqueta">Etiqueta (lo que se lee al llenar)</label><input id="cc-etiqueta" value="${esc(g.etiqueta)}" placeholder="Contratista (persona natural o empresa)"></div>
@@ -8117,11 +8184,11 @@ function editarConcordancia(id){
         <datalist id="cc-huerfanas-dl">${concordanciasHuerfanas().map(v=>`<option value="${esc(v.nombre)}">`).join('')}</datalist>
         <button class="btn sec mini" onclick="agregarTagConc()">+ Añadir tag</button>
       </div>
-      ${concordanciasHuerfanas().length ? `<div class="nota" style="margin-top:5px">💡 Al escribir, verás sugerencias de tags de concordancia que aún no están en ningún grupo — añádelos aquí para que funcionen.</div>` : ''}
+      ${concordanciasHuerfanas().length ? `<div class="nota" style="margin-top:5px">Al escribir, verás sugerencias de tags de concordancia que aún no están en ningún grupo — añádelos aquí para que funcionen.</div>` : ''}
     </div>
     <div class="m-pie">
       <button class="btn sec" onclick="abrirConcordancias()">Cancelar</button>
-      <button class="btn" onclick="guardarConcordancia('${g.id}')">💾 Guardar grupo</button>
+      <button class="btn" onclick="guardarConcordancia('${g.id}')">Guardar grupo</button>
     </div>`);
 }
 function opcionesActualesConc(){
@@ -8251,12 +8318,12 @@ function abrirModalClausulas(target){
   abrirPickerClausula();
 }
 function abrirPickerClausula(){
-  const titulo = modoClausula && modoClausula.tipo === 'wordNueva' ? '🔗 Añadir al Word una cláusula del repositorio'
-    : modoClausula && modoClausula.tipo === 'bloqueNuevo' ? '🔗 Añadir cláusula del repositorio como bloque'
-    : modoClausula && modoClausula.tipo === 'bloqueVincular' ? '🔗 Vincular el bloque a una cláusula'
-    : '📋 Insertar cláusula del repositorio';
+  const titulo = modoClausula && modoClausula.tipo === 'wordNueva' ? 'Añadir al Word una cláusula del repositorio'
+    : modoClausula && modoClausula.tipo === 'bloqueNuevo' ? 'Añadir cláusula del repositorio como bloque'
+    : modoClausula && modoClausula.tipo === 'bloqueVincular' ? 'Vincular el bloque a una cláusula'
+    : 'Insertar cláusula del repositorio';
   abrirModal(`
-    <div class="m-cab"><h3>${titulo}</h3><button onclick="cerrarModal()">✕</button></div>
+    <div class="m-cab"><h3>${titulo}</h3><button onclick="cerrarModal()" aria-label="Cerrar">${icSolo('x')}</button></div>
     <div class="m-cuerpo">
       <div class="campo" style="margin-bottom:10px"><input type="search" id="mc-busq" placeholder="Buscar cláusula por nombre, categoría o texto…" aria-label="Buscar cláusula por nombre, categoría o texto…" oninput="renderModalClausulas()"></div>
       <div id="mc-lista"></div>
@@ -8267,7 +8334,7 @@ function renderModalClausulas(){
   const cont = document.getElementById('mc-lista');
   const q = normalizar(document.getElementById('mc-busq').value || '');
   if(!clausulas.length){
-    cont.innerHTML = '<p style="color:var(--gris);font-size:13px">Aún no hay cláusulas guardadas. Ve a la pestaña <b>Cláusulas</b> para crear la primera, o usa 📌 para guardar un texto seleccionado.</p>';
+    cont.innerHTML = '<p style="color:var(--gris);font-size:13px">Aún no hay cláusulas guardadas. Ve a la pestaña <b>Cláusulas</b> para crear la primera, o usa «Guardar cláusula» para guardar un texto seleccionado.</p>';
     return;
   }
   const cats = {};
@@ -8392,7 +8459,7 @@ async function guardarSeleccionComoClausula(target){
   }
   const titulo = nombrePropuestoClausula(cuerpo, respaldo);
   const r = await pedirDatos({
-    titulo: '📌 Guardar la selección como cláusula',
+    titulo: 'Guardar la selección como cláusula',
     ok: 'Guardar en el repositorio',
     ayuda: 'Si ya existe una cláusula con ese nombre, el texto entra como <b>una variante más</b> de ella, no como una cláusula suelta.',
     campos: [
@@ -8426,18 +8493,22 @@ function renderRepositorio(c){
     <div class="gen-grid" style="grid-template-columns:330px 1fr">
       <div>
         <div class="card" id="rep-lista-scroll" style="max-height:66vh;overflow-y:auto">
-          <h3 style="display:flex;align-items:center;justify-content:space-between">Cláusulas <button class="chip" style="text-transform:none" onclick="crearSubcarpeta('cl', null)">📁＋ Carpeta</button></h3>
+          <h3 style="display:flex;align-items:center;gap:6px">Cláusulas <span style="flex:1"></span><button class="chip" onclick="crearSubcarpeta('cl', null)">${ic('carpetaMas')}Carpeta</button><button class="chip" onclick="nuevaCategoriaClausula()">${ic('mas')}Cláusula</button></h3>
           <div class="campo" style="margin-bottom:10px"><input type="search" id="rep-busq" placeholder="Buscar cláusula…" aria-label="Buscar cláusula…" value="${esc(repoFiltro)}" oninput="repoFiltro=this.value;document.getElementById('lista-clausulas').innerHTML=listaClausulasHtml()"></div>
           <div id="lista-clausulas">${listaClausulasHtml()}</div>
         </div>
         <div class="acciones-gen">
-          <button class="btn sec" onclick="nuevaCategoriaClausula()">+ Nueva cláusula</button>
           ${(() => { const n = gruposDuplicadosClausulas().length; return n
-            ? `<button class="btn" onclick="consolidarClausulasDuplicadas()" title="Une las cláusulas con el mismo título en una sola, dejando cada redacción como variante">🧹 Unir repetidas (${n})</button>`
+            ? `<button class="btn" onclick="consolidarClausulasDuplicadas()" title="Une las cláusulas con el mismo título en una sola, dejando cada redacción como variante">Unir repetidas (${n})</button>`
             : ''; })()}
         </div>
       </div>
-      <div id="editor-variante">${varianteActual() ? renderVarianteEditorHtml() : `<div class="vacio" style="margin-top:30px">Selecciona una variante de la izquierda,<br>o crea una cláusula nueva.<br><br>Cada cláusula puede tener varias <b>variantes</b> (p. ej. garantía para bienes vs. servicios).<br>Desde el editor de plantillas o desde el documento final, el botón <b>📋 Cláusula</b><br>inserta cualquiera de estas variantes donde la necesites,<br>y <b>📌 Guardar cláusula</b> trae aquí el texto que selecciones en un documento.</div>`}</div>
+      <div id="editor-variante">${varianteActual() ? renderVarianteEditorHtml() : `<div class="guia-vacia">
+          <h3>Elige una variante de la lista o crea una cláusula</h3>
+          <p>Cada cláusula puede tener varias <b>variantes</b>: por ejemplo, la garantía para bienes y la de servicios.</p>
+          <p>Desde el editor de plantillas o desde el documento final, el botón <b>Cláusula</b> inserta cualquiera de ellas donde la necesites, y <b>Guardar cláusula</b> trae aquí el texto que selecciones en un documento.</p>
+          <button class="btn" onclick="nuevaCategoriaClausula()">${ic('mas')}Nueva cláusula</button>
+        </div>`}</div>
     </div>`;
 }
 function renderItemClausula(cl, nivel, forzarAbierta){
@@ -8446,8 +8517,8 @@ function renderItemClausula(cl, nivel, forzarAbierta){
       <div class="rep-clausula-nombre">
         <span onclick="toggleClausula('${cl.id}')" style="flex:1">${esc(cl.nombre)}</span>
         <span class="n-var">${cl.variantes.length} var.</span>
-        <button class="mini-ico" title="Mover a otra carpeta" onclick="event.stopPropagation();abrirMoverItem('cl','${cl.id}')">📂</button>
-        <span class="del" onclick="eliminarClausulaCompleta('${cl.id}')" title="Eliminar cláusula completa">🗑</span>
+        <button class="mini-ico" title="Mover a otra carpeta" onclick="event.stopPropagation();abrirMoverItem('cl','${cl.id}')">${icSolo('mover')}</button>
+        <span class="del" onclick="eliminarClausulaCompleta('${cl.id}')" title="Eliminar cláusula completa">${icSolo('basura')}</span>
       </div>
       <div class="rep-variantes" style="display:${clausulaAbierta === cl.id || forzarAbierta ? 'block' : 'none'}">
         ${cl.variantes.map(v => `<div class="rep-variante ${varianteSel && varianteSel.clId === cl.id && varianteSel.varId === v.id ? 'sel' : ''}" onclick="seleccionarVariante('${cl.id}','${v.id}')">${esc(v.nombre)}</div>`).join('')}
@@ -8490,14 +8561,14 @@ function renderVarianteEditorHtml(){
   return `
     <div class="card">
       <h3>Editar variante</h3>
-      <div class="campo"><label>Cláusula</label><div class="carpeta-actual">${cl.carpetaId ? `📁 ${esc(rutaCarpeta('cl', cl.carpetaId))} · ` : ''}<b>${esc(cl.nombre)}</b><button class="btn sec mini" onclick="abrirMoverItem('cl','${cl.id}')">Mover…</button></div></div>
+      <div class="campo"><label>Cláusula</label><div class="carpeta-actual">${cl.carpetaId ? `${ic('carpeta')}${esc(rutaCarpeta('cl', cl.carpetaId))} · ` : ''}<b>${esc(cl.nombre)}</b><button class="btn sec mini" onclick="abrirMoverItem('cl','${cl.id}')">Mover…</button></div></div>
       <div class="campo"><label for="rep-var-nombre">Nombre de esta variante</label><input id="rep-var-nombre" value="${esc(v.nombre)}"></div>
       <div class="campo"><label>Variables que pide esta variante</label><div id="rep-var-chips">${vars.length ? vars.map(x => `<span class="chip-var">${esc(x)}</span>`).join('') : '<span style="font-size:12px;color:var(--gris)">Ninguna (texto fijo)</span>'}</div></div>
     </div>
     ${buildToolbar('rep-editor', true, true)}
     <div id="rep-editor" contenteditable="true" oninput="refrescarChipsVariante()">${v.cuerpo}</div>
     <div class="ed-acciones">
-      <button class="btn" onclick="guardarVariante()">💾 Guardar variante</button>
+      <button class="btn" onclick="guardarVariante()">Guardar variante</button>
       <button class="btn sec" onclick="duplicarVariante()">Duplicar</button>
       <button class="btn peligro" onclick="eliminarVariante()">Eliminar variante</button>
       <span class="estado" id="rep-estado"></span>
@@ -8558,7 +8629,7 @@ function guardarVariante(){
   guardar();
   document.getElementById('lista-clausulas').innerHTML = listaClausulasHtml();
   const e = document.getElementById('rep-estado');
-  if(e){ e.textContent = '✓ Guardado'; setTimeout(() => { if(e) e.textContent = ''; }, 2500); }
+  if(e){ e.textContent = 'Guardado'; setTimeout(() => { if(e) e.textContent = ''; }, 2500); }
   // Propagación automática a los bloques vinculados (Fase 2): sin diálogos, las
   // plantillas que referencian esta cláusula quedan al día por definición.
   const prop = propagarClausulaABloques(act.cl);
@@ -8609,7 +8680,7 @@ function guardarPlantilla(){
   p.actualizado = hoy();
   guardar(); renderCats(); renderLista();
   const e = document.getElementById('ed-estado');
-  if(e){ e.textContent = '✓ Guardado'; setTimeout(() => { if(e) e.textContent = ''; }, 2500); }
+  if(e){ e.textContent = 'Guardado'; setTimeout(() => { if(e) e.textContent = ''; }, 2500); }
 }
 function renderEditarDocx(c, p){
   const est = estructuraDocx(p);
@@ -8620,27 +8691,27 @@ function renderEditarDocx(c, p){
   c.innerHTML = `
     <div class="ed-meta">
       <div class="campo"><label for="ed-nombre">Nombre de la plantilla</label><input id="ed-nombre" value="${esc(p.nombre)}"></div>
-      <div class="campo"><label>Carpeta</label><div class="carpeta-actual">📁 ${p.carpetaId ? esc(rutaCarpeta('pl', p.carpetaId)) : 'Sin carpeta (raíz)'}<button class="btn sec mini" onclick="abrirMoverItem('pl','${p.id}')">Mover…</button></div></div>
+      <div class="campo"><label>Carpeta</label><div class="carpeta-actual">${ic('carpeta')}${p.carpetaId ? esc(rutaCarpeta('pl', p.carpetaId)) : 'Sin carpeta (raíz)'}<button class="btn sec mini" onclick="abrirMoverItem('pl','${p.id}')">Mover…</button></div></div>
       <div class="campo"><label for="ed-desc">Descripción</label><input id="ed-desc" value="${esc(p.descripcion||'')}"></div>
     </div>
     ${htmlTextoWord(p)}
     ${revisiones ? `<div class="aviso-tags" style="background:var(--azul-claro);border-left-color:var(--azul);color:var(--texto)"><b>ℹ Esta plantilla tiene «Control de cambios» activo en Word.</b><p style="margin:6px 0 0">La herramienta usa el <b>texto final</b> (acepta las revisiones automáticamente), así los tags se leen y se rellenan bien. <b>Recomendación:</b> en Word ve a <i>Revisar → Aceptar todos los cambios</i> y <i>Revisar → Control de cambios (desactivar)</i>, y vuelve a subir la plantilla, para evitar confusiones.</p></div>` : ''}
     ${problemas.length ? avisoTagsHTML(problemas) : ''}
     <div class="card">
-      <h3>📄 Plantilla Word real</h3>
+      <h3>Plantilla Word real</h3>
       <p style="font-size:13px;line-height:1.6;margin-bottom:10px">El contenido y el formato de esta plantilla —colores, listas a., b., c., numeración, membrete con logos, pies de página, tablas, estilos— <b>se editan directamente en Word</b>, con todo su poder. Esta herramienta no toca el formato: solo rellena los <code style="background:var(--azul-claro);padding:1px 5px;border-radius:4px">{tags}</code> con los datos.</p>
       <div class="acciones-gen" style="margin-top:0">
-        <button class="btn" onclick="descargarPlantillaDocx()">⬇ Descargar la plantilla (.docx)</button>
-        <button class="btn sec" onclick="document.getElementById('docx-upd').click()">⬆ Subir la versión editada</button>
+        <button class="btn" onclick="descargarPlantillaDocx()">${ic('bajar')}Descargar la plantilla (.docx)</button>
+        <button class="btn sec" onclick="document.getElementById('docx-upd').click()">${ic('subir')}Subir la versión editada</button>
         <input type="file" id="docx-upd" accept=".docx" style="display:none" onchange="subirVersionDocx(event)">
       </div>
       <div class="nota" style="margin-top:8px">Flujo: descarga → edita en Word (agrega o mueve {tags} donde quieras) → sube la versión nueva. Los datos capturados no se pierden.</div>
       <div class="nota" style="margin-top:6px"><b>Mejora una cláusula una sola vez.</b> Al subir la versión nueva (o al guardar en «Texto del documento»), te muestro qué cláusulas cambiaste y te ofrezco llevar el cambio a las demás plantillas Word que tenían el mismo texto y al repositorio de cláusulas.</div>
     </div>
     <div class="card" style="margin-top:12px;border:1px solid var(--verde-mark, #9BC53D)">
-      <h3>🔗 Indexar sus cláusulas en el repositorio</h3>
+      <h3>Indexar sus cláusulas en el repositorio</h3>
       <p style="font-size:13px;line-height:1.6;margin-bottom:10px">Extrae el texto de este Word, lo parte en <b>cláusulas</b> y las guarda en el <b>repositorio</b>, para insertarlas en otros documentos. También crea una <b>composición</b>: una copia editable aquí mismo. Esta plantilla Word no se toca, y sigue siendo la que manda: cuando la mejores en Word y la subas, el repositorio y la composición se ponen al día.</p>
-      <button class="btn" onclick="importarDocxAComposicion(plActual())">🔗 Indexar cláusulas${composicionDe(p) ? ' de nuevo' : ''}</button>
+      <button class="btn" onclick="importarDocxAComposicion(plActual())">Indexar cláusulas${composicionDe(p) ? ' de nuevo' : ''}</button>
       <div class="nota" style="margin-top:8px">La composición se genera con el formato institucional (Titillium, papel membretado), no con el de este Word. Para cambiar el texto y conservar el formato, usa «Texto del documento», arriba.</div>
     </div>
     <div class="card" style="margin-top:12px">
@@ -8648,11 +8719,11 @@ function renderEditarDocx(c, p){
       ${est.escalares.length ? `<div style="margin-bottom:8px">${est.escalares.map(chip).join('')}</div>` : '<p style="font-size:13px;color:var(--gris)">No se detectaron tags {así} en el documento.</p>'}
       ${est.condiciones.length ? `<div style="font-size:12px;color:var(--gris);margin-bottom:4px">Secciones opcionales (se eligen al generar):</div><div style="margin-bottom:8px">${est.condiciones.map(cn => `<span class="chip-var">{#${esc(cn.nombre)}}…{/${esc(cn.nombre)}}</span>`).join('')}</div>` : ''}
       ${est.listas.length ? `<div style="font-size:12px;color:var(--gris);margin-bottom:4px">Tablas repetibles:</div><div style="margin-bottom:8px">${est.listas.map(l => `<span class="chip-var${buscarVar(l.nombre)?'':' chip-var-warn'}">{#${esc(l.nombre)}} → ${l.campos.map(esc).join(', ')}</span>`).join('')}</div>` : ''}
-      ${sinRegistrar ? `<div class="warn-txt" style="margin-top:6px">⚠ ${sinRegistrar} tag(s) en amarillo no están en el repositorio de variables, así que el formulario no conoce su tipo ni descripción. <button class="btn sec mini" onclick="registrarTagsFaltantes()">Registrarlos ahora</button></div>` : '<div style="font-size:12px;color:var(--ok);font-weight:600;margin-top:6px">✓ Todos los tags están en el repositorio de variables.</div>'}
+      ${sinRegistrar ? `<div class="warn-txt" style="margin-top:6px">${ic('alerta')}${sinRegistrar} tag(s) en amarillo no están en el repositorio de variables, así que el formulario no conoce su tipo ni descripción. <button class="btn sec mini" onclick="registrarTagsFaltantes()">Registrarlos ahora</button></div>` : '<div style="font-size:12px;color:var(--ok);font-weight:600;margin-top:6px">' + ic('check') + 'Todos los tags están en el repositorio de variables.</div>'}
       <div class="nota" style="margin-top:8px">Para cláusulas con variantes, envuelve cada versión en el Word con <code style="background:var(--azul-claro);padding:1px 4px;border-radius:4px">{#nombreOpcion}</code> … <code style="background:var(--azul-claro);padding:1px 4px;border-radius:4px">{/nombreOpcion}</code>: al generar aparecerá un casillero para incluirla o no.</div>
     </div>
     <div class="ed-acciones">
-      <button class="btn" onclick="guardarPlantilla()">💾 Guardar cambios</button>
+      <button class="btn" onclick="guardarPlantilla()">Guardar cambios</button>
       <button class="btn sec" onclick="duplicarPlantilla()">Duplicar</button>
       <button class="btn sec" onclick="exportarPlantilla()">Exportar esta plantilla</button>
       <button class="btn peligro" onclick="eliminarPlantilla()">Eliminar</button>
@@ -8772,7 +8843,7 @@ function preguntarModoImportacion(data){
   importacionPendiente = data;
   const n = (x) => Array.isArray(x) ? x.length : 0;
   abrirModal(`
-    <div class="m-cab"><h3>Importar biblioteca</h3><button onclick="cancelarImportacion()">✕</button></div>
+    <div class="m-cab"><h3>Importar biblioteca</h3><button onclick="cancelarImportacion()" aria-label="Cerrar">${icSolo('x')}</button></div>
     <div class="m-cuerpo">
       <p style="font-size:13.5px;line-height:1.6;margin-bottom:10px">El archivo trae <b>${n(data.plantillas)} plantillas</b>, <b>${n(data.clausulas)} cláusulas</b> y <b>${n(data.contrapartes)} contrapartes</b>. Tienes ahora ${plantillas.length} plantillas, ${clausulas.length} cláusulas y ${contrapartes.length} contrapartes.</p>
       <div class="tr-cambio"><b>Fusionar (recomendado)</b><div class="tr-nota">Suma lo que no tengas. Lo que ya existe con el mismo nombre se queda como está: no se pisa nada.</div></div>
@@ -8950,6 +9021,215 @@ document.addEventListener('selectionchange', () => {
   if(ce){ ultimoRangeEditable = r.cloneRange(); ultimoEditableId = ce.id; }
 });
 
+/* ============ La biblioteca en la base (Supabase, tabla `instrumentos`) ============
+   El navegador sigue siendo la copia de trabajo —sin señal todo funciona igual—; la base
+   guarda una copia por persona: una fila por plantilla ('pl:<id>', con su Word) y una por
+   cada lista. Quién ve qué lo deciden las reglas de la base (supabase/11_instrumentos.sql):
+   cada persona, solo lo suyo. Es el método de La Mágica: se sube lo que cambió desde lo
+   último que la base confirmó (las huellas), y al abrir se junta lo de la base con lo de
+   aquí SIN perder nada. Cada fila lleva su huella: al abrir se bajan solo las que
+   cambiaron, porque los Word pesan. El lote y los borradores del formulario se quedan aquí:
+   son trabajo a medias de este navegador. */
+const NUBE_LS = 'fap_gen_nube';   // {correo, hash:{clave: huella de lo último que la base confirmó}}
+const NUBE = { db:null, correo:'', estado:'', hash:{}, t:null, ocupado:false, otra:false };
+function huellaDe(s){ let h = 5381; for(let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return s.length + ':' + (h >>> 0); }
+// La base (jsonb) devuelve las claves en otro orden: la huella se toma con las claves ordenadas,
+// o la misma plantilla parecería cambiada al volver y saldría una «copia de la nube» de más.
+const jsonEstable = v => JSON.stringify(v, (k, x) => x && typeof x === 'object' && !Array.isArray(x) ? Object.keys(x).sort().reduce((o, c) => (o[c] = x[c], o), {}) : x);
+function nubeFilas(){
+  const f = { carpetas, clausulas: { clausulas, carpetas: carpetasClausulas }, variables: variablesRepo,
+              concordancias, contrapartes, historial };
+  // Un Word que no se pudo traer de IndexedDB no se sube: en la base quedaría sin su archivo.
+  if(!(membrete.docxEnIdb && !membrete.docx)) f.config = { fijos, membrete };
+  plantillas.forEach(p => { if(p.tipo !== 'docx' || p.archivoB64 || (p.seedKey && !p.archivoEnIdb)) f['pl:' + p.id] = p; });
+  return f;
+}
+function nubeGuardaHash(){ store.set(NUBE_LS, JSON.stringify({ correo: NUBE.correo, hash: NUBE.hash })); }
+const TEXTO_NUBE = {
+  entrar: ['Biblioteca: solo aquí', 'reg-pend', 'Tu biblioteca está solo en este navegador. Entra con tu cuenta del FIAS para guardarla en la nube.'],
+  local:  ['Biblioteca: solo aquí', 'reg-pend', 'Elegiste seguir sin la nube en este navegador. Pulsa para volver a decidir.'],
+  sync:   ['Biblioteca: guardando…', '', 'Subiendo los cambios a la nube.'],
+  ok:     ['Biblioteca: en la nube', 'reg-ok', ''],
+  sin:    ['Biblioteca: sin conexión', 'reg-pend', 'Sin conexión: los cambios se suben solos al volver la señal. Tu trabajo sigue en este navegador.'],
+  error:  ['Biblioteca: sin guardar en la nube', 'reg-pend', 'No se pudo guardar en la nube. Tu trabajo sigue en este navegador. Pulsa para reintentar.']
+};
+function nubeEstado(e){
+  NUBE.estado = e;
+  const b = document.getElementById('chip-nube'); if(!b) return;
+  const t = TEXTO_NUBE[e];
+  b.hidden = !t; if(!t) return;
+  b.textContent = t[0]; b.className = t[1];
+  b.title = e === 'ok' ? `Plantillas, cláusulas, variables, contrapartes e historial guardados en la nube (${NUBE.correo}).` : t[2];
+}
+function clicChipNube(){
+  if(NUBE.estado === 'entrar') entrarMicrosoft();
+  else if(NUBE.estado === 'local') nubeIniciar();
+  else if(NUBE.estado === 'error' || NUBE.estado === 'sin') nubeEmpujar();
+  else if(NUBE.estado === 'ok') avisar('Tu biblioteca está guardada en la nube: se abre igual en otra computadora, con tu cuenta del FIAS.');
+}
+function nubeProgramar(){
+  if(!NUBE.db || !NUBE.correo || NUBE.estado === 'local') return;
+  clearTimeout(NUBE.t); NUBE.t = setTimeout(nubeEmpujar, 700);
+}
+/* Sube lo que cambió desde lo último que la base confirmó, y borra las plantillas que se quitaron. */
+async function nubeEmpujar(){
+  if(!NUBE.db || !NUBE.correo || NUBE.estado === 'local') return;
+  if(NUBE.ocupado){ NUBE.otra = true; return; }
+  NUBE.ocupado = true;
+  try{
+    do{
+      NUBE.otra = false;
+      const f = nubeFilas(), subir = [];
+      for(const k in f){ const j = jsonEstable(f[k]), h = huellaDe(j); if(NUBE.hash[k] !== h) subir.push({ dueno: NUBE.correo, clave: k, huella: h, datos: JSON.parse(j), actualizado: new Date().toISOString() }); }
+      // Se borra solo lo que ya no existe aquí; una plantilla cuyo Word aún no se trajo de IndexedDB no cuenta como borrada.
+      const ids = new Set(plantillas.map(p => 'pl:' + p.id));
+      const borrar = Object.keys(NUBE.hash).filter(k => k.startsWith('pl:') && !ids.has(k));
+      if(!subir.length && !borrar.length) break;
+      nubeEstado('sync');
+      // De a una fila: una plantilla con su Word ya es una petición grande.
+      for(const x of subir){ const r = await NUBE.db.from('instrumentos').upsert(x); if(r.error) throw r.error; NUBE.hash[x.clave] = x.huella; }
+      if(borrar.length){
+        const d = await NUBE.db.from('instrumentos').delete().eq('dueno', NUBE.correo).in('clave', borrar);
+        if(d.error) throw d.error;
+        borrar.forEach(k => delete NUBE.hash[k]);
+      }
+      nubeGuardaHash();
+    }while(NUBE.otra);
+    nubeEstado('ok');
+  }catch(e){ nubeEstado(navigator.onLine === false ? 'sin' : 'error'); }
+  NUBE.ocupado = false;
+}
+/* Trae de la base las filas indicadas, de a pocas: cada plantilla lleva su Word. */
+async function nubeBajar(claves){
+  const filas = [];
+  for(let i = 0; i < claves.length; i += 5){
+    const r = await NUBE.db.from('instrumentos').select('clave,datos,huella').eq('dueno', NUBE.correo).in('clave', claves.slice(i, i + 5));
+    if(r.error) throw r.error;
+    filas.push(...(r.data || []));
+  }
+  return filas;
+}
+/* Pone en memoria lo que vino de la base, como si se hubiera escrito aquí. */
+function nubeAplicar(k, d){
+  if(k.startsWith('pl:')){
+    const i = plantillas.findIndex(p => p.id === d.id);
+    if(i < 0) plantillas.push(d); else plantillas[i] = d;
+    delete cacheEstructura[d.id];
+    // La copia en IndexedDB es la vieja: se rehace al guardar (o se quita, si ahora sale del Word de fábrica).
+    blobsEnIdb.delete(d.id);
+    if(!d.archivoB64) idbDelete('pl_' + d.id);
+    return;
+  }
+  if(k === 'carpetas') carpetas = d;
+  else if(k === 'clausulas'){ clausulas = d.clausulas || []; carpetasClausulas = d.carpetas || []; }
+  else if(k === 'variables') variablesRepo = d;
+  else if(k === 'concordancias') concordancias = d;
+  else if(k === 'contrapartes') contrapartes = d;
+  else if(k === 'historial') historial = d;
+  else if(k === 'config'){
+    if(d.fijos) fijos = d.fijos;
+    if(d.membrete){ membrete = Object.assign({ alineacion:'left', escala:100, docx:'', docxNombre:'' }, d.membrete); blobsEnIdb.delete('membrete'); }
+  }
+}
+/* Cuando una lista cambió aquí y también en otra computadora: se juntan las dos, y si el
+   mismo elemento está en ambas, manda el de aquí. Lo borrado en un solo lado vuelve: es
+   preferible a perder algo. */
+function nubeUnir(k, loc, rem){
+  const unir = (a, b, clave) => { const vistos = new Set((a || []).map(clave)); return (a || []).concat((b || []).filter(x => !vistos.has(clave(x)))); };
+  const porId = x => x && (x.id || JSON.stringify(x));
+  if(k === 'clausulas') return { clausulas: unir(loc.clausulas, rem.clausulas, porId), carpetas: unir(loc.carpetas, rem.carpetas, porId) };
+  if(k === 'contrapartes') return unir(loc, rem, x => normalizar(x.nombre || ''));
+  if(k === 'historial') return unir(loc, rem, x => x.fecha + '|' + x.archivo).sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)));
+  if(k === 'variables' || k === 'concordancias') return unir(loc, rem, x => x.nombre);
+  if(k === 'carpetas') return unir(loc, rem, porId);
+  return loc;   // config: manda lo de aquí
+}
+/* ¿Es la biblioteca con que nace una instalación? Entonces la de la nube entra sin preguntar. */
+function bibliotecaDeFabrica(){
+  const sem = new Set([...plantillasSemilla(), ...plantillasSemillaDocx()].map(p => p.nombre));
+  return !historial.length && !contrapartes.length && plantillas.every(p => sem.has(p.nombre)) && clausulas.length <= clausulasSemilla().length;
+}
+/* Este navegador nunca se sincronizó y en la nube ya hay una biblioteca: se pregunta. */
+function preguntarNubePrimera(n){
+  return new Promise(listo => {
+    window.__nubeRespuesta = v => { window.__nubeRespuesta = null; cerrarModal(); listo(v); };
+    abrirModal(`
+      <div class="m-cab"><h3 id="modal-titulo">Tu biblioteca en la nube</h3><button onclick="__nubeRespuesta(false)" aria-label="Cerrar">${icSolo('x')}</button></div>
+      <div class="m-cuerpo">
+        <p style="font-size:13.5px;line-height:1.6;margin-bottom:10px">En la nube ya está tu biblioteca, con <b>${n} plantillas</b>. Este navegador tiene otra (${plantillas.length} plantillas, ${historial.length} documentos en el historial).</p>
+        <div class="tr-cambio"><b>Usar la de la nube (recomendado)</b><div class="tr-nota">Antes se descarga una copia de la de este navegador. Si tenía algo que no está en la nube, súmalo después con «Importar» → «Fusionar».</div></div>
+        <div class="tr-cambio"><b>Seguir solo en este navegador</b><div class="tr-nota">No se toca nada y no se guarda en la nube. Puedes decidir otra vez desde «Biblioteca: solo aquí».</div></div>
+      </div>
+      <div class="m-pie">
+        <button class="btn sec" onclick="__nubeRespuesta(false)">Seguir solo aquí</button>
+        <button class="btn" onclick="__nubeRespuesta(true)">Usar la de la nube</button>
+      </div>`);
+  });
+}
+async function nubeSincronizar(){
+  const r = await NUBE.db.from('instrumentos').select('clave,huella').eq('dueno', NUBE.correo);
+  if(r.error) throw r.error;
+  const remotas = new Map((r.data || []).map(x => [x.clave, x.huella]));
+  const huellaLocal = (f, k) => f[k] === undefined ? undefined : huellaDe(jsonEstable(f[k]));
+  if(!Object.keys(NUBE.hash).length && remotas.size){
+    // Primera vez en este navegador y la base ya tiene una biblioteca: manda la base.
+    const n = [...remotas.keys()].filter(k => k.startsWith('pl:')).length;
+    if(!bibliotecaDeFabrica()){
+      if(!(await preguntarNubePrimera(n))){ nubeEstado('local'); return; }
+      exportarBiblioteca();   // la copia de lo de aquí, ANTES de tocar nada
+    }
+    const filas = await nubeBajar([...remotas.keys()]);
+    plantillas = [];
+    filas.forEach(x => { nubeAplicar(x.clave, x.datos); NUBE.hash[x.clave] = x.huella; });
+    finalizarImportacion();
+    nubeGuardaHash();
+    nubeEstado('ok');
+    return;
+  }
+  const local = nubeFilas(), bajar = [];
+  remotas.forEach((rh, k) => {
+    if(huellaLocal(local, k) === rh){ NUBE.hash[k] = rh; return; }
+    if(rh !== NUBE.hash[k]) bajar.push(k);   // cambió en la base; si solo cambió aquí, se sube al empujar
+  });
+  let cambio = false;
+  // Lo que la base ya no tiene y aquí sigue como se confirmó: se borró en otra computadora.
+  Object.keys(NUBE.hash).forEach(k => {
+    if(remotas.has(k)) return;
+    if(k.startsWith('pl:') && huellaLocal(local, k) === NUBE.hash[k]){ plantillas = plantillas.filter(p => 'pl:' + p.id !== k); cambio = true; }
+    delete NUBE.hash[k];
+  });
+  if(bajar.length){
+    (await nubeBajar(bajar)).forEach(x => {
+      const k = x.clave, base = NUBE.hash[k], lh = huellaLocal(local, k);
+      NUBE.hash[k] = x.huella;
+      if(lh === undefined || lh === base){ nubeAplicar(k, x.datos); return; }   // solo cambió la base
+      // Cambiaron las dos: no se pierde nada.
+      if(k.startsWith('pl:')){
+        const copia = Object.assign({}, x.datos, { id: uid(), nombre: x.datos.nombre + ' (copia de la nube)' });
+        delete copia.archivoEnIdb;
+        plantillas.push(copia);
+      } else nubeAplicar(k, nubeUnir(k, local[k], x.datos));
+    });
+    cambio = true;
+  }
+  if(cambio) finalizarImportacion();
+  nubeGuardaHash();
+  await nubeEmpujar();
+}
+async function nubeIniciar(){
+  if(!/^https?:$/.test(location.protocol)) return;   // abierto desde el disco: solo este navegador
+  try{
+    const db = await Promise.race([clienteSb(), new Promise((_, no) => setTimeout(() => no(new Error('sin respuesta')), 8000))]);
+    const s = (await db.auth.getSession()).data.session;
+    if(!s){ nubeEstado('entrar'); return; }
+    NUBE.db = db; NUBE.correo = String(s.user.email || '').toLowerCase();
+    try{ const g = JSON.parse(store.get(NUBE_LS) || 'null'); NUBE.hash = (g && g.correo === NUBE.correo && g.hash) || {}; }catch(e){ NUBE.hash = {}; }
+    nubeEstado('sync');
+    await nubeSincronizar();
+    if(!NUBE.enLinea){ NUBE.enLinea = true; window.addEventListener('online', nubeEmpujar); }
+  }catch(e){ nubeEstado(NUBE.db ? 'error' : ''); }
+}
+
 /* ============ Inicio ============ */
 (async () => {
   await cargar();   // espera a traer de vuelta los .docx guardados en IndexedDB
@@ -8963,6 +9243,7 @@ document.addEventListener('selectionchange', () => {
   renderContenido();
   cargarRegistro();
   cargarProveedores();
+  nubeIniciar();
   sincronizarCatalogo();
   pedirAlmacenamientoPersistente();
   // Tras el guardado diferido, que es el que libera localStorage: si no, se
@@ -8984,7 +9265,7 @@ async function avisarSiAlmacenamientoApretado(){
   // y el margen se acaba rápido: ahí el aviso importa mucho más.
   if(!u.idbOK && pctLS > 0.6){
     av.style.display = 'block';
-    av.innerHTML = `⚠ <b>Poco espacio de guardado</b> (${mb(u.lsBytes)} de ~5 MB usados, y este navegador no permite el almacén grande). Haz <b>Exportar biblioteca</b> y elimina plantillas Word que no uses.`;
+    av.innerHTML = `${ic('alerta')}<b>Poco espacio de guardado</b> (${mb(u.lsBytes)} de ~5 MB usados, y este navegador no permite el almacén grande). Haz <b>Exportar biblioteca</b> y elimina plantillas Word que no uses.`;
     return;
   }
   // Con IndexedDB en uso, esta herramienta NO ocupa localStorage: lo que haya
@@ -8993,12 +9274,12 @@ async function avisarSiAlmacenamientoApretado(){
   // que no se avisa nada: sería una alarma por espacio ajeno, en cada carga.
   if(!usarIdbParaTodo && pctLS > 0.8){
     av.style.display = 'block';
-    av.innerHTML = `⚠ <b>El guardado rápido está casi lleno</b> (${mb(u.lsBytes)} de ~5 MB). Haz <b>Exportar biblioteca</b> como respaldo; si el aviso persiste, avísame para revisar qué lo está ocupando.`;
+    av.innerHTML = `${ic('alerta')}<b>El guardado rápido está casi lleno</b> (${mb(u.lsBytes)} de ~5 MB). Haz <b>Exportar biblioteca</b> como respaldo; si el aviso persiste, avísame para revisar qué lo está ocupando.`;
     return;
   }
   if(u.usage && u.quota && u.usage / u.quota > 0.85){
     av.style.display = 'block';
-    av.innerHTML = `⚠ <b>Queda poco espacio en el navegador</b> (${mb(u.usage)} de ${mb(u.quota)}). Haz <b>Exportar biblioteca</b> y libera espacio en el disco.`;
+    av.innerHTML = `${ic('alerta')}<b>Queda poco espacio en el navegador</b> (${mb(u.usage)} de ${mb(u.quota)}). Haz <b>Exportar biblioteca</b> y libera espacio en el disco.`;
   }
 }
 
