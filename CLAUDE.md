@@ -770,6 +770,17 @@ anterior: un RUC ajeno junto a otro nombre es peor que el hueco.
 
 Secciones 19, 20, 21 y 22 de `probar_instrumentos.js`.
 
+### El diseño: el del CLM, y la vista previa no se toca (diciembre 2026)
+
+Cabecera blanca con el «FAP» en un cuadro azul, los colores del CLM (`--linea`, `--gris-meta`) y
+**íconos de línea, no emojis**: `ic('nombre')` delante de una palabra, `icSolo('nombre')` en un botón
+sin texto (con `aria-label`), todos de `ICONOS`. El registro es un estado: un punto en `#chip-registro`.
+
+**La vista previa del Word es contenido, no interfaz.** docx-preview pinta el encabezado de la página
+como `<header>` y sus tablas como `<table>`, así que una regla suelta `header{…}` o `td{…}` de la app
+le cae encima: así salió meses el encabezado del acta en un bloque azul con letra blanca. Los estilos
+de la cabecera van con `body>header`, y los de tablas con `:not(.docx …)`.
+
 ### Singular y plural: como el género (diciembre 2026)
 
 Las palabras de número del catálogo (`cumpleCumplen`, `diaDias`, `delBienDelServicio`… el grupo
