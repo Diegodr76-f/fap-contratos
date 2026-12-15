@@ -770,24 +770,18 @@ anterior: un RUC ajeno junto a otro nombre es peor que el hueco.
 
 Secciones 19, 20, 21 y 22 de `probar_instrumentos.js`.
 
-### El diseño: identidad propia, y la vista previa no se toca (diciembre 2026)
+### El diseño: el del CLM, y la vista previa no se toca (diciembre 2026)
 
-**No es una herramienta del CLM**: la usa una sola persona de la Unidad Legal, así que tiene su propia
-cara. La biblioteca es una franja verde de bosque (`--rail`) que empieza en la marca y baja hasta
-«Subir plantilla Word»; arriba, una sola barra con las pestañas. Lo que se configura una vez —Datos
-fijos, Membrete, Exportar, Importar— va al pie de la franja, y el estado del registro (`#chip-registro`,
-un punto de color) arriba de la búsqueda. El verde (`--bosque`) marca la acción y la selección; el
-amarillo de resaltador (`--resaltador`) marca **lo que falta**, en la página del Word (`.ph-pend`) y en
-el progreso: es el mismo color en los dos sitios a propósito. Lo llenado se subraya en tinta verde (`.ph-ok`).
+Cabecera blanca con el «FAP» en un cuadro azul, los colores del CLM (`--linea`, `--gris-meta`) y
+**íconos de línea, no emojis**: `ic('nombre')` delante de una palabra, `icSolo('nombre')` en un botón
+sin texto (con `aria-label`), todos de `ICONOS`. El registro es un estado: un punto en `#chip-registro`.
+Se probó una identidad propia (franja verde, resaltador amarillo) y se descartó: quien la usa prefiere
+esta. No es una herramienta del CLM, pero se ve como él a propósito.
 
-En Generar, los datos van en **una sola hoja** (`.hoja-datos`, con `.sec-form` por sección) y la página
-del Word se apoya en la mesa (`--mesa`) sin tarjeta alrededor. La concordancia se elige con **botones de
-un toque** (radios nativos dentro de `fieldset#conc_<grupo>`: las flechas funcionan solas), no con un
-desplegable. La ayuda de un campo no sale si solo repite el rótulo (`repiteRotulo()`: «Nombre del área
-protegida» bajo «Área protegida»). Sección 26 de `probar_instrumentos.js`.
-
-**Íconos de línea, no emojis**: `ic('nombre')` delante de una palabra, `icSolo('nombre')` en un botón sin
-texto (con `aria-label`), todos de `ICONOS`.
+La concordancia se elige con **botones de un toque** (radios nativos dentro de `fieldset#conc_<grupo>`:
+las flechas funcionan solas), no con un desplegable. La ayuda de un campo no sale si solo repite el
+rótulo (`repiteRotulo()`: «Nombre del área protegida» bajo «Área protegida»). Sección 26 de
+`probar_instrumentos.js`.
 
 **La vista previa del Word es contenido, no interfaz.** docx-preview pinta el encabezado de la página
 como `<header>` y sus tablas como `<table>`, así que una regla suelta `header{…}` o `td{…}` de la app
