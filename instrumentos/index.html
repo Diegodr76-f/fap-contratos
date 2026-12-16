@@ -2364,7 +2364,7 @@ async function desbloquearRegistro(){
    vigila probar_robot.py). Lo leído vive solo en memoria: no se guarda en el navegador. */
 let provExcel = [];            // [{ nombre, identificacion, representante, email, direccion }]
 let provPorClave = new Map();  // normalizar(nombre) → fila de provExcel
-let provEstado = 'cargando';   // cargando | ok | entrar (sin sesión) | sin (sin acceso o aún sin copiar) | error (sin conexión)
+let provEstado = 'cargando';   // cargando | ok | entrar (sin sesión) | sin (sin acceso) | vacio (con acceso, el robot aún no copia) | error
 let provGenerado = null;
 // La frase de antes ya no sirve para nada: no se deja guardada en el navegador.
 try{ localStorage.removeItem('fap_gen_clave_proveedores'); }catch(e){}
@@ -2424,7 +2424,11 @@ async function cargarProveedores(){
       // Sin acceso la base no da error: no devuelve la fila. Es lo mismo que «el robot aún no copió».
       const r = await db.from('proveedores_registro').select('generado,filas').eq('id', 1).maybeSingle();
       if(r.error) provEstado = 'error';
-      else if(!r.data) provEstado = 'sin';
+      else if(!r.data){
+        // La base no distingue «sin acceso» de «aún vacío»: tu propia fila de acceso sí se ve.
+        const a = await db.from('acceso_instrumentos').select('email').maybeSingle();
+        provEstado = a.data ? 'vacio' : 'sin';
+      }
       else { provGenerado = r.data.generado || null; ponerProvExcel(r.data.filas); }
     }
   }catch(e){ provEstado = 'error'; }
@@ -2446,8 +2450,10 @@ function htmlEstadoProveedores(){
   }
   if(provEstado === 'entrar')
     return `<div class="prov-estado pend">${ic('candado')}Los proveedores del Excel maestro, con su cédula o RUC, están en la base. Entra con tu cuenta del FIAS para verlos. <button class="btn sec mini" onclick="entrarMicrosoft()">Entrar con Microsoft</button></div>`;
+  if(provEstado === 'vacio')
+    return `<div class="prov-estado pend">${ic('tabla')}Tu cuenta tiene acceso, pero el robot aún no copió los proveedores a la base. Se copian solos cada mañana, o al correr a mano «Actualizar datos» en GitHub → Actions.</div>`;
   if(provEstado === 'sin')
-    return `<div class="prov-estado pend">${ic('candado')}Tu cuenta no tiene acceso a los proveedores del Excel maestro, o el robot aún no los copió a la base. El acceso se da en Supabase, en la tabla <code>acceso_instrumentos</code>.</div>`;
+    return `<div class="prov-estado pend">${ic('candado')}Tu cuenta no tiene acceso a los proveedores del Excel maestro. El acceso se da en Supabase, en la tabla <code>acceso_instrumentos</code>.</div>`;
   if(provEstado === 'error')
     return `<div class="prov-estado pend">No se pudo descargar la lista de proveedores del Excel maestro. <button class="btn sec mini" onclick="provEstado='cargando';renderContenido();cargarProveedores()">Reintentar</button></div>`;
   return '';
