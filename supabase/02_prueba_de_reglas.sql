@@ -49,7 +49,6 @@ insert into public.instrumentos (dueno, clave, datos) values
 
 -- Perfil de solo consulta (12_consulta.sql): Olga audita; no es UO ni AC.
 insert into public.acceso_consulta (email, nombre) values ('olga.prueba@ejemplo.invalid', 'Olga de prueba');
-insert into public.seguimiento (contrato_nro, datos) values ('FIAS-FAP-2027-901', '{"nota":"interna"}');
 
 create or replace function pg_temp.como(correo text, rol text) returns void language plpgsql as $$
 begin
