@@ -108,11 +108,13 @@ Parque»), y el número —bien/bienes, día/días— y la naturaleza —adquisi
 contratación— se derivan de lo ya capturado. El motor está en `concordancias()`
 dentro de `generador/index.html`.
 
-**Los 24 controles que quedan NO se tocan, y la razón importa:** «Cumple / No
-cumple» es un juicio sobre cada oferta, «Presencial / Virtual» es cómo asistió
-cada miembro a la sesión, «solicitud / cotización» es qué documento se nombra, y
-el `el/la` que va delante de `{objeto}` depende del género de un texto libre que
-escribe la AC — elegir uno sería adivinar.
+**Los 3 controles que quedan NO se tocan, y la razón importa:** «solicitud /
+cotización» es qué documento se nombra, y el `el/la` que va delante de `{objeto}`
+depende del género de un texto libre que escribe la AC — elegir uno sería adivinar.
+Eran 24: los otros 21 —18 «Cumple / No cumple» y 3 «Presencial / Virtual»— eran del
+acta de adjudicación y ya no son controles: los registra la Comisión en La Mágica
+(ver «El acta de adjudicación» más abajo). Son juicios, no concordancias; por eso no
+los decide el conversor sino quien evaluó.
 
 **Lo que la conversión no vio: el género escrito a mano.** El conversor solo mira
 cuadros combinados, así que una plantilla que ya traía «Señores» o «ustedes»
@@ -152,7 +154,7 @@ python3 scripts/concordancia.py --verificar   que lo que no es concordancia sigu
 ```
 
 Corre `--verificar` después de cualquier cambio en las plantillas: comprueba que
-los 24 controles de juicio siguen estando, uno por uno.
+los 3 controles que quedan siguen estando, uno por uno, y que no aparece ninguno nuevo.
 
 ## Dos cosas de las plantillas que no se ven leyendo el Word
 
@@ -342,6 +344,22 @@ que ya está (`var`, funciones sueltas, HTML como cadenas).
 - **El detalle tiene que cuadrar con el monto** (`cuadreMonto()`): la orden imprime el monto en
   letras y el total de la tabla, y si no cuadran el papel firmado se contradice. Por eso es un
   requisito del momento de los precios y frena los documentos que imprimen la tabla.
+
+- **El acta de adjudicación (5) es la del Calificador, byte por byte**, y no trae nada que
+  elegir en Word. La vieja traía 10 casillas ☐ marcadas «temporales» y 21 cuadros que envolvían
+  un párrafo entero, y Word la abría con «contenido no legible» —y, al recuperarla, como
+  «Documento1»—, aunque `validar_docx.py` la daba por buena: era la única de las 24 con eso.
+  Hoy el Momento 2 de comparación de precios registra lo que el acta imprime (`requisitosActa()`):
+  la sesión (convocatoria, lugar, horas, presencial/virtual, miembro técnico opcional), la hora
+  de entrega y la evaluación técnica de cada oferta en un toque —Cumple / No cumple y, si no, en
+  qué parámetro (`parametrosTec()`)— y la negociación. `datosActa()` arma quórum, firmas, el
+  bloque técnico, la tabla económica (solo las que cumplen) y adjudica o desierto. Se deduce,
+  no se pregunta: «Extemporánea» (`extemporanea()`, por fecha: no hay hora límite capturada), el
+  memorando, la razón cuando el adjudicado es la única oferta más baja que cumple
+  (`razonAdjDerivada()`) y el motivo del desierto sin ofertas o sin ninguna que cumpla
+  (`motivoDesiertoDerivado()`); fuera de eso, la AC lo escribe. No se adjudica a una oferta que
+  no cumple. Un cambio de formato se hace en `calificacion/plantillas/Acta_de_adjudicacion.docx`
+  y se copia aquí. Sección 38 de `probar_generador.js`.
 
 - **Menos clics** (recorrido de noviembre de 2026, sección 34 de las pruebas). Lo que quedó:
   una elección entre pocas opciones va en tarjetas de un toque con su explicación a la vista

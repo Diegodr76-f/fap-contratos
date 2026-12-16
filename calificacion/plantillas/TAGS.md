@@ -31,6 +31,14 @@ Mágica. Un tag que agregues sin que la herramienta lo envíe queda en blanco (n
    primera celda y `{/firmasVoto}` al final de la última, que repite la fila; lo mismo
    `{#firmasSinVoto}` con `s1..s4`. Así firman todos, sean los que sean.
 
+## La Mágica usa esta misma acta
+
+`generador/plantillas/5_Acta_adjudicacion.docx` es una copia exacta de
+`Acta_de_adjudicacion.docx`: La Mágica la llena con lo que registra la Comisión en su
+Momento 2 (`datosActa()`). Si cambias el formato aquí, cópialo allá y corre
+`python3 scripts/embeber_plantillas.py`; `node scripts/probar_generador.js` (sección 38) la rellena
+y comprueba que no quede nada por elegir.
+
 ## Nada se elige en Word
 
 Las actas traían cuadros combinados y casillas ☐ que la AC marcaba a mano —«Presencial /

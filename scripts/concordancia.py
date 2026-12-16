@@ -476,9 +476,11 @@ def convertir(ruta, escribir=False):
 
 # Lo que TIENE que seguir habiendo después de convertir. Si un día una regla
 # nueva se llevara por delante un control de juicio, esto lo caza.
+# Los 18 «Cumple / No cumple» y los 3 «Presencial / Virtual» del acta de
+# adjudicación ya no están: desde diciembre de 2026 los registra La Mágica, por
+# oferta y por sesión (datosActa()), y el acta sale escrita. Son juicios, pero
+# los hace la Comisión en la herramienta, no este conversor.
 INTOCABLES = {
-    'Cumple|No cumple': 18,
-    'Presencial|Virtual': 3,
     'solicitud|cotización': 2,
     'el|la': 1,          # el que va delante de {objeto}
 }

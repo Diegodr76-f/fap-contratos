@@ -128,7 +128,7 @@
       "id": "pmv5b9nkjlyz7t",
       "grupo": "Adjudicación (doc 5)",
       "nombre": "presencialVirtual",
-      "descripcion": "Cómo sesionó la Comisión de Calificación: presencial o virtual. Se elige en el formulario. No confundir con cómo asistió cada miembro: en La Mágica se anota en el Word; en el Calificador es {asistencia}, dentro de {#votM} y {#sinVoto}.",
+      "descripcion": "Cómo sesionó la Comisión de Calificación: presencial o virtual. Se elige en el formulario. No confundir con cómo asistió cada miembro: {asistencia}, dentro de {#votM} y {#sinVoto} (en La Mágica, la misma de la sesión).",
       "ejemplo": "presencial",
       "tipo": "texto"
     },
@@ -2353,7 +2353,7 @@
       "id": "pm4l5u5c47tz5r",
       "grupo": "Calificador de ofertas",
       "nombre": "memoTipo",
-      "descripcion": "Qué documento pidió el inicio del proceso, delante de {memoNro}: «Memorando» o «Resolución». Se elige en el Calificador.",
+      "descripcion": "Qué documento pidió el inicio del proceso, delante de {memoNro}: «Memorando» o «Resolución». Se elige en el Calificador; en La Mágica es siempre «Memorando», que es su solicitud de inicio.",
       "ejemplo": "Memorando",
       "tipo": "texto"
     },
@@ -2369,7 +2369,7 @@
       "id": "pmuyb6lzz1qkh8",
       "grupo": "Calificador de ofertas",
       "nombre": "razonAdjudicacion",
-      "descripcion": "Por qué se recomienda la adjudicación, tras «por»: el menor precio (Cumple / No cumple) o el mayor puntaje (por puntos). La calcula el Calificador.",
+      "descripcion": "Por qué se recomienda la adjudicación, tras «por»: el menor precio (Cumple / No cumple) o el mayor puntaje (por puntos). La calcula el Calificador, y La Mágica cuando el adjudicado es la única oferta más baja de las que cumplen; si no, la escribe la AC.",
       "ejemplo": "ajustarse a las condiciones solicitadas y ofertar el precio más bajo",
       "tipo": "texto"
     },
@@ -2385,7 +2385,7 @@
       "id": "pm8ocipdvgbo9h",
       "grupo": "Calificador de ofertas",
       "nombre": "motivoDesierto",
-      "descripcion": "Por qué se declara desierto, tras «debido a que». Lo calcula el Calificador.",
+      "descripcion": "Por qué se declara desierto, tras «debido a que». Lo calculan el Calificador y La Mágica (sin ofertas, o ninguna cumple); si alguna cumple, lo escribe la AC.",
       "ejemplo": "ninguna de las ofertas se ajusta a lo solicitado",
       "tipo": "texto"
     },
@@ -2393,7 +2393,7 @@
       "id": "pm12fndnm8wugk",
       "grupo": "Calificador de ofertas",
       "nombre": "negociacion",
-      "descripcion": "Condición {#negociacion}…{/negociacion} (y {^negociacion} para «No se aplicó negociación»): si la Comisión negoció con el adjudicatario. Se marca en el Calificador. No lleva campos.",
+      "descripcion": "Condición {#negociacion}…{/negociacion} (y {^negociacion} para «No se aplicó negociación»): si la Comisión negoció con el adjudicatario. Se marca en el Calificador y en La Mágica. No lleva campos.",
       "ejemplo": "",
       "tipo": "texto"
     },
