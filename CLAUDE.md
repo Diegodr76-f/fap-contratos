@@ -853,6 +853,9 @@ lee **toda** hoja cuyo nombre sea un año, así que la de 2027 se suma sola el d
   faltan columnas **aborta sin publicar**, y dice qué hoja y qué columnas faltan.
 - **Un número que aparece en dos hojas se publica una vez**, con la fila de la primera, y se avisa.
 - **El freno de 10 contratos es del total**, no de cada hoja: una hoja de enero con dos contratos es normal.
+- **El link va en la fila del contrato** (columna «Link» o «Enlace», opcional). La hoja «Export» —fórmulas
+  que copian la 2026 fila por fila y el link escrito al lado— obligaba a añadir allí cada contrato nuevo y
+  solo cubría 2026; hoy solo completa el link de lo que no lo trae en su hoja. Sección 8 de `probar_robot.py`.
 - **No se publica ninguna llave nueva.** El año sale del número (`FIAS-FAP-2027-001`) o, si no lo
   trae, de la firma: `anioDe()` en el CLM. `contratos_export.json` tiene la misma forma; con solo la
   hoja 2026 se publica exactamente lo de antes.

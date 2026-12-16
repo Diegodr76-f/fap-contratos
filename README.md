@@ -764,7 +764,9 @@ La raíz (`https://diegodr76-f.github.io/fap-contratos/`) redirige automáticame
 ## Actualización de datos
 
 El archivo `crm/contratos_export.json` NO se edita a mano. Lo sobrescribe el robot de GitHub Actions
-(`scripts/actualizar_datos.py`) todas las mañanas a partir de la hoja "Export" del Excel maestro. Si el
+(`scripts/actualizar_datos.py`) todas las mañanas a partir de las hojas de año («2026», «2027»…) del Excel
+maestro. El link de cada contrato va en la columna **«Link»** de su propia fila: un contrato nuevo ya no
+necesita fila en la hoja «Export», que solo completa el link de los que aún no lo tienen en su hoja. Si el
 flujo falla, la AC puede seguir usando el botón "Actualizar base desde Excel" dentro de la app como
 respaldo manual.
 

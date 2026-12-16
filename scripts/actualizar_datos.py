@@ -2,8 +2,9 @@
 """
 Robot de actualización del CRM de Contratos FAP.
 Descarga el Excel maestro desde OneDrive (link secreto EXCEL_URL),
-lee las hojas con nombre de año ("2026", "2027"…) + la hoja "Export" y
-regenera crm/contratos_export.json.
+lee las hojas con nombre de año ("2026", "2027"…) y regenera crm/contratos_export.json.
+El link de cada contrato va en la columna «Link» de su hoja de año; la hoja "Export",
+si sigue en el libro, solo completa el de los contratos que aún no lo tienen ahí.
 
 Y, si existe, la hoja "Registro de Calificaciones" -> crm/calificaciones_export.json
 (cifrado). Es opcional: sin ella se publica exactamente lo de siempre.
@@ -112,12 +113,17 @@ def columnas(ws):
         carpeta=col("numero de carpeta", "número de carpeta", "n.º de carpeta",
                     "carpeta interna", "carpeta"),
         codigoProceso=col("codigoproceso", "código del proceso", "codigo del proceso"),
+        # El link del contrato firmado, en su propia fila: así un contrato nuevo no
+        # obliga a añadir otra fila a «Export», y el link se mueve con el contrato
+        # si la tabla se ordena (en «Export» va escrito junto a una fórmula fija).
+        link=col("link", "enlace"),
     )
     estado_cols = [j for j, h in enumerate(hdr) if "estado" in h and "gesti" in h] \
                   or [j for j, h in enumerate(hdr) if "estado" in h]
     return hdr, C, estado_cols
 
-# Links y estado desde la hoja Export, cruzados por nro de contrato
+# La hoja Export de antes: fórmulas que copian la 2026 fila por fila más el link
+# escrito a mano. Solo completa el link de lo que no lo trae en su hoja de año.
 exp = {}
 if "Export" in wb.sheetnames:
     for row in wb["Export"].iter_rows(min_row=2, values_only=True):
@@ -125,6 +131,14 @@ if "Export" in wb.sheetnames:
             link = str(row[14]).strip() if len(row) > 14 and row[14] and "http" in str(row[14]) else None
             estado = str(row[13] or "").strip() if len(row) > 13 else ""
             exp[str(row[0]).strip()] = {"link": link, "estado": estado}
+
+def enlace(c):
+    """El link de una celda: el texto, si es una dirección, o el destino de un
+    hipervínculo insertado con otro texto («Ver contrato»)."""
+    for v in (c.value, c.hyperlink and c.hyperlink.target):
+        if v and "http" in str(v):
+            return str(v).strip()
+    return None
 
 def iso(v):
     if isinstance(v, (datetime.datetime, datetime.date)):
@@ -472,7 +486,7 @@ for hoja in HOJAS:
             firmaAdenda=iso(row[C["firmaAdenda"]]),
             ac=str(row[C["ac"]] or "").strip(),
             correo=str(correo).strip(),
-            link=e.get("link"),
+            link=(C["link"] is not None and enlace(wb[hoja].cell(fila, C["link"] + 1))) or e.get("link"),
             fcierre=iso(val(row, "fcierre")),
             liquidado=num2(val(row, "liquidado")),
             saldo=num2(val(row, "saldo")),

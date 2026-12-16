@@ -6,7 +6,7 @@ para que cualquiera pueda revisarlo o corregirlo sin adivinar.
 
 La tabla vive en la constante `AREAS_GEO` dentro de `clm/index.html`. **No se
 edita el JSON de contratos para esto**: el mapa cruza el campo `area` que ya
-trae la hoja *Export* del Excel maestro contra esta tabla.
+trae la hoja de año del Excel maestro contra esta tabla.
 
 ## Por qué es una tabla fija y no un servicio
 
