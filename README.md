@@ -677,12 +677,12 @@ de mil clics por campaña, y el que se olvida no falla en silencio: imprime la b
 | Género del nombre del área | Hoja de Datos, **propuesto por el nombre** | se corrige si falla |
 | Número (bien/bienes, día/días) y naturaleza (adquisición/contratación) | — | **se derivan** |
 
-Los **24 controles que quedan no son concordancia y no se tocan**: «Cumple / No
-cumple» es un juicio sobre cada oferta, «Presencial / Virtual» es cómo asistió cada
-miembro, «solicitud / cotización» es qué documento se nombra, y el `el/la` delante de
-`{objeto}` depende de un texto libre que escribe la AC. `scripts/concordancia.py`
-trabaja con lista blanca —convierte solo lo que una regla nombra— y
-`--verificar` comprueba que esos 24 siguen ahí.
+Los **3 controles que quedan no son concordancia y no se tocan**: «solicitud /
+cotización» es qué documento se nombra, y el `el/la` delante de `{objeto}` depende de
+un texto libre que escribe la AC. Eran 24: los 18 «Cumple / No cumple» y los 3
+«Presencial / Virtual» del acta de adjudicación los registra hoy la Comisión en La
+Mágica, y el acta sale escrita. `scripts/concordancia.py` trabaja con lista blanca
+—convierte solo lo que una regla nombra— y `--verificar` comprueba que esos 3 siguen ahí.
 
 De paso salió un defecto de las plantillas: el cuadro de «ordenador/a de gasto» ofrecía
 «ordenador de gasto» cuando el texto de alrededor ya decía «de gasto», así que elegir la

@@ -216,7 +216,7 @@ const c=w.D();
 c.areaId='a1'; c.tipoProceso='Comparación de precios'; c.bienServicio='Bien'; c.tipoBien='Activo fijo';
 c.fechaInicio='2026-09-10'; c.numero='3'; c.objeto='Adquisición de combustible';
 c.partida='3.1.3.1'; c.fuente='Fondo de Áreas Protegidas - FAP'; c.plazo='20';
-c.presupuesto='5000'; c.formaPago='Factura'; c.fechaInvitacion='2026-09-11'; c.fechaLimite='2026-09-18';
+c.presupuesto='5000'; c.formaPago='Factura'; c.fechaInvitacion='2026-09-11'; c.fechaLimite='2026-09-18'; c.horaLimite='17:00';
 c.pagoContraEntrega=true;
 c.provs[0]={razon:'Proveedor A',ruc:'1',dir:'',tel:'',monto:'4000',fof:'2026-09-15'};
 c.provs[1]={razon:'Proveedor B',ruc:'2',dir:'',tel:'',monto:'4500',fof:'2026-09-15'};
@@ -229,7 +229,14 @@ ok(w.m1Done()===true && w.m2Done()===false,'sin saber cómo sesionó la Comisió
 ok(w.faltan(1).some(x=>x.campo==='presencialVirtual'),'y el aviso lo nombra',
    w.faltan(1).map(x=>x.label).join(' | '));
 c.presencialVirtual='presencial'; w.save();
-ok(w.m1Done()===true && w.m2Done()===true,'comparación de precios: momentos 1 y 2 siguen cerrando');
+// El acta también imprime la sesión y la evaluación de cada oferta.
+ok(w.m2Done()===false,'sin la sesión ni la evaluación técnica, el Momento 2 sigue abierto');
+['fechaConvocatoria','horaSesion','horaCierre','lugarSesion','p0.hof','p0.tec','p1.tec'].forEach(function(k){
+  ok(w.faltan(1).some(x=>x.campo===k),'el aviso pide '+k, w.faltan(1).map(x=>x.campo).join(' | '));
+});
+Object.assign(c,{fechaConvocatoria:'2026-09-15',horaSesion:'09:30',horaCierre:'11:00',lugarSesion:'Sala de reuniones del área'});
+c.provs.forEach(p=>{ p.hof='10:00'; p.tec='cumple'; }); w.save();
+ok(w.m1Done()===true && w.m2Done()===true,'comparación de precios: momentos 1 y 2 siguen cerrando',w.faltan(1).map(x=>x.label).join(' | '));
 const dc=w.documents();
 ok(dc.map(x=>x.id).join(',')==='inicio,invit,acta,orden,recep,entrega','los documentos de siempre siguen ahí: '+dc.map(x=>x.id).join(','));
 ok(w.momentosNombres()[1]==='Adjudicación','los rótulos de momento no cambiaron para esta vía');
@@ -293,7 +300,7 @@ seccion('16 · Orden o contrato: lo decide el plazo, no las garantías');
     Object.assign(dd,{areaId:'a1',tipoProceso:'Selección directa por excepción',bienServicio:'Servicio',
       fechaInicio:'2026-11-10',numero:'7',objeto:'Servicio',causal:'Único proveedor cerca del AP',
       partida:'1.1.3',fuente:'Fondo de Áreas Protegidas - FAP',presupuesto:'12000',formaPago:'Contado',
-      fechaInvitacion:'2026-11-11',fechaLimite:'2026-11-18',fechaAdj:'2026-11-20',adjudicado:'P',
+      fechaInvitacion:'2026-11-11',fechaLimite:'2026-11-18',horaLimite:'17:00',fechaAdj:'2026-11-20',adjudicado:'P',
       items:[{desc:'Limpieza',unidad:'Servicio',cantidad:'12',punit:'869.5652174'}]});
     dd.provs[0]={razon:'P',ruc:'1',dir:'',tel:'',monto:'12000',fof:'2026-11-15',genero:'M'};
     w4.save(); return w4;
@@ -519,15 +526,17 @@ seccion('21 · Ningún documento se marca LISTO con un hueco dentro');
     zip.file(/word\/(document|header\d*|footer\d*)\.xml/).forEach(f=>{
       t+=f.asText().replace(/<\/w:p>/g,'\n').replace(/<(?!\/?w:t[ >])[^>]*>/g,'').replace(/<\/?w:t[^>]*>/g,'')+'\n';
     });
-    const out=[]; let m, dentro=null; const re=/\{([^{}]+)\}/g;
+    // Solo las de primer nivel: lo de dentro de un bucle es del bucle, también
+    // con un bucle dentro de otro ({#tecnicos}…{#reqs}…{/reqs}…{resultado}).
+    const out=[]; let m, nivel=0; const re=/\{([^{}]+)\}/g;
     while((m=re.exec(t))){ const g=m[1].trim();
-      if(g[0]==='#'||g[0]==='^'){dentro=g.slice(1);continue;}
-      if(g[0]==='/'){dentro=null;continue;}
-      if(!dentro) out.push(g); }
+      if(g[0]==='#'||g[0]==='^'){nivel++;continue;}
+      if(g[0]==='/'){nivel--;continue;}
+      if(!nivel) out.push(g); }
     return [...new Set(out)];
   };
-  // Vacíos legítimos: el acta compara hasta tres ofertas y puede haber una sola.
-  const PERDONADAS={'5_Acta_adjudicacion.docx':['monto2','monto3']};
+  // Vacíos legítimos, por plantilla (hoy ninguno).
+  const PERDONADAS={};
   const base=w7=>{
     w7.ST.cfg.areas=[{id:'a1',ap:'Reserva Ecológica Cotacachi',siglas:'RECC',ciudad:'Quito',
       mae:'R. Tapia',maeCargo:'Jefa del Área',maeGenero:'F',apGenero:'F',lugar:'Otavalo'}];
@@ -559,7 +568,7 @@ seccion('21 · Ningún documento se marca LISTO con un hueco dentro');
       partida:'1.1.1',fuente:'Fondo de Áreas Protegidas - FAP',plazo:'365',formaPago:'Factura',
       consumoEjecutado:'9120.45',fechaInforme:'2026-11-11',
       pagAprobado:'2027-01-15',presupuesto:'12000',fechaSolCotizacion:'2026-11-11',
-      fechaLimite:'2026-11-20',fechaCotizacion:'2026-11-19',
+      fechaLimite:'2026-11-20',horaLimite:'17:00',fechaCotizacion:'2026-11-19',
       items:[{desc:'Combustible',unidad:'Galón',cantidad:'1200',punit:'8.3333333'}]});
     d.provs[0]={razon:'José Lecaro',ruc:'1723551758001',dir:'Quito, Av. Amazonas',tel:'',monto:'11500',fof:'',genero:'M'};
   }, null, w7=>{ w7.cur().enviadoUO={fecha:new Date().toISOString(),archivos:3,por:'AC'}; });
@@ -567,17 +576,18 @@ seccion('21 · Ningún documento se marca LISTO con un hueco dentro');
     Object.assign(d,{areaId:'a1',tipoProceso:'Comparación de precios',bienServicio:'Bien',tipoBien:'Activo fijo',
       fechaInicio:'2026-09-10',numero:'3',objeto:'Equipos de campo',plazo:'20',presupuesto:'2000',
       partida:'1.1.1',fuente:'Fondo de Áreas Protegidas - FAP',formaPago:'Factura',
-      fechaInvitacion:'2026-09-11',fechaLimite:'2026-09-18',fechaAdj:'2026-09-20',
+      fechaInvitacion:'2026-09-11',fechaLimite:'2026-09-18',horaLimite:'17:00',fechaAdj:'2026-09-20',
       adjudicado:'Equipos del Norte S.A.',fechaRecepcion:'2026-10-01',
       garantiaAplica:'Aplica',garantiaMeses:'12',cedulaJefe:'1712345678',correoJefe:'j@mae.gob.ec',
-      presencialVirtual:'presencial',items:[{desc:'GPS',unidad:'Unidad',cantidad:'2',punit:'500'}]});
-    d.provs[0]={razon:'Equipos del Norte S.A.',ruc:'1791234567001',dir:'Av. Amazonas',tel:'02',monto:'1150',fof:'2026-09-15',genero:'E'};
+      presencialVirtual:'presencial',fechaConvocatoria:'2026-09-19',horaSesion:'09:30',horaCierre:'11:00',lugarSesion:'Microsoft Teams',
+      items:[{desc:'GPS',unidad:'Unidad',cantidad:'2',punit:'500'}]});
+    d.provs[0]={razon:'Equipos del Norte S.A.',ruc:'1791234567001',dir:'Av. Amazonas',tel:'02',monto:'1150',fof:'2026-09-15',hof:'16:20',tec:'cumple',genero:'E'};
   }, {invitado:'Equipos del Norte S.A.'});
   revisa('Selección directa', d=>{
     Object.assign(d,{areaId:'a1',tipoProceso:'Selección directa por excepción',bienServicio:'Servicio',
       fechaInicio:'2026-09-10',numero:'4',objeto:'Mantenimiento',plazo:'20',presupuesto:'2000',
       causal:'Proveedor único',partida:'1.1.1',fuente:'Fondo de Áreas Protegidas - FAP',formaPago:'Factura',
-      fechaInvitacion:'2026-09-11',fechaLimite:'2026-09-18',fechaAdj:'2026-09-20',
+      fechaInvitacion:'2026-09-11',fechaLimite:'2026-09-18',horaLimite:'17:00',fechaAdj:'2026-09-20',
       adjudicado:'Talleres del Oriente',fechaRecepcion:'2026-10-01',
       items:[{desc:'Mantenimiento',unidad:'Servicio',cantidad:'1',punit:'1000'}]});
     d.provs[0]={razon:'Talleres del Oriente',ruc:'1791234567001',dir:'Napo y Quito',tel:'02',monto:'1150',fof:'2026-09-15',genero:'E'};
@@ -588,7 +598,7 @@ seccion('21 · Ningún documento se marca LISTO con un hueco dentro');
       fechaInicio:'2026-11-10',numero:'6',objeto:'Mantenimiento preventivo y correctivo de vehículos',
       tipoPlazo:'continuo',ejecDesde:'2027-01-01',ejecHasta:'2027-12-31',plazo:'365',presupuesto:'6000',
       causal:'Único proveedor cerca del AP',partida:'1.1.1',fuente:'Fondo de Áreas Protegidas - FAP',formaPago:'Factura mensual',
-      fechaInvitacion:'2026-11-11',fechaLimite:'2026-11-18',fechaAdj:'2026-11-20',adjudicado:'Talleres del Oriente',
+      fechaInvitacion:'2026-11-11',fechaLimite:'2026-11-18',horaLimite:'17:00',fechaAdj:'2026-11-20',adjudicado:'Talleres del Oriente',
       items:[{desc:'Mantenimiento mensual',unidad:'Mes',cantidad:'12',punit:'434.7826087'}]});
     d.provs[0]={razon:'Talleres del Oriente',ruc:'1791234567001',dir:'Napo y Quito',tel:'02',monto:'6000',fof:'2026-11-15',genero:'E'};
   }, {invitado:'Talleres del Oriente'}, w7=>{ w7.cur().enviadoUO={fecha:new Date().toISOString(),archivos:3,por:'AC'}; });
@@ -642,7 +652,7 @@ seccion('22 · El aviso dice QUÉ falta, no solo que falta algo');
   // momento completo: el aviso cambia de tono
   Object.assign(da,{tipoBien:'Activo fijo',fechaInicio:'2026-09-10',numero:'3',plazo:'20',
     presupuesto:'2000',partida:'1.1.1',fuente:'Fondo de Áreas Protegidas - FAP',formaPago:'Factura',
-    fechaInvitacion:'2026-09-11',fechaLimite:'2026-09-18',
+    fechaInvitacion:'2026-09-11',fechaLimite:'2026-09-18',horaLimite:'17:00',
     items:[{desc:'Diésel',unidad:'Galón',cantidad:'100',punit:'20'}]});
   da.provs[0]={razon:'Proveedor A',ruc:'1',dir:'',tel:'',monto:'2000',fof:'2026-09-15',genero:'E'};
   w8.save();
@@ -1338,7 +1348,7 @@ seccion('35 · La nube: lo de cada AC se guarda en la tabla `magica` sin perder 
     partida:'1.1.1',fuente:'Fondo de Áreas Protegidas - FAP',
     formaPago:'Factura electrónica\r\nActa de entrega-recepción  \n',
     condicionesEspecificas:COND,
-    fechaInvitacion:'2026-09-11',fechaLimite:'2026-09-18',items:[{desc:'GPS',unidad:'Unidad',cantidad:'2',punit:''}]});
+    fechaInvitacion:'2026-09-11',fechaLimite:'2026-09-18',horaLimite:'17:00',items:[{desc:'GPS',unidad:'Unidad',cantidad:'2',punit:''}]});
   d.provs[0]={razon:'Equipos del Norte S.A.',ruc:'',dir:'',tel:'',monto:'',fof:'',genero:'E'};
   wl.save();
   // La pantalla: el campo está donde se describe el requerimiento
@@ -1441,9 +1451,10 @@ seccion('35 · La nube: lo de cada AC se guarda en la tabla `magica` sin perder 
     Object.assign(d,{areaId:'a1',tipoProceso:'Comparación de precios',bienServicio:'Bien',tipoBien:'Activo fijo',
       fechaInicio:'2026-11-10',numero:'8',objeto:'Mantenimiento',plazo:'20',presupuesto:'6000',
       partida:'1.1.1',fuente:'Fondo de Áreas Protegidas - FAP',formaPago:'Factura',
-      fechaInvitacion:'2026-11-11',fechaLimite:'2026-11-18',fechaAdj:'2026-11-20',adjudicado:'Proveedor A',presencialVirtual:'presencial',
+      fechaInvitacion:'2026-11-11',fechaLimite:'2026-11-18',horaLimite:'17:00',fechaAdj:'2026-11-20',adjudicado:'Proveedor A',presencialVirtual:'presencial',
+      fechaConvocatoria:'2026-11-19',horaSesion:'09:30',horaCierre:'11:00',lugarSesion:'Oficina del área',
       items:[{desc:'Repuestos',unidad:'Juego',cantidad:'2',punit:'2608.6956522'}]},extra||{});
-    d.provs[0]={razon:'Proveedor A',ruc:'1',dir:'x',tel:'',monto:'6000',fof:'2026-11-15',genero:'E'};
+    d.provs[0]={razon:'Proveedor A',ruc:'1',dir:'x',tel:'',monto:'6000',fof:'2026-11-15',hof:'10:00',tec:'cumple',genero:'E'};
     w8.save(); return w8;
   };
   // Por orden (20 días): todo como antes.
@@ -1574,7 +1585,145 @@ ok(abierto==='../bienes/','y abre el registro de bienes',abierto);
 ok(/registrarEnBienes\(\)/.test(wb.renderDocumentos.toString())&&/x\.id==='entrega'&&x\.ready/.test(wb.renderDocumentos.toString()),'el botón va en la tarjeta del acta de entrega, cuando está lista');
 };
 
-return seccion35().then(seccion36).then(seccion37).then(()=>{
+const seccion38=()=>{
+seccion('38 · El acta de adjudicación sale escrita: nada que elegir en Word');
+// Word declaraba dañada la plantilla (casillas ☐ «temporales», 21 cuadros que
+// envolvían un párrafo). Hoy es la del Calificador y La Mágica la llena entera.
+const arma=(extra,provs)=>{
+  const w=nuevoDom();
+  w.ST.cfg.areas=[{id:'a1',ap:'Reserva Ecológica Cotacachi',siglas:'RECC',ciudad:'Quito',mae:'R. Tapia',maeCargo:'Jefa',maeGenero:'F',apGenero:'F',lugar:'Otavalo'}];
+  w.ST.cfg.ac='Lcda. María Salazar'; w.ST.cfg.acCorreo='m@fias.org.ec'; w.ST.cfg.acGenero='F';
+  w.newExp('Acta'); const d=w.D();
+  Object.assign(d,{areaId:'a1',tipoProceso:'Comparación de precios',bienServicio:'Bien',tipoBien:'Activo fijo',
+    fechaInicio:'2026-09-10',numero:'3',objeto:'Equipos de campo',plazo:'20',presupuesto:'1200',
+    partida:'1.1.1',fuente:'Fondo de Áreas Protegidas - FAP',formaPago:'Factura',
+    fechaInvitacion:'2026-09-11',fechaLimite:'2026-09-18',horaLimite:'17:00',fechaAdj:'2026-09-20',adjudicado:'Equipos del Norte S.A.',
+    presencialVirtual:'virtual',fechaConvocatoria:'2026-09-19',horaSesion:'09:30',horaCierre:'11:15',lugarSesion:'Microsoft Teams',
+    items:[{desc:'GPS',unidad:'Unidad',cantidad:'2',punit:'500'}]},extra||{});
+  (provs||[
+    {razon:'Equipos del Norte S.A.',ruc:'1791234567001',monto:'1150',fof:'2026-09-15',hof:'16:20',tec:'cumple'},
+    {razon:'Geo Andes Cía. Ltda.',ruc:'1792222222001',monto:'1000',fof:'2026-09-16',hof:'10:05',tec:'no',fallas:['plazo']},
+    {razon:'Tecno Sur S.A.',ruc:'1793333333001',monto:'1180',fof:'2026-09-19',hof:'08:00',tec:'cumple'}
+  ]).forEach((p,i)=>{ d.provs[i]=Object.assign({dir:'x',tel:'',genero:'E'},p); });
+  w.save(); return w;
+};
+const texto=w=>{
+  const zip=new PizZip(w.ST.tpls['5_Acta_adjudicacion.docx'],{base64:true});
+  new Docxtemplater(zip,{paragraphLoop:true,linebreaks:true,nullGetter:()=>''}).render(w.buildTemplateData({}));
+  // Una línea por párrafo: las celdas de una fila salen una debajo de otra.
+  return zip.file('word/document.xml').asText().replace(/<\/w:p>/g,'\n').replace(/<[^>]+>/g,'').replace(/\n\s*\n/g,'\n');
+};
+const plantilla=new PizZip(nuevoDom().ST.tpls['5_Acta_adjudicacion.docx'],{base64:true}).file('word/document.xml').asText();
+ok(!/<w:sdt>/.test(plantilla),'la plantilla no trae ni un control de contenido');
+ok(!/w:temporary/.test(plantilla),'ni casillas «temporales», que es lo que Word no abre');
+ok(fs.readFileSync(path.join(RAIZ,'generador','plantillas','5_Acta_adjudicacion.docx')).equals(fs.readFileSync(path.join(RAIZ,'calificacion','plantillas','Acta_de_adjudicacion.docx'))),
+   'es la misma acta del Calificador, byte por byte: un cambio de formato se hace allá y se copia');
+
+let w=arma();
+ok(w.m2Done()===true,'con la sesión y la evaluación de cada oferta, el Momento 2 cierra',w.faltan(1).map(x=>x.label).join(' | '));
+let t=texto(w);
+ok(!/Presencial \/ Virtual|Cumple \/ No cumple|☐|\(Memorando \/ Resolución\)|XXhXX|xx de XX/.test(t),'el Word no trae nada que elegir: ni barras, ni ☐, ni XX');
+ok(/a las 09h30 horas, en Microsoft Teams, se reúnen de manera virtual/.test(t),'la sesión sale escrita: hora, lugar y manera');
+ok(/convocados por su Presidente, a través de Secretaría el día 19 de septiembre de 2026/.test(t),'con la fecha de convocatoria');
+ok(/Mediante Memorando Nro\. FAP-RECC-2026-003/.test(t),'y el memorando de inicio, con su número');
+ok(/R\. Tapia\nAdministradora del área protegida por parte del MAE\nPresidenta de la Comisión\nVirtual/.test(t),'el quórum: la Presidenta con su asistencia');
+ok(/Lcda\. María Salazar\nAdministradora Contadora\nSecretaria de la Comisión\nVirtual/.test(t),'y la Secretaria, sin voto');
+ok(/Tecno Sur S\.A\.\n19 de septiembre de 2026\n08h00\nExtemporánea/.test(t),'una oferta que llegó después de la fecha límite sale «Extemporánea»');
+ok(t.indexOf('Proponente: Tecno Sur')<0,'y no se evalúa: está rechazada');
+ok(/Ofertas rechazadas: Tecno Sur S\.A\., por presentarse fuera del plazo \(19 de septiembre de 2026, 08h00\)\./.test(t),'el acta la nombra entre las rechazadas, con su causa');
+ok(/condiciones solicitadas: Geo Andes Cía\. Ltda\., que no cumple: plazo de entrega o ejecución\./.test(t),'y la que no cumple, entre las no consideradas, con lo que no cumple');
+ok(/Convalidaciones solicitadas: no se solicitaron\./.test(t)&&t.indexOf('detallar')<0,'sin convalidaciones lo dice, y ya no queda ningún «(detallar…)»');
+ok(/hasta el 18 de septiembre de 2026, 17h00:/.test(t),'el plazo de presentación lleva la hora límite');
+ok(/Equipos del Norte S\.A\.\n15 de septiembre de 2026\n16h20\nA tiempo/.test(t),'y la que llegó a tiempo, «A tiempo»');
+ok(/Plazo de entrega o ejecución\nNo cumple/.test(t)&&/NO CALIFICA/.test(t),'la evaluación técnica dice qué no cumple y que no califica');
+ok(/Garantías ofrecidas/.test(t),'en un bien se evalúan también las garantías');
+const eco=t.slice(t.indexOf('TERCERO'),t.indexOf('Negociación'));
+ok(eco.indexOf('Geo Andes')<0&&eco.indexOf('Equipos del Norte')>0,'a la evaluación económica pasan solo las que cumplen');
+ok(/☒ No se aplicó negociación/.test(t),'sin negociación, lo dice marcado');
+ok(/☒\nRecomienda la adjudicación a favor de Equipos del Norte S\.A\. con RUC 1791234567001/.test(t)&&t.indexOf('Declara desierto')<0,'adjudica, y la fila de desierto no sale');
+ok(/por ajustarse a las condiciones solicitadas y ofertar el precio más bajo/.test(t),'la razón se dice sola: es la oferta más baja de las que cumplen');
+ok(!/tres cotizaciones de las cuales dos/.test(t),'ya no afirma «tres cotizaciones de las cuales dos», llegaran las que llegaran');
+
+// Con miembro técnico y negociación.
+w=arma({tecnicoNombre:'Ing. Pablo Mena',tecnicoCargo:'Guardaparque',negociacion:'si'});
+ok(w.faltan(1).some(x=>x.campo==='condicionesNegociacion'),'con negociación, pide las condiciones acordadas');
+w.D().condicionesNegociacion='Entrega en 10 días'; w.save();
+t=texto(w);
+ok(/Ing\. Pablo Mena\nGuardaparque\nMiembro\nVirtual/.test(t),'el miembro técnico invitado entra al quórum');
+ok(/Ing\. Pablo Mena/.test(t.slice(t.indexOf('CIERRE'))),'y firma');
+// Sin miembros en las columnas 3 y 4 no hay rayas para firmar: el borde superior
+// de cada firma es la raya.
+const rayas=w=>{ const zip=new PizZip(w.ST.tpls['5_Acta_adjudicacion.docx'],{base64:true});
+  new Docxtemplater(zip,{paragraphLoop:true,linebreaks:true,nullGetter:()=>''}).render(w.buildTemplateData({}));
+  const x=zip.file('word/document.xml').asText(); return (x.slice(x.indexOf('CIERRE DE LA')).match(/<w:pBdr><w:top /g)||[]).length; };
+ok(rayas(w)===3,'tres firmantes, tres rayas: ni una de más',rayas(w));
+ok(rayas(arma())===2,'y dos sin el técnico',rayas(arma()));
+ok(/☒ Se aplicó negociación con el proponente Equipos del Norte S\.A\./.test(t)&&/Entrega en 10 días/.test(t),'la negociación sale con sus condiciones');
+
+// Adjudicar a una que no es la más baja de las que cumplen: hay que decir por qué.
+const aTiempo=[
+  {razon:'Equipos del Norte S.A.',ruc:'1791234567001',monto:'1150',fof:'2026-09-15',hof:'16:20',tec:'cumple'},
+  {razon:'Geo Andes Cía. Ltda.',ruc:'1792222222001',monto:'1000',fof:'2026-09-16',hof:'10:05',tec:'no',fallas:['plazo']},
+  {razon:'Tecno Sur S.A.',ruc:'1793333333001',monto:'1180',fof:'2026-09-18',hof:'16:59',tec:'cumple'}];
+w=arma({adjudicado:'Tecno Sur S.A.',items:[{desc:'GPS',unidad:'Unidad',cantidad:'2',punit:'513.04347826'}]},aTiempo);
+ok(w.faltan(1).some(x=>x.campo==='razonAdjudicacion'),'sin ser la más baja, el momento pide la razón',w.faltan(1).map(x=>x.label).join(' | '));
+w.D().razonAdjudicacion='garantizar la entrega en el plazo requerido'; w.save();
+ok(w.m2Done()===true&&/por garantizar la entrega en el plazo requerido/.test(texto(w)),'y la escribe tras «por»',w.faltan(1).map(x=>x.label).join(' | '));
+
+// El día límite cuenta la hora: a las 16h59 llegó a tiempo; a las 17h01, no.
+w=arma({},aTiempo);
+ok(!w.extemporanea(w.D().provs[2]),'el último día antes de la hora límite: a tiempo');
+w.D().provs[2].hof='17:01'; w.save();
+ok(w.extemporanea(w.D().provs[2]),'el último día después de la hora límite: extemporánea');
+w.D().adjudicado='Tecno Sur S.A.'; w.save();
+ok(w.faltan(1).some(x=>x.campo==='adjudicado'&&/fuera del plazo/.test(x.label)),'y no se le puede adjudicar');
+ok(!w.faltan(1).some(x=>x.campo==='p2.tec'),'ni se le pide evaluación técnica');
+w=arma({desierto:true,adjudicado:''},[aTiempo[2]].map(p=>Object.assign({},p,{fof:'2026-09-20'})));
+ok(/debido a que ninguna oferta se presentó dentro del plazo/.test(texto(w)),'si todas llegaron tarde, el desierto lo dice solo');
+w=arma({convalidaciones:'Geo Andes Cía. Ltda., firma del formulario, notificada el 17 de septiembre.'});
+ok(/Convalidaciones solicitadas: Geo Andes Cía\. Ltda\., firma del formulario, notificada el 17 de septiembre\./.test(texto(w)),'las convalidaciones escritas salen sin punto doble');
+
+// La invitación dice «Fecha y hora límite»: la hora se exige y viaja.
+w=arma({horaLimite:''});
+ok(w.faltan(0).some(x=>x.campo==='horaLimite'&&x.label==='Hora límite de cotizaciones'),'sin hora límite, el Momento 1 no cierra');
+w=arma();
+ok(w.buildTemplateData({}).fechaLimite==='18 de septiembre de 2026, 17h00','{fechaLimite} trae fecha y hora: '+w.buildTemplateData({}).fechaLimite);
+
+// El memorando de inicio lleva su número, no «202X-XXX».
+['1_Inicio_comparacion.docx','2_Inicio_seleccion.docx','11_Inicio_compra_directa.docx'].forEach(f=>{
+  const x=new PizZip(w.ST.tpls[f],{base64:true}).file('word/document.xml').asText();
+  ok(x.indexOf('202X')<0&&x.indexOf('{memoNro}')>0,f+': «MEMORANDO Nro. {memoNro}»');
+});
+
+// No se adjudica a quien no cumple.
+w=arma({adjudicado:'Geo Andes Cía. Ltda.'});
+ok(w.faltan(1).some(x=>x.campo==='adjudicado'&&/no cumple lo técnico/.test(x.label)),'adjudicar a una oferta que no cumple frena el momento');
+
+// «No cumple» sin decir en qué: falta.
+w=arma(); w.D().provs[1].fallas=[]; w.save();
+ok(w.faltan(1).some(x=>x.campo==='p1.fallas'),'«No cumple» pide en qué no cumple');
+
+// Desierto: el motivo sale solo si ninguna cumple; si alguna cumple, se escribe.
+w=arma({desierto:true,adjudicado:''},[{razon:'Geo Andes Cía. Ltda.',monto:'1000',fof:'2026-09-16',hof:'10:05',tec:'no',fallas:['ruc']}]);
+ok(w.m2Done()===true,'desierto sin ofertas que cumplan: el momento cierra',w.faltan(1).map(x=>x.label).join(' | '));
+t=texto(w);
+ok(/☒\nDeclara desierto el procedimiento debido a que ninguna de las ofertas se ajusta a lo solicitado/.test(t)&&t.indexOf('Recomienda la adjudicación')<0,'el acta declara desierto con su motivo, y la fila de adjudicar no sale');
+w=arma({desierto:true,adjudicado:''});
+ok(w.faltan(1).some(x=>x.campo==='motivoDesierto'),'desierto con ofertas que cumplen: pide el motivo');
+w=arma({desierto:true,adjudicado:'',fechaAdj:''});
+ok(w.faltan(1).some(x=>x.campo==='fechaAdj'&&x.label==='Fecha de la sesión'),'y la fecha de la sesión, que el acta imprime aunque sea desierto');
+
+// Los campos del aviso existen en pantalla, con el mismo rótulo.
+w=arma({},aTiempo); w.D().provs[2].hof=''; w.D().provs[2].tec=''; w.save();
+w.ST.nav='captura'; w.ST.step=1; w.render();
+const html=w.document.getElementById('app').innerHTML;
+ok(w.document.querySelector("[data-p='2'][data-pk='hof']")&&w.document.querySelector("[data-p='2'][data-pk='tec']"),'el aviso lleva a la hora y la evaluación de la tercera oferta');
+['Fecha de convocatoria','Hora de inicio de la sesión','Hora de cierre de la sesión','Lugar de la sesión','Evaluación técnica','Hora de entrega'].forEach(r=>{
+  ok(html.indexOf(r)>=0,'en pantalla: «'+r+'»');
+});
+};
+
+return seccion35().then(seccion36).then(seccion37).then(seccion38).then(()=>{
 console.log('\n'+(fallos?('✗ '+fallos+' fallo(s) de '+pruebas):('✓ '+pruebas+' comprobaciones, todas pasan')));
   process.exit(fallos?1:0);
 });
