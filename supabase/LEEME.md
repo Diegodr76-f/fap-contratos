@@ -39,6 +39,15 @@ de quien usa el Generador** (si no se cambia, no queda nadie con acceso). Crea t
 Y quien está en `acceso_instrumentos` lee todos los contratos, como cuando abría el archivo con la
 frase. Con esto el secreto `PROVEEDORES_KEY` ya no se usa: se puede borrar de GitHub.
 
+## Solo consulta (auditoría): `12_consulta.sql`
+
+Se corre **después de 01**, y antes de volver a correr `02`, que también lo prueba. **Antes de
+correrlo, cambia `cambiar.su.correo@fias.org.ec` por el correo de la persona.** Crea
+`acceso_consulta`: quien está ahí entra al CLM con Microsoft y ve **Panel, Contratos (con su
+detalle), Alertas, Reportes y Mapa**, y nada más. Lee todos los contratos y ninguna otra tabla; no
+escribe en ninguna, ni en la bitácora. Es aparte de `personas` a propósito: el Worker solo abre los
+flujos a quien está en `personas`. Para quitar el acceso se borra su fila.
+
 ## Bienes: `09_bienes.sql`
 
 Las tablas de la plataforma de bienes (`bienes/`): la copia de la matriz, qué áreas lleva cada

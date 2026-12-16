@@ -909,6 +909,13 @@ de los contratos y solicitudes de esa persona (`migrarLocal()`), y se deja como 
 escribir qué lo decide la base; `02_prueba_de_reglas.sql` exige correr antes 01, 06, 07, 08, 09 y 11.
 Sección 34 de `probar_clm.js`.
 
+**Solo consulta (auditoría)**: quien está en `acceso_consulta` (`supabase/12_consulta.sql`), y no en
+`personas`, entra con `SES.rol==="consulta"` y ve solo `VISTAS_CONSULTA` (panel, contratos, detalle,
+alertas, reportes, mapa): todo el portafolio, el detalle sin acciones, las alertas con «Abrir», y
+`saveCLM()` no guarda nada. Lo que de verdad lo sostiene es la base: lee `contratos` y nada más, no
+escribe ni en la bitácora, y el Worker no le abre los flujos. Una pantalla nueva no le aparece
+hasta que se añade a `VISTAS_CONSULTA`. Sección 33c de `probar_clm.js`.
+
 **El robot copia los contratos del Excel a Supabase** cada mañana, después de publicar el archivo de
 siempre, si existe el secreto `SUPABASE_SECRET_KEY` (sin él no lo intenta). Solo toca la tabla
 `contratos` —nunca seguimiento, solicitudes ni bitácora—, actualiza por número sin duplicar y no borra;

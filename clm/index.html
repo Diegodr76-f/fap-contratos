@@ -543,7 +543,9 @@ async function bootSupabase(){
   CONTRACTS=(c.data||[]).map(deSupabase);
   dataSource={label:`Base nueva · ${CONTRACTS.length} contratos`,live:true};
   const yo=p.data&&p.data[0];
-  if(!yo){setSes({rol:"ac",user:correo,correo,sinRol:true});return;}
+  if(!yo){   // ¿perfil de solo consulta? (supabase/12_consulta.sql). No lee nada más de la base.
+    const q=await db.from("acceso_consulta").select("nombre").eq("email",correo),a=q.data&&q.data[0];
+    setSes(a?{rol:"consulta",user:a.nombre||correo,correo}:{rol:"ac",user:correo,correo,sinRol:true});return;}
   // El nombre con que la AC figura en sus contratos (el más repetido): lo usan la bitácora y las calificaciones.
   const veces={};CONTRACTS.forEach(x=>{if(x.correo===correo&&x.ac)veces[x.ac]=(veces[x.ac]||0)+1;});
   const nombre=Object.keys(veces).sort((a,b)=>veces[b]-veces[a])[0]||yo.nombre||correo;
@@ -852,6 +854,7 @@ let CLM={overlay:{},solicitudes:[],log:[]};   // estado propio del CLM (localSto
    vive solo aquí. Si el navegador no deja guardar —modo privado, sin espacio— no
    puede fallar mudo: la AC seguiría trabajando y lo perdería al cerrar la pestaña. */
 function saveCLM(){
+  if(esConsulta())return false;
   if(FUENTE_SB){   // en la base nueva nada va al navegador salvo la cola de lo que aún no subió
     if(!SYNC.on){toast("No se pudo leer tu información de la base: por eso no se guarda nada ahora, para no pisarla. Recarga la página.",8000);return false;}
     return guardarEnBase();
@@ -1003,9 +1006,12 @@ function vigenciaText(c,corto){
 let SES=null; // {rol:'ac'|'area'|'uo', user}
 try{const s=sessionStorage.getItem("fap_clm_ses");if(s)SES=JSON.parse(s);}catch(e){}
 function setSes(v){SES=v;try{v?sessionStorage.setItem("fap_clm_ses",JSON.stringify(v)):sessionStorage.removeItem("fap_clm_ses");}catch(e){}}
+/* Solo consulta (auditoría): ve estas pantallas y nada más; no guarda ni dispara nada. */
+const VISTAS_CONSULTA=["panel","contratos","detalle","alertas","reportes","mapa"];
+function esConsulta(){return !!(SES&&SES.rol==="consulta");}
 function misContratos(){   // los de esta sesión, de todos los años
   if(!SES)return [];
-  if(SES.rol==="uo")return CONTRACTS;
+  if(SES.rol==="uo"||esConsulta())return CONTRACTS;
   if(SES.rol==="area")return CONTRACTS.filter(c=>c.area===SES.user);
   return CONTRACTS.filter(c=>SES.correo?c.correo===SES.correo:c.ac===SES.user);
 }
@@ -1095,6 +1101,7 @@ window.addEventListener("hashchange",()=>{
 function render(){
   if(!SES){renderLogin();return;}
   if(sinAcceso()){renderSinAcceso();avisarSinAcceso();return;}
+  if(esConsulta()&&!VISTAS_CONSULTA.includes(ST.view))ST.view="panel";
   const app=$("#app");
   const nav=(id,label,icon,badge)=>`<button class="navitem ${ST.view===id||(id==='contratos'&&ST.view==='detalle')||(id==='proveedores'&&ST.view==='proveedor')?"on":""}" data-go="${id}">${icon}<span>${label}</span>${badge?`<span class="nbadge">${badge}</span>`:""}</button>`;
   const nAlerts=alertasPendientes().length;   // lo que está en curso no cuenta como pendiente
@@ -1111,27 +1118,28 @@ function render(){
     people:'<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.2a6.5 6.5 0 0 1 3.5 5.8"/></svg>',
     scale:'<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v18M7 21h10M6 7h12l-3 5a3 3 0 0 1-6 0zM6 7 3 12a3 3 0 0 0 6 0zM18 7l3 5a3 3 0 0 1-6 0z"/></svg>'
   };
+  const nv=(v,...a)=>esConsulta()&&!VISTAS_CONSULTA.includes(v)?"":nav(v,...a);
   app.innerHTML=`
   <div class="shell">
     <aside class="side">
       <div class="side-brand"><div class="logo">FAP</div><div><div class="t">CLM · FAP</div><div class="s">Ciclo de vida de contratos</div></div></div>
       <div class="navgrp">Gestión</div>
-      ${nav("panel","Panel",I.panel)}
-      ${nav("pipeline","Etapas",I.pipe)}
-      ${nav("contratos","Contratos",I.repo)}
-      ${nav("proveedores","Proveedores",I.people)}
-      ${nav("solicitudes","Solicitudes",I.sol)}
-      ${nav("alertas","Alertas",I.bell,nAlerts||"")}
+      ${nv("panel","Panel",I.panel)}
+      ${nv("pipeline","Etapas",I.pipe)}
+      ${nv("contratos","Contratos",I.repo)}
+      ${nv("proveedores","Proveedores",I.people)}
+      ${nv("solicitudes","Solicitudes",I.sol)}
+      ${nv("alertas","Alertas",I.bell,nAlerts||"")}
       <div class="navgrp">Análisis</div>
-      ${nav("reportes","Reportes",I.chart)}
-      ${nav("mapa","Mapa de áreas",I.map)}
-      ${nav("actividad","Bitácora",I.clock)}
-      <div class="navgrp">Herramientas integradas</div>
-      ${nav("calificacion","Calificador de ofertas",I.scale)}
-      ${nav("magica","La Mágica",I.magic)}
+      ${nv("reportes","Reportes",I.chart)}
+      ${nv("mapa","Mapa de áreas",I.map)}
+      ${nv("actividad","Bitácora",I.clock)}
+      ${esConsulta()?"":`<div class="navgrp">Herramientas integradas</div>`}
+      ${nv("calificacion","Calificador de ofertas",I.scale)}
+      ${nv("magica","La Mágica",I.magic)}
       <div class="side-foot">
         <div class="avatar">${esc(SES.user.split(" ").map(w=>w[0]).slice(0,2).join("").toUpperCase())}</div>
-        <div style="min-width:0"><div class="n">${esc(SES.user)}</div><div class="r">${SES.rol==="uo"?"Unidad Operativa":SES.rol==="area"?"Área protegida":"Administradora (AC)"}</div></div>
+        <div style="min-width:0"><div class="n">${esc(SES.user)}</div><div class="r">${SES.rol==="uo"?"Unidad Operativa":SES.rol==="area"?"Área protegida":esConsulta()?"Solo consulta":"Administradora (AC)"}</div></div>
         <button class="iconbtn" id="logout" title="Salir"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5M21 12H9"/></svg></button>
       </div>
     </aside>
@@ -1173,6 +1181,7 @@ function buscarGlobal(q,max){
 /* Y los proveedores, cuyo nombre coincide: van después de los contratos para que
    Enter siga abriendo el primer contrato, como siempre. */
 function buscarProv(q,max){
+  if(esConsulta())return [];
   return [...agruparProv(CONTRACTS).values()].filter(p=>coincide(p.variantes.join(" "),q))
     .sort((a,b)=>b.contratos.length-a.contratos.length).slice(0,max||3);
 }
@@ -1570,6 +1579,7 @@ function alertList(){
   mySolicitudes().forEach(s=>{
     if(s.estado==="borrador")out.push({sev:2,icon:"📝",bg:"var(--tint)",t:`Solicitud sin iniciar — ${s.objeto.slice(0,48)}`,d:`Vía sugerida: ${s.via==="contrato"?"contrato (Unidad Operativa)":"orden de compra/servicio"}`,i:null,act:"Ver",fn:"sol"});
   });
+  if(esConsulta())out.forEach(a=>{a.act="Abrir";a.fn="open";});
   return out.sort((a,b)=>a.sev-b.sev);
 }
 
@@ -1604,7 +1614,7 @@ function vPanel(){
       <button class="kpi" data-f="vig"><span class="kpi-n" style="color:var(--green-t)">${n.vig}</span><span class="kpi-l">Vigentes</span></button>
       <button class="kpi" data-f="avi"><span class="kpi-n" style="color:var(--amber-t)">${n.avi}</span><span class="kpi-l">Por vencer (≤90 d)</span></button>
       <button class="kpi" data-f="ven"><span class="kpi-n" style="color:var(--red)">${n.ven}</span><span class="kpi-l">Vencidos</span></button>
-      <button class="kpi" data-go2="solicitudes"><span class="kpi-n" style="color:var(--violet)">${sols}</span><span class="kpi-l">Solicitudes abiertas</span></button>
+      ${esConsulta()?"":`<button class="kpi" data-go2="solicitudes"><span class="kpi-n" style="color:var(--violet)">${sols}</span><span class="kpi-l">Solicitudes abiertas</span></button>`}
     </div>
     <div class="charts c2 atencion${hayLog?"":" solo"}">
       <div class="panel">
@@ -2226,6 +2236,7 @@ function vDetalle(){
     const a=VOLVER_A[ST.from]?ST.from:"contratos",y=ST.fromY||0;
     go(a);if(y)window.scrollTo(0,y);   // y a la misma altura de la lista
   };
+  if(esConsulta()){$("#view .act").closest(".panel").parentElement.remove();const ap=$("#a-prov");if(ap)ap.replaceWith(c.proveedor);return;}
   if(!done){$("#a-mod").onclick=()=>modalModificar(c);$("#a-ter").onclick=()=>modalTerminar(c);}
   if(done&&!cal&&puedeCalificar(c))$("#a-cal").onclick=()=>modalCalificar(c);
   const ant=$("#a-ant");if(ant)ant.onclick=()=>modalCalifAnterior(c);
@@ -3214,7 +3225,7 @@ function vReportes(){
     <tbody>${rows.map(([k,v])=>`<tr style="cursor:default"><td style="font-weight:600">${esc(k)}</td><td style="text-align:right">${v.n}</td><td style="text-align:right;white-space:nowrap">${money(v.monto)}</td><td style="text-align:right">${total?(v.monto/total*100).toFixed(1):0}%</td></tr>`).join("")}</tbody></table></div>`;
   $("#view").innerHTML=`<div class="up">
     <div class="toolbar">
-      <div style="flex:1"><p class="psub" style="margin:0">Analítica del portafolio ${SES.rol==="uo"?"completo":"asignado"} · ${mine.length} contratos · ${money(total)} en total.</p></div>
+      <div style="flex:1"><p class="psub" style="margin:0">Analítica del portafolio ${SES.rol==="uo"||esConsulta()?"completo":"asignado"} · ${mine.length} contratos · ${money(total)} en total.</p></div>
       <button class="btn line sm" id="expCsv">⬇ Exportar CSV del portafolio</button>
     </div>
     <div class="charts">
