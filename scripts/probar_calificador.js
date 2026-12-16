@@ -134,6 +134,17 @@ seccion('5. El acta Word sale escrita: nada que elegir en Word');
   ok(ev('datosActa().data.votM.map(m=>m.asistencia).join()') === 'Presencial,Virtual', 'bienes: cada miembro con su asistencia; sin elegir, la de la sesión',
     ev('datosActa().data.votM.map(m=>m.asistencia).join()'));
   ok(!r.texto.includes('No se aplicó') && !r.texto.includes('Declara desierto'), 'bienes: solo sale lo que se eligió y lo que decidió la Comisión');
+  ok(r.texto.includes('Convalidaciones solicitadas: no se solicitaron.') && r.texto.includes('Ofertas rechazadas: ninguna.') && !r.texto.includes('detallar'),
+    'bienes: lo que el acta pedía «detallar» sale escrito', (r.texto.match(/Convalidaciones[^.]*\.[^.]*\.[^.]*\./) || [])[0]);
+  ev("S.convalidaciones='Alfa, firma del formulario.'; S.oferentes[0].descal=true; S.oferentes[0].descalMotivo='documentos alterados'; render();");
+  r = rellenar();
+  ok(r.texto.includes('Convalidaciones solicitadas: Alfa, firma del formulario.') && r.texto.includes('Ofertas rechazadas: Alfa (documentos alterados).'),
+    'bienes: las convalidaciones escritas y la rechazada con su motivo');
+  ev("S.oferentes[0].descal=false; S.oferentes[0].descalMotivo=''; S.oferentes[0].gates[S.reqTecnicos[0].id]=false; S.convalidaciones=''; render();");
+  r = rellenar();
+  ok(r.texto.includes('no cumplir con las condiciones solicitadas: Alfa, que no cumple: ' + ev('S.reqTecnicos[0].nombre.charAt(0).toLowerCase()+S.reqTecnicos[0].nombre.slice(1)') + '.'),
+    'bienes: la que no pasa lo técnico, con lo que no cumple', (r.texto.match(/condiciones solicitadas: [^.]*\./) || [])[0]);
+  ev("S.oferentes[0].gates[S.reqTecnicos[0].id]=true; render();");
 
   ev("S.negociacion=false; S.oferentes.forEach(o=>o.precio='5000'); S.presupuesto='1000'; render();");
   r = rellenar();
@@ -177,6 +188,13 @@ seccion('6. Una Comisión de más de cuatro: todos salen en el Word');
   ev(grande + 'render();');
   let t = texto();
   ok(nombres.every(n => firmas(t).includes(n)), 'bienes: firman los once', nombres.filter(n => !firmas(t).includes(n)).join(', '));
+  // Once firmantes: 6 con voto (dos filas) y 5 sin voto (dos filas). Las columnas sin
+  // nadie no llevan raya: 11 rayas, no 16.
+  const rayas = () => { const { data, tpl } = ev('datosActa()');
+    const doc = new Docxtemplater(new PizZip(fs.readFileSync(path.join(path.dirname(__dirname), 'calificacion', tpl))), { paragraphLoop: true, linebreaks: true, nullGetter: () => '' });
+    doc.render(JSON.parse(JSON.stringify(data))); const x = doc.getZip().file('word/document.xml').asText();
+    return (x.slice(x.lastIndexOf('Miembros con voz y voto')).match(/<w:pBdr><w:top /g) || []).length; };
+  ok(rayas() === 11, 'bienes: una raya por firmante, ninguna vacía', rayas());
 
   ev(`S = normalize(presetConsultoria()); ${grande}
     const pleno = Object.fromEntries(S.reqDocs.map(d=>[d.id,true]));
@@ -185,6 +203,7 @@ seccion('6. Una Comisión de más de cuatro: todos salen en el Word');
     render();`);
   t = texto();
   ok(nombres.every(n => firmas(t).includes(n)), 'por puntos: firman los once', nombres.filter(n => !firmas(t).includes(n)).join(', '));
+  ok(rayas() === 11, 'por puntos: una raya por firmante, ninguna vacía', rayas());
   const tec = t.slice(t.indexOf('SEGUNDO'), t.indexOf('TERCERO'));
   ok(['Votante5', 'Votante6'].every(n => tec.includes(n)), 'por puntos: la nota del quinto y del sexto sale en la tabla técnica');
   ok(ev('compute(), S.oferentes[0]._tec') < 80, 'y cuenta en el promedio (el sexto puso menos)', ev('S.oferentes[0]._tec'));

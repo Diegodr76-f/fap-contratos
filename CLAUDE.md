@@ -352,13 +352,17 @@ que ya está (`var`, funciones sueltas, HTML como cadenas).
   Hoy el Momento 2 de comparación de precios registra lo que el acta imprime (`requisitosActa()`):
   la sesión (convocatoria, lugar, horas, presencial/virtual, miembro técnico opcional), la hora
   de entrega y la evaluación técnica de cada oferta en un toque —Cumple / No cumple y, si no, en
-  qué parámetro (`parametrosTec()`)— y la negociación. `datosActa()` arma quórum, firmas, el
-  bloque técnico, la tabla económica (solo las que cumplen) y adjudica o desierto. Se deduce,
-  no se pregunta: «Extemporánea» (`extemporanea()`, por fecha: no hay hora límite capturada), el
-  memorando, la razón cuando el adjudicado es la única oferta más baja que cumple
-  (`razonAdjDerivada()`) y el motivo del desierto sin ofertas o sin ninguna que cumpla
-  (`motivoDesiertoDerivado()`); fuera de eso, la AC lo escribe. No se adjudica a una oferta que
-  no cumple. Un cambio de formato se hace en `calificacion/plantillas/Acta_de_adjudicacion.docx`
+  qué parámetro (`parametrosTec()`)—, la negociación y, si las hubo, las convalidaciones.
+  `datosActa()` arma quórum, firmas, el bloque técnico, la tabla económica (solo las que cumplen),
+  las rechazadas y las no consideradas, y adjudica o desierto. Se deduce, no se pregunta:
+  «Extemporánea» (`extemporanea()`: después del día límite, o ese día después de `horaLimite`,
+  que la invitación exige porque imprime «fecha y hora límite»; `{fechaLimite}` lleva las dos),
+  el memorando, la razón cuando el adjudicado es la única oferta más baja que cumple
+  (`razonAdjDerivada()`) y el motivo del desierto (`motivoDesiertoDerivado()`); fuera de eso, la AC
+  lo escribe. **Una oferta fuera del plazo es rechazada**: sale en «Ofertas rechazadas» con su
+  fecha y hora, no se evalúa (`evaluables()`) y no se le puede adjudicar; tampoco a una que no
+  cumple. Las firmas solo llevan raya donde hay alguien: cada columna de la 2 a la 4 va en
+  `{#v2nom}…{/v2nom}`, con un párrafo vacío al final para que la celda no quede sin párrafo. Un cambio de formato se hace en `calificacion/plantillas/Acta_de_adjudicacion.docx`
   y se copia aquí. Sección 38 de `probar_generador.js`.
 
 - **Menos clics** (recorrido de noviembre de 2026, sección 34 de las pruebas). Lo que quedó:

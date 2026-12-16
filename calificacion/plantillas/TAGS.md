@@ -52,6 +52,13 @@ decide la calificación) y el Word sale escrito, como en La Mágica:
   y dice qué falta.
 - `{asistencia}` dentro de `{#votM}` / `{#sinVoto}`: la del miembro, o la de la sesión.
 - `{estado}` dentro de `{#provs}`: «A tiempo» o «Extemporánea» (casilla de cada oferta).
+- `{convalidaciones}`, `{ofertasRechazadas}` y `{ofertasNoConsideradas}`: lo que el acta pedía
+  «(detallar…)». Las convalidaciones las escribe la Comisión (vacío: «no se solicitaron»); las
+  rechazadas salen de «Rechazar» con su motivo, y las no consideradas de los requisitos que no
+  cumplió cada oferta. Sin ninguna, «ninguna».
+- Firmas: las columnas 2 a 4 van envueltas en `{#v2nom}…{/v2nom}` (y `s2`…`s4`), en párrafos
+  propios, con un párrafo vacío al final de la celda: una columna sin miembro no imprime la raya.
+  En la cuarta, `{/firmasVoto}` va en ese último párrafo, para no cruzarse con `{/v4nom}`.
 - `{#adjudica}…{razonAdjudicacion}…{/adjudica}` y `{#desierto}…{motivoDesierto}…{/desierto}`:
   son filas de tabla; sale solo la que corresponde, ya marcada ☒.
 - Bienes: `{^negociacion}☒ No se aplicó negociación.{/negociacion}` o

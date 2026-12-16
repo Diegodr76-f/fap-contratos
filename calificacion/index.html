@@ -1111,6 +1111,8 @@ function renderResultados(){
     ${S.tipo==='cumple' && R.winner ? `<div class="hint" style="margin:-4px 0 14px">
       <label style="display:flex;align-items:center;gap:7px;font-weight:700;cursor:pointer"><input type="checkbox" id="negocio" ${S.negociacion?'checked':''}> Se aplicó negociación con ${esc(R.winner.nombre||'el adjudicatario')}</label>
       ${S.negociacion?`<label class="fld" for="negocioCond" style="margin-top:8px">Condiciones acordadas (van al acta)</label><textarea class="in" id="negocioCond">${esc(S.condicionesNegociacion||'')}</textarea>`:''}</div>` : ''}
+    ${S.tipo==='cumple' ? `<div class="hint" style="margin:-4px 0 14px"><label class="fld" for="convalid">Convalidaciones solicitadas (opcional, van al acta)</label>
+      <textarea class="in" id="convalid" placeholder="Oferente, error de forma, fecha de notificación y plazo para convalidar">${esc(S.convalidaciones||'')}</textarea></div>` : ''}
     ${conNombre.length? tablaResultados(R) : `<div class="empty">Completa la matriz para ver los resultados.</div>`}
   </div>`;
   const usi=$("#unicaSi"), uno=$("#unicaNo"), ureab=$("#unicaReabrir");
@@ -1120,6 +1122,8 @@ function renderResultados(){
   const neg=$("#negocio"), negc=$("#negocioCond");
   if(neg) neg.onchange=()=>{ S.negociacion=neg.checked; render(); };
   if(negc) negc.oninput=()=>{ S.condicionesNegociacion=negc.value; renderActa(compute()); save(); };
+  const cv=$("#convalid");
+  if(cv) cv.oninput=()=>{ S.convalidaciones=cv.value; save(); };
   renderActa(R);
 }
 function tablaResultados(R){
@@ -1446,6 +1450,18 @@ async function asegurarMotor(){
 /* Rellena la plantilla oficial del acta de adjudicación con los datos del proceso,
    usando el mismo motor docxtemplater que La Mágica y el CLM. Elige la plantilla según
    el esquema: Cumple/No cumple (comparación de precios) o por puntos (con tablas de puntaje). */
+/* Lo que el acta pedía «detallar» a mano, ya escrito: las convalidaciones (las escribe la
+   Comisión), las rechazadas con su motivo y las que no pasan lo técnico con lo que no cumplen. */
+function rechazosActa(ofs){
+  const minus=t=>t.charAt(0).toLowerCase()+t.slice(1), nom=o=>o.nombre||'(sin nombre)';
+  const rech=ofs.filter(o=>o.descal).map(o=>(o.descalMotivo||'').trim()?`${nom(o)} (${o.descalMotivo.trim()})`:`${nom(o)}, por decisión de la Comisión`);
+  const noCons=ofs.filter(o=>!o._tecPass && !o.descal).map(o=>{
+    const f=gateList().filter(r=>(o.gates||{})[r.id]===false).map(r=>minus(r.nombre));
+    return f.length?`${nom(o)}, que no cumple: ${listaY(f)}`:nom(o);
+  });
+  return {convalidaciones:(S.convalidaciones||'').trim().replace(/\.$/,'')||'no se solicitaron',
+    ofertasRechazadas:rech.join('; ')||'ninguna', ofertasNoConsideradas:noCons.join('; ')||'ninguna'};
+}
 function datosActa(){
   const R=compute();
   const com=S.comision||[];
@@ -1520,7 +1536,8 @@ function datosActa(){
         enPresupuesto:enPres(o), difPresupuesto:difPres(o), puntajeEco:'—', puntajeTotal:'—'})),
       prelacion: ordenados.map((o,i)=>({orden:i+1, razon:o.nombre||'', tec:'Cumple', eco:'—', totalPts:fUSD(o.precio)})),
       proveedor: w?(w.nombre||''):'____________', proveedorRuc: w?(w.ruc||'____________'):'____________',
-      montoTotal: w?fUSD(w.precio):'____________', montoLetras: w?numeroALetras(w.precio):SIN
+      montoTotal: w?fUSD(w.precio):'____________', montoLetras: w?numeroALetras(w.precio):SIN,
+      ...rechazosActa(ofs)
     };
     Object.assign(data, firmaFijas(votM,'v'), firmaFijas(sinVoto,'s'), {firmasVoto:firmasPorFila(votM,'v'), firmasSinVoto:firmasPorFila(sinVoto,'s')});
   }

@@ -2428,6 +2428,30 @@
       "descripcion": "La tabla de notas de un oferente, de cuatro en cuatro miembros con voz y voto: con más de cuatro se repite la tabla con los siguientes. Va ANIDADO dentro de {tecOfs} y de {ecoOfs}, en párrafos propios antes y después de la tabla. Campos: m1nom, m2nom, m3nom, m4nom, rows, t1, t2, t3, t4, tt1, tt2, tt3, tt4, e1, e2, e3, e4. {e1}…{e4} son el puntaje económico bajo cada miembro (vacío si la columna no tiene miembro).",
       "ejemplo": "",
       "tipo": "repetible"
+    },
+    {
+      "id": "pm43l8jsakv0oj",
+      "grupo": "Calificador de ofertas",
+      "nombre": "convalidaciones",
+      "descripcion": "Convalidaciones de errores de forma que pidió la Comisión, en el acta tras «Convalidaciones solicitadas:». Lo escribe quien levanta el acta; sin nada, «no se solicitaron».",
+      "ejemplo": "Geo Andes Cía. Ltda., firma del formulario de oferta, notificada el 17 de septiembre de 2026 con dos días para convalidar",
+      "tipo": "texto"
+    },
+    {
+      "id": "pm73ltcembmt9t",
+      "grupo": "Calificador de ofertas",
+      "nombre": "ofertasRechazadas",
+      "descripcion": "Ofertas rechazadas y su causa, en el acta tras «Ofertas rechazadas:». Sale sola: en La Mágica, las presentadas fuera del plazo; en el Calificador, las que la Comisión rechazó, con su motivo. Sin ninguna, «ninguna».",
+      "ejemplo": "Tecno Sur S.A., por presentarse fuera del plazo (19 de septiembre de 2026, 08h00)",
+      "tipo": "texto"
+    },
+    {
+      "id": "pmbw8nxs7qvjbn",
+      "grupo": "Calificador de ofertas",
+      "nombre": "ofertasNoConsideradas",
+      "descripcion": "Ofertas que no pasan a la evaluación económica y qué no cumplen, en el acta. Sale sola de la evaluación técnica. Sin ninguna, «ninguna».",
+      "ejemplo": "Geo Andes Cía. Ltda., que no cumple: plazo de entrega o ejecución",
+      "tipo": "texto"
     }
   ]
 }
