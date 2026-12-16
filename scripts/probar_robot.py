@@ -441,6 +441,43 @@ try:
         ok(not SupabaseFalso.recibido and "Supabase" not in salida, "sin la llave, ni se intenta y nada cambia")
     finally:
         sb.shutdown()
+
+    # ------------------------------------------------------------ 8
+    seccion("8 · El link va en la fila del contrato; «Export» solo completa lo que falte")
+    def con_export(wb, links):
+        """La hoja Export de antes: n.º en A, link escrito a mano en O."""
+        e = wb.create_sheet("Export")
+        e.append(["nro"] + [None] * 13 + ["link"])
+        for nro, url in links.items():
+            e.append([nro] + [None] * 13 + [url])
+        return wb
+
+    wb = con_export(libro(), {"FIAS-FAP-2026-001": "https://ejemplo.sharepoint.com/uno"})
+    _, con, _ = correr(wb, tmp)
+    ok(con is not None and con[0]["link"] == "https://ejemplo.sharepoint.com/uno" and con[1]["link"] is None,
+       "sin la columna «Link», el link sigue saliendo de «Export», como siempre", con and [c["link"] for c in con[:2]])
+
+    wb = con_export(libro(), {"FIAS-FAP-2026-001": "https://ejemplo.sharepoint.com/viejo",
+                              "FIAS-FAP-2026-002": "https://ejemplo.sharepoint.com/dos"})
+    h = wb["2026"]; col = h.max_column + 1
+    h.cell(2, col, "Link")
+    h.cell(3, col, "https://ejemplo.sharepoint.com/nuevo")                  # FIAS-FAP-2026-001
+    h.cell(5, col, "Ver contrato").hyperlink = "https://ejemplo.sharepoint.com/tres"   # 003, con otro texto
+    h.cell(6, col, "pendiente")                                              # 004: no es una dirección
+    salida, con, _ = correr(wb, tmp)
+    links = [c["link"] for c in con or []]
+    ok(links[:4] == ["https://ejemplo.sharepoint.com/nuevo", "https://ejemplo.sharepoint.com/dos",
+                     "https://ejemplo.sharepoint.com/tres", None],
+       "con la columna «Link» en «2026»: manda la fila, «Export» completa lo vacío, y un hipervínculo con otro texto vale",
+       links[:4])
+    ok(all(set(c) == LLAVES_DE_SIEMPRE for c in con or []), "sin ninguna llave nueva")
+    ok("3 con link" in salida, "el resumen cuenta los links de las dos fuentes", salida.strip().splitlines()[-1:])
+
+    wb = libro(); h = hoja_2027(wb, filas=1); col = h.max_column + 1
+    h.cell(2, col, "Link del contrato"); h.cell(3, col, "https://ejemplo.sharepoint.com/2027")
+    _, con, _ = correr(wb, tmp)
+    ok(con is not None and con[12]["link"] == "https://ejemplo.sharepoint.com/2027",
+       "un contrato de 2027 trae su link sin pasar por «Export»", con and con[12]["link"])
 finally:
     shutil.rmtree(tmp, ignore_errors=True)
 
