@@ -1555,6 +1555,7 @@ seccion('33 · La base nueva: se entra con Microsoft y la base decide qué contr
     {nro:'FIAS-FAP-2027-002',detalle:'Internet',area:'PN Cotopaxi',cat:'Internet',monto:500,monto_total:null,estado:'Cerrado',inicio:'2027-02-01',firma:'2027-01-20',fin:'2027-12-31',tipo:'Renovación',proveedor:'Net',plazo:null,adenda:'No',tipo_adenda:null,modificacion:null,firma_adenda:null,ac:'Ana  Perez',correo:'ana@fias.org.ec',link:null,fcierre:'2027-12-31',liquidado:450,saldo:50,carpeta:null,codigo_proceso:null},
     {nro:'FIAS-FAP-2027-003',detalle:'Limpieza',area:'RE Antisana',cat:'Mantenimiento',monto:800,monto_total:null,estado:'Activo',inicio:'2027-02-01',firma:'2027-01-20',fin:'2027-12-31',tipo:'Nuevo',proveedor:'Limpio',plazo:null,adenda:'No',tipo_adenda:null,modificacion:null,firma_adenda:null,ac:'Rosa Díaz',correo:'rosa@fias.org.ec',link:null,fcierre:null,liquidado:null,saldo:null,carpeta:null,codigo_proceso:null}];
   const personas={'uo@fias.org.ec':{rol:'uo',nombre:'Coordinación FAP'},'ana@fias.org.ec':{rol:'ac',nombre:'Ana'},'rosa@fias.org.ec':{rol:'ac',nombre:'Rosa'}};
+  const consulta={'auditora@fias.org.ec':{nombre:'Auditoría interna'}};   // supabase/12_consulta.sql
   // La base de mentira: tablas en memoria, con lo que las reglas dejan ver a cada persona.
   // `bd` se pasa por prueba para poder mirar qué se guardó y simular que la red falla.
   const nuevaBd=()=>({seguimiento:[],solicitudes:[],bitacora:[],falla:false,llamadas:[]});
@@ -1570,7 +1571,7 @@ seccion('33 · La base nueva: se entra con Microsoft y la base decide qué contr
     from:t=>{
       const yo=personas[correo],esUo=yo&&yo.rol==='uo';
       const mias=nro=>esUo||filas.some(f=>f.nro===nro&&f.correo===correo);
-      const filtrar=()=>t==='personas'?[]:t==='contratos'?filas.filter(f=>yo&&(esUo||f.correo===correo))
+      const filtrar=()=>t==='personas'?[]:t==='contratos'?filas.filter(f=>consulta[correo]||yo&&(esUo||f.correo===correo))
         :t==='seguimiento'?bd.seguimiento.filter(r=>mias(r.contrato_nro))
         :t==='solicitudes'?bd.solicitudes.filter(r=>esUo||r.dueno===correo)
         :bd.bitacora.filter(r=>esUo||r.quien===correo);
@@ -1578,7 +1579,7 @@ seccion('33 · La base nueva: se entra con Microsoft y la base decide qué contr
       const resp=()=>bd.falla?Promise.resolve({error:{message:'sin conexión'}}):Promise.resolve({error:null});
       return {
         select:()=>{const q=lista(filtrar());
-          q.eq=(k,v)=>Promise.resolve({data:t==='personas'&&personas[v]?[personas[v]]:[],error:null});return q;},
+          q.eq=(k,v)=>Promise.resolve({data:t==='personas'&&personas[v]?[personas[v]]:t==='acceso_consulta'&&consulta[v]?[consulta[v]]:[],error:null});return q;},
         upsert:async(fila,op)=>{bd.llamadas.push(['upsert',t,fila]);if(bd.falla)return {error:{message:'sin conexión'}};
           const key=op.onConflict,rows=bd[t],i=rows.findIndex(r=>r[key]===fila[key]);
           if(t==='seguimiento'&&!mias(fila.contrato_nro))return {error:{message:'row-level security'}};
@@ -1632,6 +1633,31 @@ seccion('33 · La base nueva: se entra con Microsoft y la base decide qué contr
 
   const we=await abrir('ana@fias.org.ec',{hash:'?fuente=excel'});
   ok(!we.eval('FUENTE_SB')&&we.localStorage.getItem('fap_fuente')==='excel','«?fuente=excel» es el salvavidas: vuelve al archivo de siempre');
+
+  // ---------------------------------------------------------------- 33c
+  console.log('\n33c · Solo consulta (auditoría): panel, contratos, alertas, reportes y mapa; nada más, y no guarda nada');
+  {
+    const bdq=nuevaBd();
+    const wq=await abrir('auditora@fias.org.ec',{bd:bdq});
+    ok(wq.eval('SES').rol==='consulta'&&wq.myContracts().length===3,'entra como «solo consulta» y ve el portafolio entero',JSON.stringify(wq.eval('SES')));
+    const menu=[...wq.document.querySelectorAll('.navitem')].map(b=>b.dataset.go).sort().join(',');
+    ok(menu==='alertas,contratos,mapa,panel,reportes','el menú tiene solo panel, contratos, alertas, reportes y mapa',menu);
+    ok(/Solo consulta/.test(wq.document.querySelector('.side-foot').textContent),'y dice que es de solo consulta');
+    ok(!bdq.llamadas.length,'al entrar no sube nada a la base');
+    for(const v of ['proveedores','solicitudes','pipeline','actividad','magica','calificacion','proveedor']){
+      wq.go(v);
+      if(wq.eval('ST.view')!=='panel'){ok(false,'«'+v+'» lo devuelve al panel',wq.eval('ST.view'));}
+    }
+    ok(wq.eval('ST.view')==='panel','las demás pantallas, aunque se escriban en la dirección, lo devuelven al panel');
+    wq.go('detalle',0);
+    ok(!wq.document.querySelector('#view .act,#a-mod,#a-ter,#a-nota,#a-prov'),'el detalle del contrato se ve sin acciones ni ficha del proveedor');
+    ok(/Servitec/.test(wq.document.getElementById('view').textContent),'pero con todos sus datos');
+    ok(wq.alertList().every(a=>a.act==='Abrir'&&a.fn==='open'),'en las alertas el único botón es «Abrir»');
+    ok(wq.buscarProv('Servitec').length===0,'el buscador no lleva a la ficha del proveedor');
+    wq.ov(wq.eval('CONTRACTS[0]')).nota='x'; wq.logAdd('•','x'); await pausa(900);
+    ok(wq.saveCLM()===false&&!bdq.llamadas.length,'no guarda nada en la base, ni en silencio ni con aviso');
+    ok(!wq.document.querySelector('.kpi[data-go2="solicitudes"]'),'el panel no muestra la cifra de solicitudes');
+  }
 
   // ---------------------------------------------------------------- 33b
   console.log('\n33b · Entrar una vez: el CLM abre Microsoft solo, sin insistir, y avisa si una cuenta no ve contratos');

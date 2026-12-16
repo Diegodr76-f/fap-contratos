@@ -1,6 +1,6 @@
 -- CLM FAP · prueba de las reglas de acceso, con personas INVENTADAS
 --
--- Se pega entero en Supabase → SQL Editor → Run, después de 01, 06, 07, 08, 09 y 11.
+-- Se pega entero en Supabase → SQL Editor → Run, después de 01, 06, 07, 08, 09, 11 y 12.
 -- Crea dos administradoras y una de la unidad operativa de mentira, intenta lo que no
 -- deben poder hacer, y al final lo DESHACE TODO (rollback): no deja ni una fila.
 -- Si una regla falla, se detiene con un error que dice cuál. Si llega al final, muestra
@@ -46,6 +46,10 @@ insert into public.proveedores_registro (id, generado, filas) values (1, now(), 
 insert into public.instrumentos (dueno, clave, datos) values
   ('lidia.prueba@ejemplo.invalid', 'pl:p1', '{"de":"Lidia"}'),
   ('ana.prueba@ejemplo.invalid',   'pl:p1', '{"de":"Ana"}');
+
+-- Perfil de solo consulta (12_consulta.sql): Olga audita; no es UO ni AC.
+insert into public.acceso_consulta (email, nombre) values ('olga.prueba@ejemplo.invalid', 'Olga de prueba');
+insert into public.seguimiento (contrato_nro, datos) values ('FIAS-FAP-2027-901', '{"nota":"interna"}');
 
 create or replace function pg_temp.como(correo text, rol text) returns void language plpgsql as $$
 begin
@@ -308,6 +312,44 @@ begin
   delete from public.instrumentos where dueno = 'ana.prueba@ejemplo.invalid';
   get diagnostics n = row_count;
   perform pg_temp.esperar('ni la borra', n = 0);
+
+  -- ---- solo consulta (12_consulta.sql): lee los contratos, nada más, y no cambia nada
+  perform pg_temp.como('ana.prueba@ejemplo.invalid', 'authenticated');
+  select count(*) into n from public.acceso_consulta;
+  perform pg_temp.esperar('una AC no ve quién tiene perfil de consulta', n = 0);
+  perform pg_temp.como('olga.prueba@ejemplo.invalid', 'authenticated');
+  select count(*) into n from public.contratos where nro in ('FIAS-FAP-2027-901','FIAS-FAP-2027-902');
+  perform pg_temp.esperar('consulta lee todos los contratos', n = 2);
+  update public.contratos set monto = 1 where nro = 'FIAS-FAP-2027-901';
+  get diagnostics n = row_count;
+  perform pg_temp.esperar('pero no cambia ninguno', n = 0);
+  delete from public.contratos where nro = 'FIAS-FAP-2027-901';
+  get diagnostics n = row_count;
+  perform pg_temp.esperar('ni lo borra', n = 0);
+  select count(*) into n from public.seguimiento;
+  perform pg_temp.esperar('no lee el seguimiento', n = 0);
+  select count(*) into n from public.obligaciones;
+  perform pg_temp.esperar('ni las obligaciones', n = 0);
+  select count(*) into n from public.solicitudes;
+  perform pg_temp.esperar('ni las solicitudes', n = 0);
+  select count(*) into n from public.bitacora;
+  perform pg_temp.esperar('ni la bitácora', n = 0);
+  select count(*) into n from public.bienes;
+  perform pg_temp.esperar('ni los bienes', n = 0);
+  select count(*) into n from public.magica;
+  perform pg_temp.esperar('ni La Mágica', n = 0);
+  select count(*) into n from public.proveedores_registro;
+  perform pg_temp.esperar('ni los proveedores con su RUC', n = 0);
+  select count(*) into n from public.personas;
+  perform pg_temp.esperar('ni la lista de personas (por eso el Worker no le abre los flujos)', n = 0);
+  begin insert into public.seguimiento (contrato_nro, datos) values ('FIAS-FAP-2027-901', '{}'); falla := false;
+  exception when insufficient_privilege then falla := true; end;
+  perform pg_temp.esperar('no escribe seguimiento', falla);
+  begin insert into public.bitacora (quien, accion) values ('olga.prueba@ejemplo.invalid', 'x'); falla := false;
+  exception when insufficient_privilege then falla := true; end;
+  perform pg_temp.esperar('ni en la bitácora', falla);
+  begin insert into public.acceso_consulta (email) values ('otra@x'); falla := false; exception when insufficient_privilege then falla := true; end;
+  perform pg_temp.esperar('ni se da acceso a otra persona', falla);
 
   raise notice '=========== TODAS LAS REGLAS FUNCIONAN ===========';
 end
