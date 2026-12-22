@@ -32,6 +32,8 @@ const SECRETO = 'https://flujo.ejemplo.test/invoke?sig=SECRETISIMO';
   ok(r.status === 202 && r.headers.get('Access-Control-Allow-Origin') === 'https://diegodr76-f.github.io', 'la página de GitHub también puede llamar');
   r = await llama('docs', { token: 'tAna', origen: 'https://malo.example' });
   ok(r.status === 403, 'otro origen no', r.status);
+  r = await llama('docs', { token: 'tAna', origen: 'https://gestionfap.fias.org.ec' });
+  ok(r.status === 202 && r.headers.get('Access-Control-Allow-Origin') === 'https://gestionfap.fias.org.ec', 'la dirección del FIAS también puede llamar');
   r = await llama('docs', { metodo: 'OPTIONS', origen: 'https://diegodr76-f.github.io' });
   ok(r.status === 204 && /authorization/.test(r.headers.get('Access-Control-Allow-Headers')), 'la consulta previa del navegador se contesta sin sesión');
   reenviado = null;

@@ -10,5 +10,8 @@
   "assets": { "directory": ".", "binding": "ASSETS", "run_worker_first": ["/api/*"] },
   // Una dirección pública por cada versión (preview) es otra puerta abierta: se apaga.
   "workers_dev": true,
+  // gestionfap.fias.org.ec llega por Cloudflare for SaaS: fapcontratos.org es el dominio puente (nadie lo
+  // ve) y con «*/*» todo lo que entra a esa zona, también el nombre del FIAS, lo atiende este Worker.
+  "routes": [{ "pattern": "*/*", "zone_name": "fapcontratos.org" }],
   "preview_urls": false
 }
