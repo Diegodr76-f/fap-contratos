@@ -1136,6 +1136,23 @@ function validarConPython(b64, nombre){
     ok(![...A.errs, ...B.errs, ...A2.errs, ...B2.errs, ...A3.errs, ...errs0].length, 'sin errores de JavaScript', [...A.errs, ...B.errs, ...A2.errs, ...B2.errs, ...A3.errs, ...errs0].join(' | '));
   }
 
+  {
+    seccion('28. Una fila repetida no repite los identificadores de Word');
+    const a = abrir();
+    for(let i = 0; i < 50 && !a.w.eval('plantillas.length'); i++) await espera(100);
+    // Una plantilla de verdad con dos tablas {#items}, guardada por Word con sus w14:paraId
+    const original = fs.readFileSync(path.join(RAIZ, 'generador', 'plantillas', '8_Orden_de_servicio.docx')).toString('base64');
+    a.w.eval(`listasForm = { items: ['Uno', 'Dos', 'Tres'].map(d => ({ desc: 'Producto ' + d, cantidad: '1' })) }`);
+    const p = { id: 'filas', tipo: 'docx', nombre: 'Filas', archivoB64: original };
+    const blob = a.w.generarBlobDocx(p, a.w.datosDocx(p, {}));
+    const b64 = await new Promise(r => { const fr = new a.w.FileReader(); fr.onload = () => r(String(fr.result).split(',')[1]); fr.readAsDataURL(blob); });
+    const x = xmlDe(b64), ids = x.match(/w14:paraId="[^"]*"/g) || [];
+    ok(/w14:paraId=/.test(xmlDe(original)) && ['Uno', 'Dos', 'Tres'].every(d => x.split('Producto ' + d).length === 3), 'cada fila sale una sola vez en cada una de las dos tablas');
+    ok(new Set(ids).size === ids.length, 'y ningún identificador de párrafo o fila se repite', ids.length - new Set(ids).size + ' repetidos');
+    const v = validarConPython(b64, 'filas');
+    if(!v.saltada) ok(v.ok, 'validar_docx.py dice que Word lo abre', v.salida.trim().split('\n').slice(-3).join(' | '));
+  }
+
   ok(!errores.length, 'ningún error de JavaScript en todo el recorrido', errores.join(' | '));
   console.log(`\n${pruebas - fallos}/${pruebas} comprobaciones bien.`);
   process.exit(fallos ? 1 : 0);
