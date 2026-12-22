@@ -1560,6 +1560,9 @@ async function generarActaWord(){
     .then(r=>{ if(!r.ok) throw new Error('fetch'); return r.arrayBuffer(); })
     .then(buf=>{
       const zip=new PizZip(buf);
+      // Fuera los ids de párrafo y fila: al repetir una fila salían copiados, y Word los exige únicos.
+      Object.keys(zip.files).filter(n=>/^word\/(document|header\d*|footer\d*)\.xml$/.test(n))
+        .forEach(n=>zip.file(n, zip.files[n].asText().replace(/\s[\w.-]+:(paraId|textId)="[^"]*"/g,'')));
       const doc=new DT(zip,{paragraphLoop:true, linebreaks:true, nullGetter:()=>''});
       doc.render(data);
       const out=doc.getZip().generate({type:'blob', mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'});

@@ -213,8 +213,25 @@ seccion('6. Una Comisión de más de cuatro: todos salen en el Word');
   ok(col.e2 !== '' && col.e3 === '' && col.e4 === '', 'el puntaje económico no sale bajo una columna sin miembro', JSON.stringify([col.e1, col.e2, col.e3, col.e4]));
 }
 
-seccion('7. Sin errores de JavaScript');
+seccion('7. El acta descargada no repite identificadores de Word');
+(async () => {
+  const PizZip = require('pizzip');
+  w.PizZip = PizZip; w.docxtemplater = require('docxtemplater');
+  let blob = null;
+  w.URL.createObjectURL = b => { blob = b; return 'blob:x'; }; w.URL.revokeObjectURL = () => {};
+  w.HTMLAnchorElement.prototype.click = () => {};
+  // La plantilla real, leída del disco en vez de pedida a la red.
+  w.fetch = url => Promise.resolve({ ok: true, arrayBuffer: async () => fs.readFileSync(path.join(path.dirname(__dirname), 'calificacion', url)) });
+  bienes([['Alfa', '1.000,00'], ['Beta', '900,00'], ['Gama', '950,00']]);
+  ev("S.elLaOrdenador='el ordenador'; S.fechaConvocatoria='1 de agosto de 2026'; S.presencialVirtual='virtual'; render(); generarActaWord()");
+  for(let i = 0; i < 100 && !blob; i++) await new Promise(r => setTimeout(r, 50));
+  const x = blob ? new PizZip(Buffer.from(await blob.arrayBuffer())).file('word/document.xml').asText() : '';
+  const ids = x.match(/w14:paraId="[^"]*"/g) || [];
+  ok(x.includes('Gama') && new Set(ids).size === ids.length, 'con tres oferentes, ningún id de párrafo o fila repetido', blob ? ids.length - new Set(ids).size + ' repetidos' : 'no salió el Word');
+
+seccion('8. Sin errores de JavaScript');
 ok(errores.length === 0, 'ningún error en todo el recorrido', errores.join(' | '));
 
 console.log(`\n${fallos ? '✗' : '✓'} ${pruebas - fallos}/${pruebas} comprobaciones bien.`);
 process.exit(fallos ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(1); });

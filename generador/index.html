@@ -1485,6 +1485,9 @@ function fillDoc(slot, data, outName){
   if(!b64){ toast('Falta cargar la plantilla: '+slot); ST.nav='plantillas'; render(); return false; }
   try{
     var zip=new PizZip(b64,{base64:true});
+    // Fuera los ids de párrafo y fila: al repetir una fila salían copiados, y Word los exige únicos.
+    Object.keys(zip.files).filter(function(n){ return /^word\/(document|header\d*|footer\d*)\.xml$/.test(n); })
+      .forEach(function(n){ zip.file(n, zip.files[n].asText().replace(/\s[\w.-]+:(paraId|textId)="[^"]*"/g,'')); });
     var DT=window.docxtemplater||window.Docxtemplater;
     var doc=new DT(zip,{paragraphLoop:true, linebreaks:true, nullGetter:function(){return '';}});
     doc.render(datosConParrafos(data));

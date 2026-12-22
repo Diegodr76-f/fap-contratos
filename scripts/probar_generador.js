@@ -1393,6 +1393,10 @@ seccion('35 · La nube: lo de cada AC se guarda en la tabla `magica` sin perder 
   const zv=await generar('3_Invitacion_comparacion.docx',{invitado:'Equipos del Norte S.A.'});
   const tv=parrafos(zv.file('word/document.xml').asText()).map(txt);
   ok(tv.length===ps3.length-3 && !tv.some(t=>/Detallar|condicionesEspecificas/.test(t)),'sin condiciones, ese párrafo no sale: ni la nota ni un hueco', tv.length+' / '+ps3.length);
+  // Una fila repetida no repite los ids de Word
+  wl.D().items=[1,2,3].map(i=>({desc:'Cosa '+i,unidad:'Unidad',cantidad:'1',punit:'10'})); wl.save();
+  const zFilas=await generar('8_Orden_de_servicio.docx'), xFilas=zFilas.file('word/document.xml').asText(), ids=xFilas.match(/w14:paraId="[^"]*"/g)||[];
+  ok(xFilas.indexOf('Cosa 3')>=0 && new Set(ids).size===ids.length,'una orden con tres ítems no repite ningún identificador de párrafo o fila', ids.length-new Set(ids).size+' repetidos');
   // Formato en las condiciones: negrita y viñetas llegan al Word, que sigue abriendo
   wl.D().condicionesEspecificas='Entrega **en sitio**\n- GPS con *cargador*\n- Manual en __español__'; wl.save();
   const zf=await generar('3_Invitacion_comparacion.docx',{invitado:'Equipos del Norte S.A.'});

@@ -857,7 +857,8 @@ Mágica lo usa todavía: va en el Word como `{plazoenletras} ({plazo}) {diaDias}
 aparecieron repetidos el 2 y el 3, justo las copias; esa es la causa probable, no confirmada.
 `generarBlobDocx()` quita esos ids (son opcionales) antes de rellenar, solo en documento, encabezados y
 pies: los de `comments.xml` enlazan las respuestas de los comentarios. Sección 28 de
-`probar_instrumentos.js`.
+`probar_instrumentos.js`. La Mágica (`fillDoc()`, sección 32 de `probar_generador.js`) y el
+Calificador (`generarActaWord()`, sección 7 de `probar_calificador.js`) hacen lo mismo.
 
 ## El CRM ya no existe como pantalla
 
