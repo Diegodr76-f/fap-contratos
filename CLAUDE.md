@@ -852,6 +852,13 @@ copiaba el `origen` de la variable; ahora lo copia si la variable no tiene uno. 
 Mágica lo usa todavía: va en el Word como `{plazoenletras} ({plazo}) {diaDias}`. Formato, en
 `formatos.md` de la skill.
 
+**Las filas repetidas salen sin los ids de Word.** docxtemplater repite una fila copiándola con su
+`w14:paraId`, que Word exige único. En diciembre de 2026 un contrato salió bien (3 productos) y en Word
+aparecieron repetidos el 2 y el 3, justo las copias; esa es la causa probable, no confirmada.
+`generarBlobDocx()` quita esos ids (son opcionales) antes de rellenar, solo en documento, encabezados y
+pies: los de `comments.xml` enlazan las respuestas de los comentarios. Sección 28 de
+`probar_instrumentos.js`.
+
 ## El CRM ya no existe como pantalla
 
 `crm/index.html` se quitó: el CLM lo sustituyó. La carpeta `crm/` queda por lo que contiene —los

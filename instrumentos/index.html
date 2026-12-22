@@ -6609,9 +6609,10 @@ function generarBlobDocx(p, datos){
   const zip = new PizZip(b64ABytes(archivoDocxDe(p)));
   // Acepta las revisiones (control de cambios) antes de rellenar: el texto viejo
   // tachado se descarta, así los {tags} no quedan partidos por las marcas.
+  // Y fuera los ids de párrafo y fila: al repetir una fila salían copiados, y Word los exige únicos.
   Object.keys(zip.files)
     .filter(n => /^word\/(document|header\d*|footer\d*)\.xml$/.test(n))
-    .forEach(n => { zip.file(n, aceptarRevisionesXml(zip.files[n].asText())); });
+    .forEach(n => { zip.file(n, sinIdsXml(aceptarRevisionesXml(zip.files[n].asText()))); });
   const doc = new window.docxtemplater(zip, {
     paragraphLoop: true, linebreaks: true,
     nullGetter(part){ return part.module ? '' : '__________'; }
