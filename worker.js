@@ -10,8 +10,8 @@
 const SB_URL = 'https://ydbjbrxfejcvtlhcslza.supabase.co';
 const SB_KEY = 'sb_publishable_V4aHNDinxcKd66h1DbjJjg_rZvjznGJ';   // la pública: está hecha para ir en páginas
 const DOMINIO = '@fias.org.ec';
-// además del propio sitio. fap.fias.org.ec llama a workers.dev hasta que API_FLUJO pase a ser suyo.
-const ORIGENES = ['https://diegodr76-f.github.io', 'https://fap.fias.org.ec'];
+// además del propio sitio. gestionfap.fias.org.ec llama a workers.dev hasta que API_FLUJO pase a ser suyo.
+const ORIGENES = ['https://diegodr76-f.github.io', 'https://gestionfap.fias.org.ec'];
 const MAX_BYTES = 100 * 1024 * 1024;   // el tope de Cloudflare (plan gratuito) para lo que se le envía
 
 // nombre en la ruta → secreto que guarda su dirección. `soloUO`: solo la Unidad Operativa.
