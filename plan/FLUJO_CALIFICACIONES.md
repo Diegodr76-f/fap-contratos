@@ -103,14 +103,6 @@ celdas quedan vacías.
 > **Expresión** del campo, `triggerBody()?['calidad']`, `triggerBody()?['plazo']`,
 > `triggerBody()?['atencion']` y `triggerBody()?['cumplimiento']`.
 
-**Que no se duplique.** En el desencadenador, **Configuración → Control de concurrencia:
-activado, grado 1**. Y antes del paso 2, **Enumerar las filas de una tabla** (tabla
-**Calificaciones**) con la consulta de filtro `'Id calificación' eq '@{triggerBody()?['idCalificacion']}'`,
-y una **Condición**: `length(body('Enumerar_las_filas_presentes_en_una_tabla')?['value'])` es mayor que 0.
-Rama True: **Respuesta 200** y **Terminar**. Rama False: vacía, y el flujo sigue. Así un reintento
-no agrega otra fila ni manda otro correo. (El nombre dentro de `body(...)` es el de tu acción,
-con guiones bajos.)
-
 **Paso 2 · Agregar una fila a una tabla** (Excel Online (Business)). Ubicación y archivo: los
 del Excel maestro; tabla: **Calificaciones**. Cada columna con su campo:
 
