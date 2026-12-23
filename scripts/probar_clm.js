@@ -1042,6 +1042,10 @@ seccion('24 · Califica la AC, confirma, y la calificación llega sola al Regist
   ok(!w.alertList().some(a=>/sin enviar/.test(a.t)),'y la alerta se apaga');
   await w.reintentarEnvios();
   ok(posts.length===2,'lo ya enviado no se vuelve a mandar');
+  w.eval("ov(CONTRACTS[2]).envio.estado='pendiente'");
+  await Promise.all([w.enviarCalificacion(w.eval('CONTRACTS[2]')),w.enviarCalificacion(w.eval('CONTRACTS[2]'))]);
+  ok(posts.length===3,'dos envíos a la vez (reintento y «Enviar ahora») mandan una sola vez');
+  posts.pop();
   // El esquema de la guía es el que se pega en Power Automate, y Power Automate solo
   // genera contenido dinámico para tipos simples: con ["number","null"] los campos
   // calidad, plazo, atención y cumplimiento NO aparecían en «Agregar una fila».
