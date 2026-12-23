@@ -792,7 +792,9 @@ plantilla parecería cambiada al volver. Nada se pierde: si las dos computadoras
 plantilla, la de aquí se queda y la de la nube entra como «(copia de la nube)»; en las listas se
 juntan las dos. Una instalación nueva toma la biblioteca de la base sin preguntar
 (`bibliotecaDeFabrica()`); una con trabajo propio pregunta, y si elige la nube baja antes una copia de
-lo suyo. El lote y los borradores del formulario se quedan en el navegador. El estado va en
+lo suyo. **Nada se sube hasta haber leído la base** (`NUBE.leida`): un navegador nuevo —el cambio de dominio
+a `gestionfap.fias.org.ec`— subió su biblioteca de fábrica encima de la buena mientras la bajaba. El lote y los
+borradores del formulario se quedan en el navegador. El estado va en
 `#chip-nube`. Sección 27 de `probar_instrumentos.js`.
 
 Sin el secreto queda el camino a mano: «Traer datos del Excel maestro» lee el `.xlsx` ahí mismo (`leerXlsx()`, con el PizZip que ya

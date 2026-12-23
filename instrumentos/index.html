@@ -9038,7 +9038,7 @@ document.addEventListener('selectionchange', () => {
    cambiaron, porque los Word pesan. El lote y los borradores del formulario se quedan aquí:
    son trabajo a medias de este navegador. */
 const NUBE_LS = 'fap_gen_nube';   // {correo, hash:{clave: huella de lo último que la base confirmó}}
-const NUBE = { db:null, correo:'', estado:'', hash:{}, t:null, ocupado:false, otra:false };
+const NUBE = { db:null, correo:'', estado:'', hash:{}, t:null, ocupado:false, otra:false, leida:false };
 function huellaDe(s){ let h = 5381; for(let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return s.length + ':' + (h >>> 0); }
 // La base (jsonb) devuelve las claves en otro orden: la huella se toma con las claves ordenadas,
 // o la misma plantilla parecería cambiada al volver y saldría una «copia de la nube» de más.
@@ -9081,6 +9081,9 @@ function nubeProgramar(){
 /* Sube lo que cambió desde lo último que la base confirmó, y borra las plantillas que se quitaron. */
 async function nubeEmpujar(){
   if(!NUBE.db || !NUBE.correo || NUBE.estado === 'local') return;
+  // Sin haber leído antes la base no se sube nada: un navegador nuevo, a media bajada, subía su
+  // biblioteca de fábrica encima de la buena (diciembre de 2026: se perdieron carpetas y cláusulas).
+  if(!NUBE.leida){ if(NUBE.estado === 'error') return nubeIniciar(); return; }
   if(NUBE.ocupado){ NUBE.otra = true; return; }
   NUBE.ocupado = true;
   try{
@@ -9188,6 +9191,7 @@ async function nubeSincronizar(){
     const filas = await nubeBajar([...remotas.keys()]);
     plantillas = [];
     filas.forEach(x => { nubeAplicar(x.clave, x.datos); NUBE.hash[x.clave] = x.huella; });
+    NUBE.leida = true;
     finalizarImportacion();
     nubeGuardaHash();
     nubeEstado('ok');
@@ -9219,6 +9223,7 @@ async function nubeSincronizar(){
     });
     cambio = true;
   }
+  NUBE.leida = true;
   if(cambio) finalizarImportacion();
   nubeGuardaHash();
   await nubeEmpujar();

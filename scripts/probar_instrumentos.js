@@ -1038,7 +1038,7 @@ function validarConPython(b64, nombre){
     seccion('27. La biblioteca en la base: se guarda, se abre en otra computadora y no se pierde nada');
     // Una base de mentira con lo justo de supabase-js. Como jsonb, devuelve las claves en otro orden.
     const revolver = v => Array.isArray(v) ? v.map(revolver) : v && typeof v === 'object' ? Object.keys(v).reverse().reduce((o, k) => (o[k] = revolver(v[k]), o), {}) : v;
-    const filas = new Map(), llamadas = [];
+    const filas = new Map(), llamadas = []; let demora = 0;
     const cliente = correo => ({
       auth: { getSession: async () => ({ data:{ session: { user:{ email: correo } } } }), signInWithOAuth: async () => ({ error:null }) },
       from: t => ({ _t: t, _op: 'select', _in: null,
@@ -1049,10 +1049,10 @@ function validarConPython(b64, nombre){
           let r = { data: [], error: null };
           if(this._t === 'instrumentos' && this._op === 'delete'){ this._in.forEach(k => filas.delete(k)); llamadas.push('delete ' + this._in.join()); }
           else if(this._t === 'instrumentos') r.data = JSON.parse(JSON.stringify([...filas.values()].filter(f => !this._in || this._in.includes(f.clave))));
-          return Promise.resolve(r).then(ok, mal);
+          return espera(this._t === 'instrumentos' ? demora : 0).then(() => r).then(ok, mal);
         } }) });
     const { JSDOM, VirtualConsole } = require('jsdom');
-    async function abrirEn(ls){
+    async function abrirEn(ls, alAbrir){
       const errs = []; const vc = new VirtualConsole(); vc.on('jsdomError', e => errs.push(e.message));
       const dom = new JSDOM(HTML, { url: 'http://localhost/instrumentos/index.html', runScripts: 'dangerously', pretendToBeVisual: true, virtualConsole: vc,
         beforeParse(w){
@@ -1061,8 +1061,8 @@ function validarConPython(b64, nombre){
           w.addEventListener('error', e => errs.push(e.message));
           w.supabase = { createClient: () => cliente('legal@fias.org.ec') };
         } });
-      const w = dom.window;
-      for(let i = 0; i < 80 && !['ok', 'local', 'error'].includes(w.eval('NUBE.estado')); i++) await espera(50);
+      const w = dom.window; if(alAbrir) alAbrir(w);
+      for(let i = 0; i < 400 && !['ok', 'local', 'error'].includes(w.eval('NUBE.estado')); i++) await espera(50);
       return { w, E: x => w.eval(x), errs };
     }
     const guardado = w => { const o = {}; for(let i = 0; i < w.localStorage.length; i++){ const k = w.localStorage.key(i); o[k] = w.localStorage.getItem(k); } return o; };
@@ -1089,6 +1089,14 @@ function validarConPython(b64, nombre){
     ok(B.E(`plantillas.every(p => p.id && !p.nombre.includes('copia de la nube'))`), 'sin duplicar nada');
     B.w.eval(`contrapartes.push({ nombre:'Proveedor de B', identificacion:'', representante:'', email:'', direccion:'' }); plantillas[1].nombre = 'Cambiada en B'; guardar()`);
     await listo(B.w);
+
+    // Un navegador nuevo que guarda algo mientras baja la biblioteca no sube la de fábrica encima.
+    filas.get('carpetas').datos.push({ id:'cPropia', nombre:'Propuesta 2027', padreId:null }); filas.get('carpetas').huella = 'propia';
+    demora = 1000; llamadas.length = 0;
+    const N = await abrirEn(null, w => { const t = setInterval(() => { if(w.eval('NUBE.estado') === 'sync'){ clearInterval(t); w.eval('guardar()'); } }, 10); });
+    demora = 0; await listo(N.w);
+    ok(!llamadas.some(l => l.startsWith('delete')) && filas.get('carpetas').datos.some(c => c.id === 'cPropia') && N.E(`carpetas.some(c => c.id === 'cPropia')`),
+      'un navegador nuevo no pisa la nube mientras la está bajando', llamadas.join());
 
     // A vuelve a abrir: trae lo de B.
     const A2 = await abrirEn(lsA);
