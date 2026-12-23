@@ -963,7 +963,8 @@ cada mañana a la tabla `bienes` de Supabase (`scripts/copiar_bienes.py`, secret
 cada fila con sus encabezados tal cual, que la página lee con `bienDesdeFilaFlow()` igual que el
 `.xlsx` abierto a mano. Lo único que calcula el robot es la sigla del área, porque es lo que la base
 usa para decidir quién ve la fila; las abreviaturas viejas las lee de `SIGLA_ALIAS` de la página y
-`probar_bienes.js` compara las dos reglas. El RUC del proveedor no se copia. Un bien que desaparece
+`probar_bienes.js` compara las dos reglas. El RUC del proveedor no se copia. De la factura, el acta y la foto se copia el
+enlace de la celda (`enlace()`): Excel guarda los de OneDrive a medias («../../:b:/g/personal/…») y hay que rehacerlos. Un bien que desaparece
 del Excel se borra de la copia solo si la lectura trajo al menos 100.
 
 Quién ve qué lo deciden las reglas de `supabase/09_bienes.sql`, **como en el CLM**: la UO todo, y cada
@@ -979,9 +980,14 @@ no dejar un «revisado» que no llegó al Excel; el flujo no repite una fila con
 Office Script `bienes/acomodar_en_su_area.ts` (lo corre el flujo) lleva la fila al bloque de su área y
 renumera la columna A; su regla de sigla es copia de la página (sección 11). Lo registrado que la copia
 aún no trae se ve ya en la lista con su estado (`recienRegistrados()`), y deja de sumarse cuando llega. El
-código propuesto cuenta también lo registrado y aún no copiado. Desde La Mágica, el acta de entrega
+código propuesto cuenta también lo registrado y aún no copiado. **Un código no se
+repite**: lo impide la base (`bienes_nuevos_codigo`, `codigo_libre()`), y al guardar la página pide antes los
+usados del área (`codigos_ocupados()`), porque una AC no ve lo que registró otra persona. **Lo que la UO devuelve
+lo corrige quien lo registró** (`corregirRegistro()`): es la misma fila, conserva su código mientras no cambien
+área ni tipo, y vuelve a pendiente. El valor pasa por `valorTecleado()`, no por `Number()`: «1.265» es mil. Desde La Mágica, el acta de entrega
 de un bien ofrece «Registrar en Bienes» (`registrarEnBienes()`): deja `localStorage
-['fap_bienes_precarga']` con una unidad por cosa comprada y su valor con IVA. Pruebas:
+['fap_bienes_precarga']` con una unidad por cosa comprada y su valor con IVA. Cada registro guarda de qué
+unidad salió (`_magica`), y al volver se sigue con la que falta (`unidadLibre()`). Pruebas:
 `node scripts/probar_bienes.js` y la sección 37 de `probar_generador.js`.
 
 **Se ve y se usa como el CLM** (diciembre de 2026): misma letra (`instrumentos/fuentes/`), mismos colores

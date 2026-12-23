@@ -320,5 +320,62 @@ import copiar_bienes as c; a=c.alias_de_la_pagina(); print(json.dumps([c.sigla_d
   ctx.main({ getWorksheets: () => [hojaFalsa('Activos ', cel)] }, 'Activos', '02-FAP-002-EC', 'FAP', '');
   ok(cel.length === 9 && cel[8][0] === 6 && cel[8][1] === 'FAP UO', 'si su área es la última, se queda al final y toma su nombre');
 
+  console.log('\n12. El valor, el código y las correcciones');
+  w = await abrir('ana@fias.org.ec');
+  const vt = w.eval('valorTecleado');
+  const casosV = [['1.265,60', 1265.6], ['1265,60', 1265.6], ['1265.60', 1265.6], ['1.265', 1265], ['1,265.60', 1265.6], ['1.265.300', 1265300], ['0,5', 0.5], ['0.125', 0.13],
+    ['$ 640', 640], ['228.85', 228.85], ['12,5', 12.5], ['', 0], ['abc', 0], ['-5', 0], ['.', 0], ['1.2x', 0]];
+  ok(casosV.every(c => vt(c[0]) === c[1]), 'el valor se entiende con coma, con punto y con miles', casosV.map(c => [c[0], vt(c[0])]).filter((c, i) => c[1] !== casosV[i][1]));
+  w.eval('S').form.sigla = 'PNS';
+  await registrar(w, { valor: '1.265' });
+  ok(w._bd.bienes_nuevos[0].datos.valor === 1265 && w._bd.bienes_nuevos[0].datos._hoja === 'Activos', '«1.265» se guarda como 1265, activo fijo');
+
+  // La AC tiene la página abierta y la UO registra en su área: no lo ve, pero no repite el código.
+  const bdC = nuevaBd(), ana = await abrir('ana@fias.org.ec', { bd: bdC }), uo = await abrir('uo@fias.org.ec', { bd: bdC });
+  uo.eval('S').form.sigla = 'PNS'; await registrar(uo);
+  ana.eval('S').form.sigla = 'PNS'; await registrar(ana);
+  ok(bdC.bienes_nuevos.map(r => r.datos.codigo).join() === '02-PNS-003-MA,02-PNS-004-MA' && /ya lo había usado otra persona/.test(texto(ana)), 'dos personas en la misma área: códigos distintos, y se dice', bdC.bienes_nuevos.map(r => r.datos.codigo));
+  await registrar(ana, { codigoManual: '02-PNS-003-MA' });
+  ok(bdC.bienes_nuevos.length === 2 && /ya existe/.test(ana.eval('S').errores.codigo) && ana.eval('S').form.descripcion === 'MOTOSIERRA', 'un código escrito a mano que ya usó otra persona no se guarda, y lo escrito sigue ahí');
+
+  // La AC corrige lo que le devolvieron.
+  const bdD = nuevaBd(); w = await abrir('ana@fias.org.ec', { bd: bdD });
+  w.eval('S').form.sigla = 'REEA';
+  await registrar(w, { tipoContable: 'OTRO', tipoContableOtro: 'Herramienta menor', donante: 'OTRO', donanteOtro: 'GEF', garantia: 'SI', inicioGarantia: '2026-11-20', finGarantia: '2027-11-20' });
+  const codD = bdD.bienes_nuevos[0].datos.codigo, datosD = Object.assign({}, bdD.bienes_nuevos[0].datos);
+  Object.assign(bdD.bienes_nuevos[0], { estado: 'corregir', nota: 'Falta la serie', revisado_por: 'uo@fias.org.ec' });
+  w = await abrir('ana@fias.org.ec', { bd: bdD }); await ir(w, 'enviados');
+  w.document.querySelector('[data-corrige="0"]').click();
+  ok(/Estás corrigiendo/.test(texto(w)) && /Falta la serie/.test(texto(w)) && w.document.querySelector('#f-tipoContableOtro').value === 'HERRAMIENTA MENOR' && w.document.querySelector('#f-donanteOtro').value === 'GEF',
+    'el formulario vuelve lleno, con lo que se pidió corregir');
+  const serie = w.document.querySelector('#f-serie'); serie.value = 'ABC-1'; serie.dispatchEvent(new w.Event('input'));
+  w.document.querySelector('#btn-enviar').click(); await pausa(30);
+  const corrD = bdD.bienes_nuevos[0], cambios = Object.keys(datosD).filter(k => JSON.stringify(datosD[k]) !== JSON.stringify(corrD.datos[k]) && !/^_(id|enviado)$/.test(k));
+  ok(bdD.bienes_nuevos.length === 1 && corrD.estado === 'pendiente' && corrD.datos.codigo === codD && cambios.join() === 'serie', 'al guardar es el mismo registro, con su código, otra vez por revisar, y solo cambió la serie', { cambios, corrD });
+  ok(w.eval('S').vista === 'enviados' && !w.document.querySelector('[data-corrige]') && w._flujo.length === 1, 'vuelve a «Lo que registré», y la administradora recibe el aviso');
+  w = await abrir('uo@fias.org.ec', { bd: bdD }); await ir(w, 'revision');
+  ok(/Ya corregido. Pediste: Falta la serie/.test(texto(w)), 'en Revisión se ve qué se había pedido');
+
+  // La Mágica: cerrar a la mitad y volver.
+  const bdM = nuevaBd(), pre3 = { fap_bienes_precarga: JSON.stringify(Object.assign({}, pre, { id: 'e1', unidades: [1, 2, 3].map(k => ({ descripcion: 'GPS ' + k, valor: 300 })) })) };
+  w = await abrir('ana@fias.org.ec', { bd: bdM, ls: pre3 }); await registrar(w, { descripcion: 'GPS 1' });
+  w = await abrir('ana@fias.org.ec', { bd: bdM, ls: pre3 });
+  ok(w.eval('S').form.descripcion === 'GPS 2' && /Unidad\s*2 de 3/.test(texto(w)), 'al volver, La Mágica sigue en la unidad que falta', w.eval('S').form.descripcion);
+  await registrar(w, { descripcion: 'GPS 2' }); await registrar(w, { descripcion: 'GPS 3' });
+  w = await abrir('ana@fias.org.ec', { bd: bdM, ls: pre3 });
+  ok(!w.eval('S').precarga && /Ya están registradas todas/.test(texto(w)) && bdM.bienes_nuevos.length === 3, 'y si ya están todas, lo dice y no las repite');
+
+  // Los enlaces de la factura, el acta y la foto.
+  const casosE = [['../../../../../../:b:/g/personal/x_fias_org_ec/ABC?e=1', '02-PNS-001.pdf'], ['https://usc-excel.officeapps.live.com/:i:/r/personal/x/F.jpg?e=2', 'Ver'],
+    ['file:///C:\\Users\\c\\:b:\\g\\personal\\x\\DEF?e=3', 'Ver'], ['https://drive.google.com/x', 'Ver'], ['../1. FACTURAS/a.pdf', 'a.pdf'], ['../../:b:/g/personal/x/Z', 'https://fiasec-my.sharepoint.com/ya'], [null, 'Verificar']];
+  const enl = JSON.parse(execFileSync('python3', ['-c', `import sys,json; sys.path.insert(0,${JSON.stringify(path.join(RAIZ, 'scripts'))})
+import copiar_bienes as c; from types import SimpleNamespace as N
+print(json.dumps([c.enlace(N(value=t,hyperlink=N(target=d) if d else None)) for d,t in json.loads(sys.argv[1])]))`, JSON.stringify(casosE)]).toString());
+  ok(JSON.stringify(enl) === JSON.stringify(['https://fiasec-my.sharepoint.com/:b:/g/personal/x_fias_org_ec/ABC?e=1', 'https://fiasec-my.sharepoint.com/:i:/r/personal/x/F.jpg?e=2',
+    'https://fiasec-my.sharepoint.com/:b:/g/personal/x/DEF?e=3', 'https://drive.google.com/x', null, null, null]), 'el robot rehace el enlace de OneDrive que Excel guardó a medias', enl);
+  const bdE = nuevaBd(); bdE.bienes[0].datos['ACTA ENTREGA \n(link de share point)'] = 'Verificar'; bdE.bienes[0].datos['FACTURA DIGITAL'] = 'https://fiasec-my.sharepoint.com/a';
+  w = await abrir('ana@fias.org.ec', { bd: bdE }); w.eval('abrirFicha')('02-PNS-001-EC');
+  ok([...w.document.querySelectorAll('.dl a')].map(x => x.href).join() === 'https://fiasec-my.sharepoint.com/a' && /Verificar \(sin enlace\)/.test(texto(w)), 'un texto sin enlace se muestra como texto, no como un enlace roto');
+
   console.log(`\n${n - fallos}/${n} comprobaciones bien.`); process.exit(fallos ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });
