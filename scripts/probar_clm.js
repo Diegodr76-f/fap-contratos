@@ -1771,6 +1771,22 @@ const vista=w=>(w.document.querySelector('#app')||w.document.body).textContent.r
   ok(wf.saveCLM()===false&&wf._bd.llamadas.length===antes,'si no se pudo leer lo propio de la base, no se guarda nada');
 }
 
+// ---------------------------------------------------------------- 35
+seccion('35 · Una herramienta que tarda en llegar no se da por caída');
+{
+  const w=await listo(nuevoDom(contratos(),{rol:'ac',user:'Ana Pérez'}));
+  const probar=url=>{   // el marco vacío y «complete» que hay antes del primer byte, o un 404 sin cuerpo
+    const cola=[]; const st=w.setTimeout; w.setTimeout=f=>{cola.push(f);return 0;};
+    Object.defineProperty(w.HTMLIFrameElement.prototype,'contentDocument',{configurable:true,get:()=>({URL:url,readyState:'complete',body:{children:[]}})});
+    w.vFrame('../generador/index.html','x');
+    for(let i=0;i<10&&cola.length;i++)cola.shift()();
+    w.setTimeout=st;
+    return !!w.document.getElementById('toolframe');
+  };
+  ok(probar('about:blank'),'con señal lenta La Mágica se sigue esperando, no sale «no disponible»');
+  ok(!probar('https://x.test/generador/'),'si de verdad no está, sí se avisa');
+}
+
 console.log('\n'+(fallos?`✗ ${fallos} de ${pruebas} comprobaciones fallaron`:`✓ ${pruebas} comprobaciones, todo bien`));
 process.exit(fallos?1:0);
 
