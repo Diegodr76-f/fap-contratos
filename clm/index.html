@@ -2226,7 +2226,7 @@ function vDetalle(){
           ${cal?`<div class="note" style="margin-top:12px">Calificación: <b>${puntos(cal.score)}/100</b> · ${esc(cal.sem)}${cal.fuente==="registro"?" · en el Registro":""}${cal.fuente==="local"?(anteriorSinConfirmar(c)
   ?`<div style="margin-top:8px">Hecha${ov(c).fechaCalif?" el "+fdate(ov(c).fechaCalif):""} en este navegador y <b>nunca confirmada ni enviada</b>: las demás computadoras no la ven.${puedeCalificar(c)?` <button class="linkbtn" id="a-ant">Revisar y confirmar</button>`:""}</div>`
   :sinEnviar(c)
-  ?`<div style="margin-top:8px">Todavía no se envió al Registro ${FLOW_CALIF_URL?"(¿sin señal?). Se reintenta sola al abrir el CLM.":"(falta configurar el envío automático)."}${FLOW_CALIF_URL?` <button class="linkbtn" id="a-reenv">Enviar ahora</button>`:""}</div>`
+  ?ENVIANDO[c.nro]?`<div style="margin-top:8px">Enviándose al Registro…</div>`:`<div style="margin-top:8px">Todavía no se envió al Registro ${FLOW_CALIF_URL?"(¿sin señal?). Se reintenta sola al abrir el CLM.":"(falta configurar el envío automático)."}${FLOW_CALIF_URL?` <button class="linkbtn" id="a-reenv">Enviar ahora</button>`:""}</div>`
   :(ov(c).envio&&ov(c).envio.estado==="enviada")?`<div style="margin-top:8px">Enviada al Registro el ${fdate(ov(c).envio.en)}: desde la mañana siguiente la ven todas las computadoras.</div>`:""):""}</div>`:done?`<div class="note" style="margin-top:12px">Contrato ${c.cerrado?"cerrado según el Excel maestro":"terminado"}. ${pideCalificacion(c)?"Queda pendiente la <b>calificación del proveedor</b>.":`Terminó antes del ${fdate(CALIFICA_DESDE)}: su calificación no se exige, aunque puedes registrarla.`}${(o.terminado&&!c.cerrado)?`<div style="margin-top:8px"><button class="linkbtn" id="a-reabrir">¿Lo terminaste por error? Reabrir el contrato</button></div>`:""}</div>`:`<div class="note" style="margin-top:12px">Las modificaciones <b>no alteran el objeto</b> del contrato. Límite acumulado de aumentos: <b>50%</b> del monto original.</div>`}
         </div>
       </div>
@@ -2709,16 +2709,23 @@ function payloadCalif(c){
 }
 // true si quedó en el Registro. El id viaja siempre igual: si el flujo recibe dos
 // veces la misma calificación (un reintento después de un corte), es la misma fila.
-async function enviarCalificacion(c){
+// Mientras un envío está en curso nadie lanza otro (el reintento solo o «Enviar ahora»
+// mandaban la misma dos veces, con dos correos): quien llega después espera el mismo.
+const ENVIANDO={};
+function enviarCalificacion(c){
+  return ENVIANDO[c.nro]||(ENVIANDO[c.nro]=enviarCalif(c).finally(()=>{delete ENVIANDO[c.nro];}));
+}
+async function enviarCalif(c){
   const o=CLM.overlay[c.nro];
   if(!o||!o.evaluado||!o.envio)return false;   // nada sale sin haber pasado por «Confirmar»
   if(o.envio.estado==="enviada")return true;
   if(!FLOW_CALIF_URL)return false;
   const p=payloadCalif(c);saveCLM();
   try{
-    // Con señal muerta un fetch puede quedarse colgado minutos: a los 30 s se da por
-    // fallido, queda «pendiente» y se reintenta solo (mismo id, misma fila).
-    await postFlujo(FLOW_CALIF_URL,JSON.stringify(p),{signal:window.AbortSignal&&AbortSignal.timeout?AbortSignal.timeout(30000):undefined});
+    // El flujo escribe en Excel y puede pasar de 30 s: cortar antes lo daba por fallido
+    // aunque sí terminaba, y el reintento lo duplicaba. Power Automate responde o falla
+    // a los 120 s; recién después se deja de esperar.
+    await postFlujo(FLOW_CALIF_URL,JSON.stringify(p),{signal:window.AbortSignal&&AbortSignal.timeout?AbortSignal.timeout(130000):undefined});
     o.envio.estado="enviada";o.envio.en=todayISO();o.envio.enISO=new Date().toISOString();delete o.envio.error;saveCLM();
     logAdd("📨",`Calificación enviada al Registro: ${puntos(p.puntaje)}/100`,c.nro);
     return true;
@@ -2906,13 +2913,14 @@ function modalCalificar(c){
       O.envio={estado:"pendiente",id:c.nro+"|"+new Date().toISOString()};
       saveCLM();
       logAdd("⭐",`Proveedor calificado: ${puntos(o._score)}/100 · ${t.sem}`,c.nro);
-      const enviada=await enviarCalificacion(c);
-      o._sucio=false;
+      const envio=enviarCalificacion(c);
+      const pinta=enviada=>{   // enviada: null mientras se envía
       o.querySelector(".modal").innerHTML=`
         <h2>${enviada?"✅ Calificación confirmada y enviada":"✅ Calificación confirmada"}</h2>
         <p class="sub">${esc(c.proveedor||"—")} · ${puntos(o._score)}/100 · ${esc(t.sem)}</p>
-        <div class="steps"><h3>${enviada?"Listo":"Falta enviarla"}</h3><ol>
-          ${enviada?`<li>Quedó en el <b>Registro de Calificaciones</b> y te llegará un correo de confirmación.</li>
+        <div class="steps" role="status"><h3>${enviada===null?"Enviando…":enviada?"Listo":"Falta enviarla"}</h3><ol>
+          ${enviada===null?`<li>Puede tardar uno o dos minutos. Puedes seguir trabajando, sin cerrar el CLM.</li>
+          <li>No hace falta volver a enviarla.</li>`:enviada?`<li>Quedó en el <b>Registro de Calificaciones</b> y te llegará un correo de confirmación.</li>
           <li>Desde mañana la ven todas las computadoras y su alerta se apaga.</li>`
           :`<li>Quedó guardada en este navegador, pero ${FLOW_CALIF_URL?"no se pudo enviar (¿sin señal?)":"el envío automático todavía no está configurado"}.</li>
           <li>${FLOW_CALIF_URL?"Se reintenta sola cada vez que abras el CLM; también puedes pulsar «Enviar ahora» en el contrato.":"Se enviará sola en cuanto la Unidad Operativa lo configure."}</li>`}
@@ -2920,7 +2928,13 @@ function modalCalificar(c){
         </ol></div>
         <div class="modal-foot"><button class="btn" id="okpasos">Entendido</button></div>`;
       $("#okpasos",o).onclick=()=>{closeModal(o);render();};
-      toast(enviada?"Calificación enviada al Registro":"Calificación guardada; falta enviarla");
+      };
+      o._sucio=false;pinta(null);
+      envio.then(ok=>{
+        if(o.isConnected)pinta(ok);
+        else if(ST.view==="detalle"&&!document.querySelector(".overlay"))render();
+        toast(ok?"Calificación enviada al Registro":"Calificación guardada; falta enviarla");
+      });
       return true;
     });
   };
