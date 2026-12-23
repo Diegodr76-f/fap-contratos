@@ -50,7 +50,7 @@
 // Ítem, adenda, valor total y estado no se mandan: los calculan las fórmulas de la tabla.
 // Por Cloudflare (worker.js), con la sesión de Microsoft del CLM: mismo sitio, misma sesión.
 // Solo la Unidad Operativa puede usarlo; eso lo comprueba Cloudflare, no esta página.
-const FLOW_REGISTRO_URL='https://fap-contratos.drodriguez-97d.workers.dev/api/flujo/registro';
+const FLOW_REGISTRO_URL='https://gestionfap.fias.org.ec/api/flujo/registro';
 async function token(){
   if(!window.supabase)await new Promise((ok,mal)=>{const s=document.createElement('script');s.src='../clm/vendor/supabase.js';s.onload=ok;s.onerror=mal;document.head.append(s);});
   const db=window.supabase.createClient('https://ydbjbrxfejcvtlhcslza.supabase.co','sb_publishable_V4aHNDinxcKd66h1DbjJjg_rZvjznGJ',{auth:{persistSession:true,detectSessionInUrl:false}});

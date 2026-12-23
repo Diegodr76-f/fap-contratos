@@ -2772,7 +2772,7 @@ function registrarEnBienes(){
 // envío igual pero sin subirlo (útil para probar).
 // Los flujos de Power Automate no se llaman directo: su dirección lleva la firma (sig=…) y
 // vive como secreto en Cloudflare (worker.js). Se llega con la sesión de Microsoft (la de NUBE).
-var API_FLUJO = 'https://fap-contratos.drodriguez-97d.workers.dev/api/flujo/';
+var API_FLUJO = 'https://gestionfap.fias.org.ec/api/flujo/';
 var FLOW_DOCS_URL = API_FLUJO + 'docs';
 // Cloudflare acepta hasta 100 MB por envío, y los archivos viajan en base64 (un tercio más).
 var MAX_ENVIO = 70 * 1024 * 1024;
