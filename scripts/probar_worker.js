@@ -32,8 +32,12 @@ const SECRETO = 'https://flujo.ejemplo.test/invoke?sig=SECRETISIMO';
   ok(r.status === 202 && r.headers.get('Access-Control-Allow-Origin') === 'https://diegodr76-f.github.io', 'la página de GitHub también puede llamar');
   r = await llama('docs', { token: 'tAna', origen: 'https://malo.example' });
   ok(r.status === 403, 'otro origen no', r.status);
-  r = await llama('docs', { token: 'tAna', origen: 'https://gestionfap.fias.org.ec' });
-  ok(r.status === 202 && r.headers.get('Access-Control-Allow-Origin') === 'https://gestionfap.fias.org.ec', 'la dirección del FIAS también puede llamar');
+  r = await llama('docs', { token: 'tAna', origen: 'https://fap-contratos.drodriguez-97d.workers.dev' });
+  ok(r.status === 202 && r.headers.get('Access-Control-Allow-Origin') === 'https://fap-contratos.drodriguez-97d.workers.dev', 'una página abierta con el enlace viejo (workers.dev) también puede llamar');
+  // Las páginas llaman a los flujos por la dirección del FIAS, no por la de workers.dev.
+  const paginas = ['clm', 'generador', 'registro', 'bienes'].map(d => [d, fs.readFileSync(path.join(__dirname, '..', d, 'index.html'), 'utf8')]);
+  ok(paginas.every(([, h]) => h.includes('https://gestionfap.fias.org.ec/api/flujo/') && !h.includes('workers.dev/api/flujo')),
+     'el CLM, La Mágica, el registro y Bienes llaman a gestionfap.fias.org.ec', paginas.filter(([, h]) => !h.includes('https://gestionfap.fias.org.ec/api/flujo/')).map(([d]) => d));
   r = await llama('docs', { metodo: 'OPTIONS', origen: 'https://diegodr76-f.github.io' });
   ok(r.status === 204 && /authorization/.test(r.headers.get('Access-Control-Allow-Headers')), 'la consulta previa del navegador se contesta sin sesión');
   reenviado = null;
