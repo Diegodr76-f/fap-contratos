@@ -271,6 +271,32 @@ begin
   begin update public.bienes_nuevos set datos = '{"cambiado":true}' where correo = 'ana.prueba@ejemplo.invalid'; falla := false;
   exception when raise_exception then falla := true; end;
   perform pg_temp.esperar('ni la UO cambia lo que la AC registró', falla);
+
+  -- La AC corrige lo devuelto, y un código no se repite.
+  perform pg_temp.como('ana.prueba@ejemplo.invalid', 'authenticated');
+  begin update public.bienes_nuevos set estado = 'revisado' where estado = 'corregir'; falla := false;
+  exception when insufficient_privilege then falla := true; end;
+  perform pg_temp.esperar('lo devuelto, Ana no lo da por revisado', falla);
+  begin update public.bienes_nuevos set estado = 'pendiente', sigla = 'CCC' where estado = 'corregir'; falla := false;
+  exception when insufficient_privilege then falla := true; end;
+  perform pg_temp.esperar('ni lo pasa al área de Rosa', falla);
+  update public.bienes_nuevos set estado = 'pendiente', nota = 'otra', datos = '{"codigo":"02-BBB-002-EC"}' where estado = 'corregir';
+  select count(*) into n from public.bienes_nuevos where estado = 'pendiente' and nota = 'Falta la serie' and revisado_por is null and datos->>'codigo' = '02-BBB-002-EC';
+  perform pg_temp.esperar('Ana corrige lo devuelto: vuelve a pendiente y conserva la nota', n = 1);
+  update public.bienes_nuevos set datos = '{}' where estado = 'pendiente';
+  get diagnostics n = row_count;
+  perform pg_temp.esperar('y ya enviado no lo cambia más', n = 0);
+  begin insert into public.bienes_nuevos (correo, sigla, datos) values ('ana.prueba@ejemplo.invalid', 'BBB', '{"codigo":"02 bbb-001-EC"}'); falla := false;
+  exception when unique_violation then falla := true; end;
+  perform pg_temp.esperar('no se registra un código que ya está en la matriz', falla);
+  begin insert into public.bienes_nuevos (correo, sigla, datos) values ('ana.prueba@ejemplo.invalid', 'BBB', '{"codigo":"02-BBB-002-EC"}'); falla := false;
+  exception when unique_violation then falla := true; end;
+  perform pg_temp.esperar('ni uno que ya registró alguien', falla);
+  select count(*) into n from public.codigos_ocupados('BBB');
+  perform pg_temp.esperar('Ana ve los códigos usados de su área', n = 2);
+  select count(*) into n from public.codigos_ocupados('CCC');
+  perform pg_temp.esperar('y no los del área de Rosa', n = 0);
+  perform pg_temp.como('uo.prueba@ejemplo.invalid', 'authenticated');
   insert into public.ac_areas (correo, sigla) values ('rosa.prueba@ejemplo.invalid', 'AAA');
   perform pg_temp.esperar('la UO asigna áreas', true);
 

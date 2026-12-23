@@ -30,6 +30,10 @@ function supabaseFalso(bd, correo) {
     return bd[t];
   };
   var sinPermiso = { data: null, error: { message: 'new row violates row-level security policy' } };
+  var repetido = { data: null, error: { code: '23505', message: 'ese código ya está usado' } };
+  var codigoUsado = function (c, salvo) {
+    return bd.bienes.some(function (r) { return r.codigo === c; }) || bd.bienes_nuevos.some(function (r) { return r.id !== salvo && r.datos.codigo === c; });
+  };
   function consulta(t) {
     var q = { filtros: [], op: 'select', datos: null, uno: false, desde: 0, hasta: Infinity };
     var hacer = function () {
@@ -38,6 +42,7 @@ function supabaseFalso(bd, correo) {
       if (q.op !== 'select') { bd.llamadas.push([q.op, t, q.datos]); if (bd.falla) return { data: null, error: { message: 'sin conexión' } }; }
       var filas;
       if (q.op === 'insert') {
+        if (t === 'bienes_nuevos' && codigoUsado(q.datos.datos.codigo)) return repetido;
         filas = [].concat(q.datos).map(function (f) { return Object.assign({}, f); });
         for (var i = 0; i < filas.length; i++) {
           var f = filas[i];
@@ -51,9 +56,15 @@ function supabaseFalso(bd, correo) {
         }
         Array.prototype.push.apply(bd[t], filas);
       } else if (q.op === 'update') {
-        if (!(t === 'bienes_nuevos' && esUo)) return { data: q.uno ? null : [], error: q.uno ? { message: 'sin filas' } : null };
+        if (t !== 'bienes_nuevos') return { data: q.uno ? null : [], error: q.uno ? { message: 'sin filas' } : null };
         filas = bd[t].filter(pasa);
-        filas.forEach(function (r) { Object.assign(r, q.datos, { revisado_por: correo, revisado_en: new Date().toISOString() }); });
+        // Corregir lo devuelto: solo quien lo registró, y vuelve a quedar pendiente.
+        if (q.datos.datos || !esUo) {
+          filas = filas.filter(function (r) { return r.correo === correo && r.estado === 'corregir'; });
+          if (q.datos.estado !== 'pendiente' || !(esUo || misSiglas().indexOf(q.datos.sigla) >= 0)) return sinPermiso;
+          if (filas[0] && codigoUsado(q.datos.datos.codigo, filas[0].id)) return repetido;
+          filas.forEach(function (r) { Object.assign(r, q.datos, { revisado_por: null, revisado_en: null }); });
+        } else filas.forEach(function (r) { Object.assign(r, q.datos, { revisado_por: correo, revisado_en: new Date().toISOString() }); });
       } else if (q.op === 'delete') {
         if (!(t === 'ac_areas' && esUo)) return { data: null, error: null };
         bd[t] = bd[t].filter(function (r) { return !pasa(r); });
@@ -86,7 +97,13 @@ function supabaseFalso(bd, correo) {
           signOut: function () { bd.llamadas.push(['salir']); return Promise.resolve({ error: null }); }
         },
         from: consulta,
-        rpc: function (f) { return Promise.resolve(f === 'mis_siglas' && correo ? { data: misSiglas(), error: null } : { data: null, error: { message: 'sin función ' + f } }); }
+        rpc: function (f, a) {
+          if (f === 'codigos_ocupados' && correo && (esUo || misSiglas().indexOf(a.s) >= 0)) {
+            var de = function (r) { return r.sigla === a.s; };
+            return Promise.resolve({ data: bd.bienes.filter(de).map(function (r) { return r.codigo; }).concat(bd.bienes_nuevos.filter(de).map(function (r) { return r.datos.codigo; })), error: null });
+          }
+          return Promise.resolve(f === 'mis_siglas' && correo ? { data: misSiglas(), error: null } : { data: null, error: { message: 'sin función ' + f } });
+        }
       };
     }
   };

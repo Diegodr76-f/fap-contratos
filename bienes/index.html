@@ -567,6 +567,19 @@ function depreciacion(valor, vida, fechaCompra, hastaISO){
           meses:meses, agotada:acumulada>=valor-0.005};
 }
 // Un bien de $500 o más es activo fijo; por debajo, bien de control.
+// El valor tecleado, a la ecuatoriana: «1.265,60», «1265,60» y «1265.60» son lo mismo. Un solo
+// separador con tres cifras detrás es de miles («1.265»): en dinero no hay tres decimales.
+function valorTecleado(s){
+  s=String(s==null?'':s).replace(/USD|[$\s]/gi,'');
+  if(!/^[\d.,]*\d[\d.,]*$/.test(s)) return 0;
+  var i=Math.max(s.lastIndexOf('.'), s.lastIndexOf(',')), dec='';
+  if(i>=0){
+    var sep=s[i], ent=s.slice(0,i), cola=s.slice(i+1), dos=/\./.test(s)&&/,/.test(s);
+    var miles=!dos && (ent.indexOf(sep)>=0 || (cola.length===3 && Number(ent)>0));
+    if(!miles){ s=ent; dec=cola; }
+  }
+  return Math.round(Number(s.replace(/[.,]/g,'')+'.'+(dec||'0'))*100)/100;
+}
 function hojaDe(valor){ return (Number(valor)||0) >= UMBRAL_ACTIVO ? 'Activos' : 'Bienes control'; }
 function estadoGarantia(tiene, finISO){
   if(!tiene || tiene==='NO' || tiene==='N/A') return 'N/A';
@@ -594,6 +607,8 @@ var S = {
   correo: '', nombre: '',
   nuevos: [],         // bienes_nuevos: lo registrado en el formulario (la UO, todo; la AC, lo suyo)
   accesos: [],        // ac_areas (la UO, todas)
+  corrige: null,      // el registro propio que la administradora devolvió y se está corrigiendo
+  ocupados: [],       // códigos ya usados en el área, leídos de la base justo antes de guardar
   precarga: null, precargaI: 0,   // lo que trajo La Mágica, una unidad por registro
   bienes: [],         // registros visibles según el rol
   generado: null,     // fecha del corte publicado
@@ -1048,6 +1063,7 @@ function entrar(rol, sigla, bienes){
 
 /* ================= FORMULARIO ================= */
 function nuevoFormulario(){
+  S.corrige=null;
   S.form = {
     sigla: S.sigla || '',
     descripcion:'', detalle:'', tipoContable:'', tipoContableOtro:'', valor:'', fechaCompra: todayISO(),
@@ -1083,7 +1099,7 @@ function polizaActual(f){
 }
 // Todo lo que la herramienta calcula sola a partir de los 12 campos.
 function calculado(){
-  var f=S.form, t=TIPO_IX[f.tipoContable]||null, valor=Number(f.valor)||0;
+  var f=S.form, t=TIPO_IX[f.tipoContable]||null, valor=valorTecleado(f.valor);
   var sigla=f.sigla||'';
   var hoja=hojaDe(valor), vida=t?t.vida:null;
   var dep = (t && valor) ? depreciacion(valor, vida, f.fechaCompra) : null;
@@ -1095,8 +1111,15 @@ function calculado(){
   var puedeCodigo = !!(sigla && t);
   // Lo registrado hoy todavía no está en la copia de la matriz (llega mañana): cuenta igual,
   // o dos bienes seguidos saldrían con el mismo código.
-  var conocidos = S.bienes.concat(S.nuevos.map(function(e){ return {sigla:e._sigla, codigo:e.codigo}; }));
-  var codigo = f.codigoManual ? f.codigoManual
+  var conocidos = S.bienes.concat(S.nuevos.map(function(e){ return {sigla:e._sigla, codigo:e.codigo}; }), S.ocupados);
+  // Al corregir, su propio código no está «ocupado», y lo conserva mientras no cambie de área o de tipo:
+  // la etiqueta puede estar ya pegada.
+  var corr=S.corrige, propio='';
+  if(corr){
+    conocidos=conocidos.filter(function(b){ return norm(b.codigo)!==norm(corr.codigo); });
+    if(corr._sigla===sigla && corr._tipo===f.tipoContable) propio=corr.codigo;
+  }
+  var codigo = f.codigoManual ? f.codigoManual : propio ? propio
              : (puedeCodigo ? proximoCodigo(sigla, t.suf, conocidos) : '');
   // El tipo para el seguro sigue la tabla (10 años, sufijo OT) mientras se
   // elige "Otro", pero el nombre que se muestra y se guarda es el que
@@ -1131,7 +1154,7 @@ function validar(){
   else if(f.tipoContable==='OTRO' && !f.tipoContableOtro.trim()) e.tipoContableOtro='Escribe de qué tipo de bien se trata.';
   if(f.donante==='OTRO' && !f.donanteOtro.trim()) e.donanteOtro='Escribe cuál.';
   if(f.institucion==='OTRO' && !f.institucionOtro.trim()) e.institucionOtro='Escribe cuál.';
-  if(!(Number(f.valor)>0)) e.valor='Escribe el valor con IVA.';
+  if(!(valorTecleado(f.valor)>0)) e.valor='Escribe el valor con IVA, por ejemplo 1.265,60.';
   if(!f.fechaCompra) e.fechaCompra='Falta la fecha de compra.';
   else if(dias(f.fechaCompra)>0) e.fechaCompra='La fecha de compra no puede ser futura.';
   if(!f.proveedor.trim()) e.proveedor='Falta el proveedor.';
@@ -1155,7 +1178,7 @@ function filaMatriz(){
     cantidad: Number(f.cantidad)||1, tipoSeguros: c.tipoSeguros, tipoContable: c.tipoContable,
     proyecto:'FAP', fechaCompra: f.fechaCompra, donante: c.donante,
     proveedor: f.proveedor.trim(), ruc: f.ruc.trim(), factura: f.factura.trim(),
-    facturaLink: f.facturaLink.trim(), valor: Number(f.valor)||0,
+    facturaLink: f.facturaLink.trim(), valor: c.valor,
     marca: f.marca.trim(), modelo: f.modelo.trim(), serie: f.serie.trim(),
     cedula: f.cedula.trim(), custodio: f.custodio.trim().toUpperCase(),
     institucion: c.institucion, ubicacion: f.ubicacion.trim(), acta: f.acta.trim(),
@@ -1192,17 +1215,33 @@ async function enviar(){
     toast(S.errores.codigo || 'Faltan datos: están marcados en rojo.');
     return;
   }
+  var corr=S.corrige, visto=calculado().codigo;
+  var btn=$('#btn-enviar'), rotulo=btn?btn.textContent:''; if(btn){ btn.disabled=true; btn.textContent='Guardando…'; }
+  // Otra persona pudo registrar en esta área después de abrir la página: se piden los códigos de
+  // ahora y el automático toma el siguiente libre. Si no se pudieron leer, la base igual no repite.
+  var oc={}; try{ oc=await clienteSb().rpc('codigos_ocupados', {s:S.form.sigla}); }catch(e){}
+  S.ocupados=(oc.data||[]).map(function(c){ return {sigla:S.form.sigla, codigo:c}; });
+  if(!validar()){ render(); toast(S.errores.codigo || 'Faltan datos: están marcados en rojo.'); return; }
   var fila=filaMatriz();
-  var btn=$('#btn-enviar'); if(btn){ btn.disabled=true; btn.textContent='Guardando…'; }
+  // De qué unidad de La Mágica salió: así, al volver, se sigue con la que falta.
+  var mag = corr ? (corr._datos||{})._magica : S.precarga && S.precarga.id ? S.precarga.id+'|'+S.precargaI : '';
+  if(mag) fila._magica=mag;
   // Primero la base: si eso falla, el formulario queda lleno y no se pierde nada.
-  var ins=await clienteSb().from('bienes_nuevos').insert({sigla:fila._sigla, datos:fila}).select().single();
+  var t=clienteSb().from('bienes_nuevos');
+  var ins=await (corr ? t.update({sigla:fila._sigla, datos:fila, estado:'pendiente'}).eq('id',corr._id)
+                      : t.insert({sigla:fila._sigla, datos:fila})).select().single();
   if(ins.error){
-    if(btn){ btn.disabled=false; btn.textContent='Registrar el bien'; }
-    toast('No se pudo guardar ('+ins.error.message+'). Lo escrito sigue aquí: prueba otra vez.', 7000);
+    if(btn){ btn.disabled=false; btn.textContent=rotulo; }
+    if(ins.error.code==='23505') toast('Alguien acaba de usar el código '+fila.codigo+'. Lo escrito sigue aquí: '+(S.form.codigoManual?'pon otro código.':'vuelve a guardar y saldrá el siguiente.'), 7000);
+    else toast('No se pudo guardar ('+ins.error.message+'). Lo escrito sigue aquí: prueba otra vez.', 7000);
     return;
   }
   var reg=nuevoDeBase(ins.data);
-  S.enviados.unshift(reg); S.nuevos.unshift(reg); juntarRecien();
+  if(corr){
+    var cambia=function(e){ return e._id===reg._id ? reg : e; };
+    S.enviados=S.enviados.map(cambia); S.nuevos=S.nuevos.map(cambia);
+  }else{ S.enviados.unshift(reg); S.nuevos.unshift(reg); }
+  juntarRecien();
   // Después, la fila en la matriz y el correo a la administradora. Si eso falla, el registro
   // ya está en la base y ella lo ve igual en su Revisión: no se encola ni se reintenta.
   var avisado=true;
@@ -1214,12 +1253,38 @@ async function enviar(){
     toast('Quedó registrado. El correo a la administradora no salió ('+(e.message||e)+'), pero lo ve en su lista de revisión.', 7000);
   }
   var sigla=S.form.sigla;
-  if(S.precarga && S.precargaI+1<S.precarga.unidades.length){ S.precargaI++; aplicarUnidad(); }
-  else{ if(S.precarga) soltarPrecarga(); nuevoFormulario(); S.form.sigla=sigla; }
-  S.vista='registrar';
+  if(corr) dejarCorreccion();
+  else{
+    var sig=unidadLibre(S.precargaI+1);
+    if(sig>=0){ S.precargaI=sig; aplicarUnidad(); }
+    else{ if(S.precarga) soltarPrecarga(); nuevoFormulario(); S.form.sigla=sigla; }
+    S.vista='registrar';
+  }
   render();
   window.scrollTo({top:0, behavior:'smooth'});
-  if(reg.codigo) abrirEtiqueta(reg, avisado?'avisado':'sinaviso');
+  if(reg.codigo) abrirEtiqueta(reg, avisado?'avisado':'sinaviso', visto!==reg.codigo?visto:'');
+}
+
+/* ================= CORREGIR LO QUE DEVOLVIÓ LA ADMINISTRADORA =================
+   Lo registrado vuelve al formulario tal como estaba; al guardar es el mismo registro, otra vez
+   pendiente. La base solo lo deja a quien lo registró y solo mientras esté por corregir. */
+function corregirRegistro(e){
+  nuevoFormulario();
+  var f=S.form, d=e._datos||{};
+  Object.keys(f).forEach(function(k){ if(d[k]!=null) f[k]=String(d[k]); });
+  f.sigla=e._sigla;
+  // Lo que se escribió en «OTRO» se guardó en su lugar: vuelve a su casilla.
+  var otro=function(k, lista){ if(f[k] && lista.indexOf(f[k])<0){ f[k+'Otro']=f[k]; f[k]='OTRO'; } };
+  otro('tipoContable', TIPOS.map(function(t){ return t.c; })); otro('donante', DONANTES); otro('institucion', INSTITUCIONES);
+  if(f.asegurado==='SI' && d.poliza && (d.poliza!==POLIZA.nro || d.finSeguro!==POLIZA.fin || d.inicioSeguro!==POLIZA.inicio || d.aseguradora!==POLIZA.aseguradora)){
+    f.polizaOtra=true; f.polizaAseguradora=d.aseguradora||''; f.polizaNro=d.poliza; f.polizaInicio=d.inicioSeguro||''; f.polizaFin=d.finSeguro||'';
+  }
+  S.corrige=Object.assign({}, e, {_tipo:f.tipoContable});
+  S.masAbierto=true; S.vista='registrar';
+}
+function dejarCorreccion(){
+  if(S.precarga) aplicarUnidad(); else nuevoFormulario();
+  S.vista='enviados';
 }
 
 /* ================= LO QUE TRAE LA MÁGICA =================
@@ -1229,7 +1294,17 @@ async function enviar(){
 function tomarPrecarga(){
   var p=lsGet(LS_PRECARGA, null);
   if(!p || !p.unidades || !p.unidades.length) return;
-  S.precarga=p; S.precargaI=0; aplicarUnidad(); S.vista='registrar';
+  S.precarga=p; S.precargaI=unidadLibre(0);
+  if(S.precargaI<0){ soltarPrecarga(); toast('Ya están registradas todas las unidades'+(p.proceso?' de '+p.proceso:'')+'.', 6000); return; }
+  aplicarUnidad(); S.vista='registrar';
+}
+// La primera unidad, desde `desde`, que aún no se registró (lo dice la base); -1 si no queda ninguna.
+function unidadLibre(desde){
+  var p=S.precarga; if(!p) return -1;
+  for(var i=desde;i<p.unidades.length;i++){
+    if(!p.id || !S.nuevos.some(function(e){ return (e._datos||{})._magica===p.id+'|'+i; })) return i;
+  }
+  return -1;
 }
 function aplicarUnidad(){
   var p=S.precarga, u=p.unidades[S.precargaI]||{};
@@ -1245,13 +1320,15 @@ function aplicarUnidad(){
 }
 function soltarPrecarga(){ S.precarga=null; S.precargaI=0; try{ localStorage.removeItem(LS_PRECARGA); }catch(e){} }
 function avisoPrecarga(){
+  if(S.corrige) return '<div class="note warn" style="margin:0 0 14px"><b>Estás corrigiendo '+esc(S.corrige.codigo||'')+'.</b> '+
+    (S.corrige._nota?'La administradora de bienes pidió: «'+esc(S.corrige._nota)+'».':'')+'</div>';
   var p=S.precarga; if(!p) return '';
   var n=p.unidades.length;
   return '<div class="note" style="margin:0 0 14px;display:flex;gap:12px;align-items:center;flex-wrap:wrap">'+
     '<div style="flex:1;min-width:220px"><b>Viene de La Mágica'+(p.proceso?' · '+esc(p.proceso):'')+'.</b> '+
       (n>1?'Unidad <b>'+(S.precargaI+1)+' de '+n+'</b>: cada una lleva su código y su QR. ':'')+
       'Ya están el bien, el valor, el proveedor y la fecha: falta el tipo, la factura, la serie y quién lo tiene.</div>'+
-    (n>1&&S.precargaI+1<n?'<button class="btn line sm" id="preSaltar">Saltar esta unidad</button>':'')+
+    (unidadLibre(S.precargaI+1)>=0?'<button class="btn line sm" id="preSaltar">Saltar esta unidad</button>':'')+
     '<button class="btn line sm" id="preSoltar">Descartar lo traído</button></div>';
 }
 // El área escrita a mano (La Mágica, los contratos) → su sigla. Solo por igualdad, sin tildes
@@ -1403,7 +1480,7 @@ function vistaRegistrar(){
           inp('descripcion','list="dl-desc" placeholder="COMPUTADOR PORTÁTIL" autocomplete="off"')+datalist('dl-desc', descripciones), true)+'</div>'+
         '<div class="fld">'+campo('tipoContable','Tipo de bien', tiposSel, true, tipoAyuda)+'</div>'+
         campoOtro('tipoContableOtro', f.tipoContable, f.tipoContableOtro, 'Ej.: HERRAMIENTA MENOR')+
-        '<div class="fld s4">'+campo('valor','Valor con IVA', inp('valor','type="text" inputmode="decimal" placeholder="1265.60"','num'), true)+'</div>'+
+        '<div class="fld s4">'+campo('valor','Valor con IVA', inp('valor','type="text" inputmode="decimal" placeholder="1.265,60"','num'), true)+'</div>'+
         '<div class="fld s4">'+campo('fechaCompra','Fecha de compra', inp('fechaCompra','type="date" max="'+todayISO()+'"'), true)+'</div>'+
         '<div class="fld s4">'+campo('factura','N.º de factura', inp('factura','placeholder="001-100-000000158"'), true, 'O el n.º del acta de donación.')+'</div>'+
         '<div class="fld">'+campo('proveedor','Proveedor', inp('proveedor','list="dl-prov" autocomplete="off"')+datalist('dl-prov',proveedores), true)+'</div>'+
@@ -1496,7 +1573,7 @@ function tarjetaAutomatica(c){
   var nota = f.codigoManual
       ? 'Escrito a mano. '+(c.codigoAutomaticoPosible?'<a href="#" id="codauto">Volver al automático</a>':'')
       : c.codigoAutomatico
-        ? (S.bienes.length ? 'El siguiente libre del área. ' : '<b style="color:var(--amber-t)">Propuesta</b>: confírmalo contra la matriz. ')+'<a href="#" id="codman">Poner otro</a>'
+        ? (S.corrige && c.codigo===S.corrige.codigo ? 'El que ya tenía. ' : S.bienes.length ? 'El siguiente libre del área. ' : '<b style="color:var(--amber-t)">Propuesta</b>: confírmalo contra la matriz. ')+'<a href="#" id="codman">Poner otro</a>'
         : '<a href="#" id="codman">Escribirlo a mano</a>';
   var clase = c.valor>0
     ? '<div class="clase'+(c.hoja==='Activos'?'':' ctrl')+'"><div><b>'+(c.hoja==='Activos'?'Activo fijo':'Bien de control')+'.</b> '+
@@ -1507,6 +1584,7 @@ function tarjetaAutomatica(c){
     '<div style="font-size:12px;color:var(--muted);margin-top:4px">'+nota+'</div>'+
     clase+
     '<ul class="rlist">'+
+      li('Valor con IVA', c.valor>0?money(c.valor):'<span class="mut">—</span>')+
       li('Área', c.sigla?esc(c.sigla):'<span class="mut">—</span>')+
       li('Vida útil', c.vida?c.vida+' años':'<span class="mut">—</span>')+
       (c.hoja==='Activos' ? li('Depreciación mensual', d?money(d.mensual):'<span class="mut">—</span>')+li('Valor en libros hoy', d?money(d.residual):'<span class="mut">—</span>') : '')+
@@ -1515,8 +1593,8 @@ function tarjetaAutomatica(c){
     '</ul>'+
     '<div class="acciones">'+
       '<div class="falta" id="faltan">'+textoFaltan()+'</div>'+
-      '<button class="btn big" id="btn-enviar"'+(S.sb?'':' disabled')+'>Registrar el bien</button>'+
-      '<button class="btn line sm" id="btn-limpiar">Empezar de nuevo</button>'+
+      '<button class="btn big" id="btn-enviar"'+(S.sb?'':' disabled')+'>'+(S.corrige?'Guardar la corrección':'Registrar el bien')+'</button>'+
+      '<button class="btn line sm" id="btn-limpiar">'+(S.corrige?'Dejar para después':'Empezar de nuevo')+'</button>'+
       (S.sb?'':'<span style="font-size:12px;color:var(--muted)">Para registrar hay que entrar con la cuenta del FIAS.</span>')+
     '</div>'+
   '</div>';
@@ -1769,6 +1847,7 @@ function vistaRevisionBase(){
       (conBotones
         ? '<td style="white-space:nowrap"><button class="btn sm" data-revok="'+e._id+'">Revisado</button> '+
             '<button class="btn line sm" data-revmal="'+e._id+'">Pedir corrección</button>'+
+            (e._nota?'<div style="font-size:11.5px;color:var(--muted);white-space:normal">Ya corregido. Pediste: '+esc(trunc(e._nota,60))+'</div>':'')+
             '<div class="nota-corr" id="nc-'+e._id+'" style="display:none;margin-top:6px">'+
               '<input class="f" id="nct-'+e._id+'" placeholder="¿Qué hay que corregir?" style="width:220px"> '+
               '<button class="btn sm" data-revenv="'+e._id+'">Enviar</button></div></td>'
@@ -1979,8 +2058,8 @@ function vistaEnviados(){
       '<td>'+esc(trunc(e.descripcion,40))+'</td><td>'+esc(e._sigla||'')+'</td>'+
       '<td class="num">'+money(e.valor)+'</td>'+
       '<td>'+esc(String(e._enviado||'').slice(0,10))+'</td>'+
-      '<td>'+estadoBadge(e)+(e._nota?'<div style="font-size:11.5px;color:var(--red)">'+esc(e._nota)+'</div>':'')+'</td>'+
-      '<td>'+(e.codigo?'<button class="btn line sm" data-qr="'+i+'">Etiqueta QR</button>':'')+'</td></tr>';
+      '<td>'+estadoBadge(e)+(e._nota?'<div style="font-size:11.5px;color:var('+(e._estado==='corregir'?'--red':'--muted')+')">'+esc(e._nota)+'</div>':'')+'</td>'+
+      '<td>'+(e._estado==='corregir'?'<button class="btn sm" data-corrige="'+i+'">Corregir</button> ':'')+(e.codigo?'<button class="btn line sm" data-qr="'+i+'">Etiqueta QR</button>':'')+'</td></tr>';
   }).join('')+
   '</tbody></table></div>';
 }
@@ -2001,7 +2080,8 @@ function qrSvg(texto, cellSize){
 function abrirFicha(cod, b){
   b=b||S.bienes.filter(function(x){return x.codigo===cod;})[0]; if(!b) return;
   var al=alertasDe(b);
-  var link=function(u,t){ return u? '<a href="'+esc(u)+'" target="_blank" rel="noopener">'+esc(t)+'</a>' : '<span style="color:var(--muted2)">—</span>'; };
+  // En la matriz hay celdas con el nombre del archivo y sin enlace: se muestra el texto, no un enlace roto.
+  var link=function(u,t){ return u && !/^https?:\/\//i.test(u) ? esc(t)+': '+esc(trunc(u,60))+' (sin enlace)' : u? '<a href="'+esc(u)+'" target="_blank" rel="noopener">'+esc(t)+'</a>' : '<span style="color:var(--muted2)">—</span>'; };
   $('#modal').innerHTML='<div class="modal" id="mwrap"><div class="box">'+
     '<div style="display:flex;align-items:flex-start;gap:12px">'+
       '<div style="flex:1"><h3 class="mono">'+esc(b.codigo)+'</h3>'+
@@ -2053,12 +2133,13 @@ function enlazarQR(cod){
 }
 // Lo recién registrado no está aún en la copia de la matriz (llega mañana), pero su etiqueta
 // se necesita hoy, cuando el bien está en la mano: sale al registrar y desde «Lo que registré».
-function abrirEtiqueta(e, recien){
+function abrirEtiqueta(e, recien, antes){
   $('#modal').innerHTML='<div class="modal" id="mwrap"><div class="box" style="max-width:520px">'+
     '<div style="display:flex;align-items:flex-start;gap:12px">'+
       '<div style="flex:1">'+(recien==='avisado'?'<div class="aldia" style="font-size:13px">Quedó registrado y ya le avisamos a la administradora de bienes.</div>'
        :recien?'<div class="falta" style="font-size:13px">Quedó registrado. El aviso no salió, pero la administradora lo ve en su revisión.</div>':'')+
       '<h3 class="mono" style="margin-top:4px">'+esc(e.codigo||'—')+'</h3>'+
+      (antes?'<div class="falta" style="font-size:13px">El código '+esc(antes)+' ya lo había usado otra persona: a este bien le tocó el siguiente.</div>':'')+
       '<div style="color:var(--muted);font-size:13px">'+esc(e.descripcion||'')+' · '+esc(areaNombre(e._sigla))+'</div></div>'+
       '<button class="iconbtn" id="cerrar" aria-label="Cerrar">✕</button></div>'+
     bloqueQR(e.codigo, e.descripcion, [e.marca,e.modelo].filter(Boolean).join(' '))+
@@ -2124,7 +2205,7 @@ function csvDe(lista, nombre){
 /* ================= EVENTOS ================= */
 function enlazarResumen(){
   bind('#btn-enviar','click', enviar);
-  bind('#btn-limpiar','click', function(){ var s=S.form.sigla; nuevoFormulario(); S.form.sigla=s; render(); });
+  bind('#btn-limpiar','click', function(){ if(S.corrige){ dejarCorreccion(); render(); return; } var s=S.form.sigla; nuevoFormulario(); S.form.sigla=s; render(); });
   bind('#codman','click', function(e){
     e.preventDefault();
     var c=calculado();
@@ -2140,7 +2221,7 @@ function enlazar(){
   });
   bind('#salir','click', function(){ if(S.sb) salirMicrosoft(); else location.reload(); });
   /* ---- lo que trajo La Mágica ---- */
-  bind('#preSaltar','click', function(){ S.precargaI++; aplicarUnidad(); render(); });
+  bind('#preSaltar','click', function(){ S.precargaI=unidadLibre(S.precargaI+1); aplicarUnidad(); render(); });
   bind('#preSoltar','click', function(){ soltarPrecarga(); nuevoFormulario(); render(); });
   /* ---- revisión con la base ---- */
   // Toda la ficha de lo registrado, al tocar la fila (no los botones ni la nota).
@@ -2282,6 +2363,9 @@ function enlazar(){
   });
 
   /* ---- enviados ---- */
+  document.querySelectorAll('[data-corrige]').forEach(function(b){
+    b.addEventListener('click', function(){ corregirRegistro(S.enviados[+b.dataset.corrige]); render(); window.scrollTo(0,0); });
+  });
   document.querySelectorAll('[data-qr]').forEach(function(b){
     b.addEventListener('click', function(){ abrirEtiqueta(S.enviados[+b.dataset.qr]); });
   });

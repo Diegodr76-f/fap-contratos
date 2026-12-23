@@ -2758,7 +2758,7 @@ function registrarEnBienes(){
     for(var k=0;k<n;k++) unidades.push({descripcion:it.desc, valor:valor});
   });
   if(!unidades.length){ toast('Primero llena el detalle de ítems (Momento 2).'); return; }
-  var p={proceso:cur()?cur().nombre:'', siglas:ar.siglas||'', area:ar.ap||'', proveedor:adjudicado(), ruc:prov.ruc||'',
+  var p={id:ST.curId||'', proceso:cur()?cur().nombre:'', siglas:ar.siglas||'', area:ar.ap||'', proveedor:adjudicado(), ruc:prov.ruc||'',
     fechaCompra:d.fechaRecepcion||'', tipoBien:d.tipoBien||'', unidades:unidades};
   if(!lsSet('fap_bienes_precarga', JSON.stringify(p), 'el paso a Bienes')) return;
   window.open('../bienes/', '_blank');

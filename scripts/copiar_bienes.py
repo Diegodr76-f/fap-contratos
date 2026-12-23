@@ -16,6 +16,7 @@ Reglas:
     SIGLA_ALIAS en bienes/index.html, para que haya una sola lista.
   · No se copia el RUC del proveedor: es información privada (el de una persona natural es su
     cédula) y para ver los bienes no hace falta.
+  · De la factura, el acta y la foto se copia el enlace de la celda, no el texto que se ve.
   · Un bien que ya no está en el Excel se borra de la copia, pero solo si se leyeron al menos
     FRENO bienes: una lectura rota no vacía la base.
 """
@@ -64,20 +65,37 @@ def celda(v):
     return v
 
 
+ENLACES = ("FACTURA DIGITAL", "ACTA ENTREGA", "FOTOGRAFIA")
+
+
+def enlace(celda_xl):
+    """La dirección a la que lleva la celda, o None. Al guardar, Excel deja los enlaces de OneDrive
+    relativos a la carpeta del libro («../../../:b:/g/personal/…») o con el servidor del visor: lo que
+    identifica al archivo es lo que va desde «:b:», y con eso se rehace la dirección."""
+    if re.match(r"https?://", str(celda_xl.value or "").strip()):
+        return None   # el texto ya es la dirección
+    destino = (celda_xl.hyperlink.target if celda_xl.hyperlink else None) or ""
+    m = re.search(r":[a-z]:/[gr]/personal/.+", destino.replace("\\", "/"))
+    if m:
+        return "https://fiasec-my.sharepoint.com/" + m.group(0)
+    return destino if re.match(r"https://(?!usc-excel\.)", destino) else None
+
+
 def leer(contenido):
     import openpyxl
-    wb = openpyxl.load_workbook(io.BytesIO(contenido), data_only=True, read_only=True)
+    wb = openpyxl.load_workbook(io.BytesIO(contenido), data_only=True)   # sin read_only: ese modo no lee los enlaces
     alias, out, veces = alias_de_la_pagina(), [], {}
     for ws in wb.worksheets:
-        filas = ws.iter_rows(values_only=True)
+        filas = ws.iter_rows()
         cab = None
         for _ in range(10):
             f = next(filas, None)
             if f is None:
                 break
+            f = [c.value for c in f]
             n = [norm_enc(c) for c in f]
             if any(h.startswith("CODIGO") for h in n) and any(h.startswith("DESCRIPCION") for h in n):
-                cab = (list(f), n)
+                cab = (f, n)
                 break
         if not cab:
             continue   # índices, notas: no es una hoja de bienes
@@ -85,9 +103,12 @@ def leer(contenido):
         i_cod = next(i for i, h in enumerate(n) if h.startswith("CODIGO"))
         i_ubi = next((i for i, h in enumerate(n) if h.startswith("UBICACION")), None)
         usar = [i for i, h in enumerate(n) if h and not h.startswith("RUC")]
+        con_enlace = [i for i, h in enumerate(n) if h.startswith(ENLACES)]
         hoja = ws.title.strip()
-        for f in filas:
-            f = list(f) + [None] * (len(rotulos) - len(f))
+        for celdas in filas:
+            f = [c.value for c in celdas]
+            for i in con_enlace:
+                f[i] = enlace(celdas[i]) or f[i]
             cod = re.sub(r"[\n\r]+", " ", str(celda(f[i_cod]) or "")).strip()
             if not cod or re.match(r"ingrese sus datos", cod, re.I):
                 continue

@@ -166,10 +166,60 @@ drop policy if exists bienes_nuevos_revisa on public.bienes_nuevos;
 create policy bienes_nuevos_revisa on public.bienes_nuevos for update to authenticated
   using (public.es_uo()) with check (public.es_uo());
 
+-- Corregir lo que la UO devolvió: quien lo registró, solo mientras esté por corregir, y vuelve
+-- a quedar pendiente (no puede darlo por revisado).
+drop policy if exists bienes_nuevos_corrige on public.bienes_nuevos;
+create policy bienes_nuevos_corrige on public.bienes_nuevos for update to authenticated
+  using (correo = public.mi_correo() and estado = 'corregir')
+  with check (correo = public.mi_correo() and estado = 'pendiente' and public.ve_area(sigla));
+
+-- Un código, un bien. Se compara sin contar mayúsculas ni si va con espacio o guion, porque la
+-- matriz lo escribe de varias formas.
+create or replace function public.clave_codigo(c text) returns text
+language sql immutable set search_path = '' as $$
+  select nullif(upper(regexp_replace(btrim(c), '[[:space:]-]+', '-', 'g')), '')
+$$;
+create unique index if not exists bienes_nuevos_codigo on public.bienes_nuevos (public.clave_codigo(datos->>'codigo'));
+
+-- Los códigos usados en un área: los de la matriz y los registrados por cualquiera (una AC no ve
+-- los registros de otra persona). Solo para quien ve esa área.
+create or replace function public.codigos_ocupados(s text) returns setof text
+language sql stable security definer set search_path = public as $$
+  select b.codigo from public.bienes b where b.sigla = s and public.ve_area(s)
+  union
+  select n.datos->>'codigo' from public.bienes_nuevos n
+   where n.sigla = s and n.datos->>'codigo' is not null and public.ve_area(s)
+$$;
+revoke all on function public.codigos_ocupados(text) from public, anon;
+grant execute on function public.codigos_ocupados(text) to authenticated;
+
+-- Lo registrado no repite un código que ya está en la matriz (entre registros, lo cuida el índice).
+create or replace function public.codigo_libre() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if exists (select 1 from public.bienes b where public.clave_codigo(b.codigo) = public.clave_codigo(new.datos->>'codigo')) then
+    raise exception 'Ese código ya está en la matriz' using errcode = '23505';
+  end if;
+  return new;
+end $$;
+drop trigger if exists bienes_nuevos_codigo_libre on public.bienes_nuevos;
+create trigger bienes_nuevos_codigo_libre before insert on public.bienes_nuevos
+  for each row execute function public.codigo_libre();
+-- Al corregir, solo si el código cambió.
+drop trigger if exists bienes_nuevos_codigo_cambia on public.bienes_nuevos;
+create trigger bienes_nuevos_codigo_cambia before update on public.bienes_nuevos
+  for each row when (new.datos->>'codigo' is distinct from old.datos->>'codigo') execute function public.codigo_libre();
+
 -- Quién revisó y cuándo lo pone la base, no la página.
 create or replace function public.firma_revision() returns trigger
-language plpgsql as $$
+language plpgsql set search_path = public as $$
 begin
+  -- La corrección de quien lo registró: cambian los datos, y la nota de lo pedido se queda.
+  if old.estado = 'corregir' and new.estado = 'pendiente' and old.correo = public.mi_correo()
+     and (new.correo, new.creado) is not distinct from (old.correo, old.creado) then
+    new.nota := old.nota; new.revisado_por := null; new.revisado_en := null;
+    return new;
+  end if;
   if (new.correo, new.sigla, new.datos, new.creado) is distinct from (old.correo, old.sigla, old.datos, old.creado) then
     raise exception 'Lo registrado no se cambia: se pide corregir';
   end if;
