@@ -3604,13 +3604,15 @@ function vFrame(src,notice){
       st=f.contentDocument?{rs:f.contentDocument.readyState,kids:f.contentDocument.body?f.contentDocument.body.children.length:0}:null;
     }catch(e){fallo=true;/* las herramientas son del mismo sitio: documento inaccesible = página de error del navegador */}
     if(st&&st.kids>0)return;                                   // cargó bien
+    // Hasta el primer byte el marco es un about:blank «complete» y vacío: es espera, no fallo.
+    if(st&&f.contentDocument.URL==="about:blank")st.rs="loading";
     intentos++;
     /* documento nulo o inaccesible = página de error del navegador (las herramientas son del mismo sitio) */
     if(intentos>=4&&(fallo||!st||(st.rs!=="loading"&&st.kids===0))){
       f.outerHTML=`<div class="content"><div class="panel up" style="max-width:640px;margin:30px auto;text-align:center">
         <div style="font-size:38px;margin-bottom:10px">🔌</div>
         <p class="ptitle" style="font-size:16px">La herramienta no está disponible desde aquí</p>
-        <p class="psub" style="max-width:460px;margin:0 auto 16px">Este archivo del CLM se abrió <b>fuera del sitio publicado</b>, y las herramientas integradas viven en carpetas vecinas del repositorio. En el sitio publicado en GitHub Pages este módulo carga completo, aquí mismo.</p>
+        <p class="psub" style="max-width:460px;margin:0 auto 16px">No se pudo cargar. Revisa tu conexión y <b>recarga la página</b>, o ábrela en su propia pestaña.</p>
         <a class="btn" href="${esc(src)}" target="_blank" rel="noopener">Intentar abrir en pestaña propia ↗</a>
       </div></div>`;
       return;
