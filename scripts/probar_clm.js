@@ -596,6 +596,10 @@ seccion('20 · La adenda y el acta salen sin «el/la» ni «undefined»');
   // --- Informe de adenda
   w20.modalModificar(w20.eval('CONTRACTS[0]'));
   let o=w20.document.querySelector('.overlay');
+  o.querySelector('#inc').value='3.200'; o.querySelector('#inc').dispatchEvent(new w20.Event('input'));
+  ok(w20.eval('dinero')(o.querySelector('#inc'))===3200,'«3.200» en el incremento son tres mil doscientos');
+  o.querySelector('#inc').dispatchEvent(new w20.Event('change',{bubbles:true}));
+  ok(o.querySelector('#inc').value==='3.200,00','y al salir del campo se ve cómo se entendió',o.querySelector('#inc').value);
   o.querySelector('#inc').value='300'; o.querySelector('#inc').dispatchEvent(new w20.Event('input'));
   ok(o.querySelector('#gAc').value===''&&o.querySelector('#gProv').value==='',
      'la primera vez no se adivina: ni la AC ni una persona natural traen género puesto');
@@ -1525,7 +1529,7 @@ seccion('32 · Cada año es un apartado, como las hojas del Excel');
   const w=await listo(nuevoDom(lista));
   const botones=()=>[...w.document.querySelectorAll('.anios button')];
   const hoy=new Date().getFullYear(), esperado=[2027,2026].includes(hoy)?hoy:2027;
-  ok(botones().map(b=>b.dataset.anio).join()==='2027,2026','dos años: dos pestañas, el más nuevo primero',botones().map(b=>b.textContent).join(' | '));
+  ok(botones().map(b=>b.dataset.anio).join()==='2026,2027','dos años: dos pestañas, en el orden del calendario',botones().map(b=>b.textContent).join(' | '));
   ok(w.anioVisto()===esperado && botones().find(b=>b.classList.contains('on')).dataset.anio==String(esperado),
      'abre en el año en curso si tiene contratos; si no, en el último',w.anioVisto());
   ok(w.anioDe(w.eval('CONTRACTS[7]'))===2027,'un número sin año toma el de la firma',w.anioDe(w.eval('CONTRACTS[7]')));
@@ -1538,8 +1542,19 @@ seccion('32 · Cada año es un apartado, como las hojas del Excel');
   ok(/Servicio 2027 1/.test((w.go('contratos'),texto(w))) && !/Mantenimiento de instalaciones 1\b/.test(texto(w)),'el repositorio lista solo los de 2027');
 
   botones().find(b=>b.dataset.anio==='2026').click();
-  ok(w.myContracts().length===5 && !/por cerrar/.test(botones().find(b=>b.dataset.anio==='2026').textContent),
-     'en 2026 están los cinco de 2026, y la pestaña abierta no se cuenta a sí misma',w.myContracts().length);
+  ok(w.myContracts().length===5 && botones().find(b=>b.dataset.anio==='2026').textContent===et26,
+     'en 2026 están los cinco de 2026, y la pestaña dice lo mismo: el selector no cambia de ancho',w.myContracts().length);
+  ok(w.document.activeElement===w.document.querySelector('.anios .on') && w.document.querySelectorAll('.anios i').length===1,'el foco se queda en el año elegido, que lleva la marca');
+  // Con View Transitions, el cambio pasa por ahí y sabe hacia qué lado va.
+  let vt=0; w.document.startViewTransition=f=>{vt++;f();};
+  botones().find(b=>b.dataset.anio==='2027').click();
+  ok(vt===1 && w.anioVisto()===2027 && w.document.documentElement.dataset.paso==='sig','a 2027 la hoja pasa hacia adelante',w.document.documentElement.dataset.paso);
+  botones().find(b=>b.dataset.anio==='2027').click();
+  ok(vt===1,'tocar el año que ya se ve no anima nada');
+  botones().find(b=>b.dataset.anio==='2026').click();
+  ok(w.document.documentElement.dataset.paso==='ant','y a 2026, hacia atrás');
+  w.go('calificacion');
+  ok(!w.document.querySelector('.anios'),'dentro de otra herramienta no hay selector: cambiarlo la recargaría');
   const servitec=w.proveedores().find(p=>/servitec/i.test(p.nombre));
   ok(servitec && servitec.contratos.length===8,'la historia de un proveedor cruza los años',servitec&&servitec.contratos.length);
   ok(w.buscarGlobal('Servicio 2027 1').some(h=>h.c.nro==='FIAS-FAP-2027-001'),'el buscador de arriba encuentra contratos de cualquier año');
