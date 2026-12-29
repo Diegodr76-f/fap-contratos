@@ -9203,6 +9203,8 @@ async function nubeSincronizar(){
   const r = await NUBE.db.from('instrumentos').select('clave,huella').eq('dueno', NUBE.correo);
   if(r.error) throw r.error;
   const remotas = new Map((r.data || []).map(x => [x.clave, x.huella]));
+  // Una base vacía no es «se borró todo en otra computadora»: es que se perdió. Se vuelve a subir.
+  if(!remotas.size) NUBE.hash = {};
   const huellaLocal = (f, k) => f[k] === undefined ? undefined : huellaDe(jsonEstable(f[k]));
   if(!Object.keys(NUBE.hash).length && remotas.size){
     // Primera vez en este navegador y la base ya tiene una biblioteca: manda la base.

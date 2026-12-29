@@ -48,6 +48,20 @@ detalle), Alertas, Reportes y Mapa**, y nada más. Lee todos los contratos y nin
 escribe en ninguna, ni en la bitácora. Es aparte de `personas` a propósito: el Worker solo abre los
 flujos a quien está en `personas`. Para quitar el acceso se borra su fila.
 
+## Versiones anteriores: `13_versiones.sql`
+
+Se corre **después de 08 y 11**, y antes de volver a correr `02`, que ya lo prueba. Cada vez que algo de
+La Mágica o de Instrumentos se cambia o se borra en la nube, la base guarda cómo estaba antes: una versión
+por hora, durante 60 días. Es la red para que un error de una página no se lleve el trabajo de nadie. Para
+ver qué hay y devolver una versión, en el SQL Editor:
+
+```sql
+select id, clave, guardada, borrada from public.versiones where dueno = 'correo@fias.org.ec' order by guardada desc;
+select public.recuperar_version(123);  -- el id de la que se quiere
+```
+
+La persona tiene que tener la herramienta cerrada mientras tanto, y abrirla después.
+
 ## Bienes: `09_bienes.sql`
 
 Las tablas de la plataforma de bienes (`bienes/`): la copia de la matriz, qué áreas lleva cada

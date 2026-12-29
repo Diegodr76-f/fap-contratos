@@ -1,6 +1,6 @@
 -- CLM FAP · prueba de las reglas de acceso, con personas INVENTADAS
 --
--- Se pega entero en Supabase → SQL Editor → Run, después de 01, 06, 07, 08, 09, 11 y 12.
+-- Se pega entero en Supabase → SQL Editor → Run, después de 01, 06, 07, 08, 09, 11, 12 y 13.
 -- Crea dos administradoras y una de la unidad operativa de mentira, intenta lo que no
 -- deben poder hacer, y al final lo DESHACE TODO (rollback): no deja ni una fila.
 -- Si una regla falla, se detiene con un error que dice cuál. Si llega al final, muestra
@@ -375,6 +375,31 @@ begin
   perform pg_temp.esperar('ni en la bitácora', falla);
   begin insert into public.acceso_consulta (email) values ('otra@x'); falla := false; exception when insufficient_privilege then falla := true; end;
   perform pg_temp.esperar('ni se da acceso a otra persona', falla);
+
+  -- ---- versiones anteriores (13_versiones.sql): lo que se pisa o se borra queda guardado
+  perform pg_temp.como('ana.prueba@ejemplo.invalid', 'authenticated');
+  insert into public.magica (dueno, clave, datos) values ('ana.prueba@ejemplo.invalid', 'exp:v1', '{"v":"buena"}')
+    on conflict (dueno, clave) do update set datos = excluded.datos;
+  insert into public.magica (dueno, clave, datos) values ('ana.prueba@ejemplo.invalid', 'exp:v1', '{"v":"pisada"}')
+    on conflict (dueno, clave) do update set datos = excluded.datos;
+  update public.magica set datos = '{"v":"otra vez"}' where clave = 'exp:v1';
+  select count(*) into n from public.versiones where clave = 'exp:v1' and datos->>'v' = 'buena';
+  perform pg_temp.esperar('lo que se pisa queda guardado como estaba, una vez por hora', n = 1);
+  delete from public.magica where clave = 'exp:v1';
+  select count(*) into n from public.versiones where clave = 'exp:v1' and borrada and datos->>'v' = 'otra vez';
+  perform pg_temp.esperar('lo que se borra, también', n = 1);
+  begin delete from public.versiones; falla := false; exception when insufficient_privilege then falla := true; end;
+  perform pg_temp.esperar('nadie borra las versiones desde una página', falla);
+  begin perform public.recuperar_version(1); falla := false; exception when insufficient_privilege then falla := true; end;
+  perform pg_temp.esperar('ni las recupera: eso es del SQL Editor', falla);
+  perform pg_temp.como('rosa.prueba@ejemplo.invalid', 'authenticated');
+  select count(*) into n from public.versiones where dueno <> 'rosa.prueba@ejemplo.invalid';
+  perform pg_temp.esperar('Rosa no ve las versiones de Ana', n = 0);
+  reset role;
+  select max(id) into n from public.versiones where clave = 'exp:v1' and not borrada;
+  perform public.recuperar_version(n);
+  select count(*) into n from public.magica where dueno = 'ana.prueba@ejemplo.invalid' and clave = 'exp:v1' and datos->>'v' = 'buena';
+  perform pg_temp.esperar('y una versión vuelve a su sitio', n = 1);
 
   raise notice '=========== TODAS LAS REGLAS FUNCIONAN ===========';
 end
