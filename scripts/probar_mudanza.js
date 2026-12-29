@@ -57,18 +57,23 @@ const TRABAJO={ fap_v3:{cfg:{ac:'Ana Ejemplo'},exps:[{id:'e1'},{id:'e2'}]}, fap_
   filas.length=0; w=pagina(NUEVA); await w.llegar();
   ok(/No encontré nada guardado con ana@ejemplo.org/.test(w.document.body.textContent),'si no hay nada en la nube, lo dice y explica qué hacer');
 
-  console.log('\n3 · El aviso en las herramientas');
-  const aviso=(host,op)=>{ op=op||{}; const d=new JSDOM('<body><div id="app"></div></body>').window.document; let va=null;
-    const win={localStorage:{getItem:()=>op.lista||null},sessionStorage:{getItem:()=>null}}; win.top=op.marco?{}:win; win.self=win;
-    new Function('window','location','document',lee('mudanza/aviso.js').replace('ACTIVO = false','ACTIVO = '+!!op.activo))(win,{hostname:host,pathname:'/fap-contratos/clm/',search:op.search||'',hash:'#/contratos',replace:u=>{ va=u; }},d);
-    return {barra:!!d.getElementById('aviso-mudanza'),va}; };
+  console.log('\n3 · El botón en las herramientas');
+  const aviso=(host,op)=>{ op=op||{}; const d=new JSDOM('<body></body>').window.document; let va=null;
+    const win={}; win.top=op.marco?{}:win; win.self=win;
+    new Function('window','location','document','localStorage',lee('mudanza/aviso.js').replace(/ACTIVO = \w+/,'ACTIVO = '+!!op.activo))(win,{hostname:host,pathname:'/fap-contratos/clm/',search:op.search||'',hash:'#/contratos',replace:u=>{ va=u; }},d,{getItem:()=>op.lista||null});
+    return {barra:!!d.getElementById('ver-mudanza'),va}; };
   const gh='diegodr76-f.github.io';
   ok(/ACTIVO = (true|false);/.test(lee('mudanza/aviso.js')),'hay un solo interruptor');
   ok(!aviso(gh).barra&&aviso(gh,{search:'?mudanza=prueba'}).barra,'apagado no se ve, salvo con «?mudanza=prueba»');
   ok(aviso(gh,{activo:1}).barra&&!aviso('gestionfap.fias.org.ec',{activo:1}).barra&&!aviso(gh,{activo:1,marco:1}).barra,'prendido, sale en la dirección vieja; no en la nueva ni dentro de un marco');
   ok(aviso(gh,{activo:1,lista:'x'}).va===NUEVA+'clm/#/contratos'&&!aviso(gh,{lista:'x'}).va,'quien ya pasó entra directo a la misma pantalla en la nueva');
+  ok(!aviso(gh,{lista:'x',search:'?mudanza=prueba'}).barra,'y el botón no le vuelve a salir');
   const lleva=fs.readdirSync(RAIZ).filter(h=>h!=='mudanza'&&fs.existsSync(path.join(RAIZ,h,'index.html'))&&/mudanza\/aviso\.js/.test(lee(h+'/index.html')));
   ok(lleva.sort().join()==='calificacion,clm,generador','solo lo llevan La Mágica, el CLM y el Calificador',lleva.join());
+
+  ok(['clm','generador'].every(h=>/class=["']btn-mudanza["'] href=["']\.\.\/mudanza\/["'] style=["']display:none["']/.test(lee(h+'/index.html')))&&!/btn-mudanza/.test(lee('calificacion/index.html')),'el botón está en el menú de La Mágica y del CLM, oculto hasta que toque');
+  w=pagina(VIEJA); w.M.fase='entrar'; w.pintar(); const antes=w.leer('fap_mudanza_lista'); w.M.fase='inicio'; w.pintar();
+  ok(!antes&&!!w.leer('fap_mudanza_lista'),'sin nada que pasar, también se da por pasado, pero solo después de entrar');
 
   console.log('\n'+(fallos?'✗ '+fallos+' fallo(s) de '+n:'✓ '+n+' comprobaciones, todas pasan'));
   process.exit(fallos?1:0);

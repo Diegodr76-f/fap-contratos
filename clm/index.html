@@ -1181,6 +1181,7 @@ function render(){
   <div class="shell">
     <aside class="side">
       <div class="side-brand"><div class="logo">FAP</div><div><div class="t">CLM · FAP</div><div class="s">Ciclo de vida de contratos</div></div></div>
+      <a class="btn-mudanza" href="../mudanza/" style="display:none">Pasa tu trabajo a la nueva dirección</a>
       <div class="navgrp">Gestión</div>
       ${nv("panel","Panel",I.panel)}
       ${nv("pipeline","Etapas",I.pipe)}
@@ -1221,7 +1222,7 @@ function render(){
   // En el celular el menú es una fila que se desliza: la sección abierta se trae
   // a la vista, para que no quede escondida al fondo de la fila.
   const side=$("aside.side",app),on=$(".navitem.on",app);
-  if(side&&on&&side.scrollWidth>side.clientWidth)side.scrollLeft=Math.max(0,on.offsetLeft-70);
+  if(side&&on&&side.scrollWidth>side.clientWidth)side.scrollLeft=Math.max(0,on.offsetLeft-70-$(".btn-mudanza",side).offsetWidth);
   bindGlobalSearch();
   const V={panel:vPanel,pipeline:vPipeline,contratos:vContratos,detalle:vDetalle,solicitudes:vSolicitudes,alertas:vAlertas,reportes:vReportes,mapa:vMapa,actividad:vActividad,proveedores:vProveedores,proveedor:vProveedor,calificacion:()=>vFrame("../calificacion/index.html","Calcula y ordena las ofertas de cada convocatoria (consultorías por puntos o bienes Cumple/No cumple) y genera el acta de calificación."),magica:()=>{const h=ST.magicaHash||"";ST.magicaHash="";vFrame("../generador/index.html"+h,"La Mágica funciona completa aquí dentro (plantillas Word, momentos 1–4, envío a la Unidad Operativa).");}};
   (V[ST.view]||vPanel)();

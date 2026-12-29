@@ -1,28 +1,26 @@
-/* El aviso de la mudanza a gestionfap.fias.org.ec. Lo cargan La Mágica, el CLM y el Calificador, y solo
+/* El botón de la mudanza a gestionfap.fias.org.ec. Lo cargan La Mágica, el CLM y el Calificador, y solo
    hace algo en las direcciones viejas:
      · quien ya pasó su trabajo (mudanza/index.html) entra directo a la misma pantalla en la nueva;
-     · a quien no, le ofrece pasarlo.
-   ACTIVO apagado: nadie ve nada. Se prende el día del cambio; antes, «?mudanza=prueba» lo muestra. */
+     · a quien no, le muestra el botón del menú (.btn-mudanza, en La Mágica y el CLM), que nace oculto.
+   No se puede cerrar: desaparece para siempre al pasar el trabajo.
+   ACTIVO en false lo apaga: nadie ve nada ni pasa solo, salvo con «?mudanza=prueba». Prendido el 29 de diciembre de 2026. */
 (function(){
-  var ACTIVO = false;
+  var ACTIVO = true;
   var NUEVA = 'https://gestionfap.fias.org.ec';
   var VIEJAS = ['diegodr76-f.github.io', 'fap-contratos.drodriguez-97d.workers.dev'];
   if(VIEJAS.indexOf(location.hostname) < 0 || window.top !== window.self) return;
-  var guardado = function(s, k){ try{ return window[s].getItem(k); }catch(e){ return null; } };
-  if(ACTIVO && guardado('localStorage', 'fap_mudanza_lista')){
+  var lista = null; try{ lista = localStorage.getItem('fap_mudanza_lista'); }catch(e){}
+  if(ACTIVO && lista){
     location.replace(NUEVA + location.pathname.replace(/^\/fap-contratos/, '') + (/[?&]code=/.test(location.search) ? '' : location.search) + location.hash);
     return;
   }
-  if((!ACTIVO && !/[?&]mudanza=prueba\b/.test(location.search)) || guardado('sessionStorage', 'fap_mudanza_luego')) return;
-  function poner(){
-    var d = document.createElement('div');
-    d.id = 'aviso-mudanza'; d.setAttribute('role', 'region'); d.setAttribute('aria-label', 'Cambio de dirección');
-    d.innerHTML = "<style>#aviso-mudanza{position:relative;z-index:100000;background:#00249C;color:#fff;font:600 14px/1.45 'Titillium Web',system-ui,sans-serif;padding:10px 20px;display:flex;gap:8px 18px;align-items:center;flex-wrap:wrap;flex:none}"
-      + "#aviso-mudanza p{margin:0;flex:1 1 280px}#aviso-mudanza a{background:#fff;color:#00249C;font-weight:700;padding:9px 16px;border-radius:8px;text-decoration:none}"
-      + "#aviso-mudanza button{all:unset;cursor:pointer;color:#fff;text-decoration:underline;padding:9px 4px}#aviso-mudanza a:focus-visible,#aviso-mudanza button:focus-visible{outline:2px solid #fff;outline-offset:2px}@media print{#aviso-mudanza{display:none}}</style>"
-      + "<p>Nos cambiamos a gestionfap.fias.org.ec. Pasa tu trabajo con un botón: aquí no se borra nada.</p><a href='../mudanza/'>Pasar mi trabajo</a><button type='button'>Más tarde</button>";
-    d.querySelector('button').onclick = function(){ try{ sessionStorage.setItem('fap_mudanza_luego', '1'); }catch(e){} d.remove(); };
-    document.body.insertBefore(d, document.body.firstChild);
-  }
-  if(document.body) poner(); else document.addEventListener('DOMContentLoaded', poner);
+  if(lista || (!ACTIVO && !/[?&]mudanza=prueba\b/.test(location.search))) return;
+  var CEL = 'position:sticky;left:0;z-index:1;box-shadow:0 0 0 6px #fff;align-self:center;margin:0 6px 0 0;width:150px;padding:6px 10px;font-size:12px;line-height:1.25';
+  var st = document.createElement('style');
+  st.id = 'ver-mudanza';
+  st.textContent = ".btn-mudanza{display:block!important;box-sizing:border-box;flex:none;margin:10px 8px 6px;padding:10px 12px;border-radius:9px;background:#FBF1E1;border:1px solid #E9C98F;color:#6B3F06;font-weight:700;font-size:13px;line-height:1.35;text-decoration:none}"
+    + ".btn-mudanza:hover{background:#F6E4C4}.btn-mudanza:focus-visible{outline:2px solid #00249C;outline-offset:2px}"
+    + ".app-nav .btn-mudanza{margin:0 0 8px}"
+    + "@media(max-width:860px){.btn-mudanza{" + CEL + "}}@media(max-width:760px){.app-nav .btn-mudanza{" + CEL + "}}";   // donde cada menú se vuelve una fila
+  document.head.appendChild(st);
 })();
