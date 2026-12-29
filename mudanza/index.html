@@ -75,16 +75,23 @@ function cuantos(n,uno,varios){ return n+' '+(n===1?uno:varios); }
 function conEvaluacion(s){ return !!(s && (s.codigo||s.objeto||(s.oferentes||[]).some(function(o){ return o.nombre; }))); }
 function inventario(hayInstrumentos){
   var f=[], v3=leerJson('fap_v3')||{}, exps=(v3.exps||[]).length, cierres=(leerJson('fap_historial')||[]).length,
-      tpls=Object.keys(leerJson('fap_tpls_propias_data')||{}).length, cal=leerJson('fap_calificador_v1'), plan=leerJson('fap_planificador_v1');
+      tpls=Object.keys(leerJson('fap_tpls_propias_data')||{}).length, cal=leerJson('fap_calificador_v1');
   if(exps||cierres||tpls||(v3.cfg&&v3.cfg.ac)) f.push({id:'magica',t:'La Mágica',d:['Hoja de Datos',cuantos(exps,'proceso','procesos')]
     .concat(cierres?cuantos(cierres,'cierre en el historial','cierres en el historial'):[], tpls?cuantos(tpls,'plantilla tuya','plantillas tuyas'):[]).join(', ')});
   if(hayInstrumentos) f.push({id:'instrumentos',t:'Generador de Instrumentos',d:'Plantillas, cláusulas e historial'});
   if(leer('fap_clm_cola')||leer('fap_clm_v1')) f.push({id:'clm',t:'CLM',d:'Lo que falte por subir'});
   if(conEvaluacion(cal)) f.push({id:'calificador',t:'Calificador de ofertas',d:cal.codigo||cal.objeto||'La evaluación abierta'});
-  if(plan&&plan.planes&&Object.keys(plan.planes).length) f.push({id:'planificador',t:'Planificador',d:cuantos(Object.keys(plan.planes).length,'plan','planes')});
+  // Solo si hay un plan propio: el de fábrica lo tiene cualquiera que haya abierto el Planificador.
+  var planes=(leerJson('fap_planificador_v1')||{}).planes||{}, propios=Object.keys(planes).filter(function(id){ return id!=='fap-renovaciones-2027'||planes[id].actualizado!=='2026-09-03T00:00:00Z'; }).length;
+  if(propios) f.push({id:'planificador',t:'Planificador',d:cuantos(propios,'plan','planes')});
   return f;
 }
-async function usoInstrumentos(){
+// El Generador de Instrumentos no es de las ACs: sale solo con una cuenta que tenga acceso a él.
+async function usaInstrumentos(){
+  var r=await M.db.from('acceso_instrumentos').select('email').eq('email',M.correo); if(r.error) throw r.error;
+  return !!r.data.length;
+}
+async function hayBiblioteca(){
   if(leer('fap_gen_plantillas')) return true;
   try{ return (await indexedDB.databases()).some(function(b){ return b.name==='fap_gen_blobs'; }); }catch(e){ return true; }   // sin saberlo, se revisa
 }
@@ -134,7 +141,7 @@ async function subirMagica(){
 
 //---- salida ----
 async function salir(){
-  if(!M.db) return location.reload();
+  if(!M.db){ try{ sessionStorage.setItem('fap_mudanza_sigue','1'); }catch(e){} return location.reload(); }   // y sigue solo
   M.fase='trabajando'; M.aviso=''; M.filas.forEach(function(f){ f.e='va'; f.m=''; }); pintar();
   try{ await guardarCopia(); }
   catch(e){ M.filas.forEach(function(f){ f.e=''; }); return fallo('No se pudo guardar en la nube ('+(e.message||e)+'). Tu trabajo sigue aquí, completo. Revisa la señal y vuelve a intentar.'); }
@@ -189,12 +196,12 @@ async function llegar(){
     M.filas=inventario(false).filter(function(f){ return f.id!=='clm'; });
     M.filas.forEach(function(f){ f.e='ok'; f.m='Ya está aquí'; });
     // La biblioteca de Instrumentos la baja él mismo; aquí se comprueba que llegó.
-    var bib=await M.db.from('instrumentos').select('clave').eq('dueno',M.correo).like('clave','pl:%'); if(bib.error) throw bib.error;
+    if(await usaInstrumentos()){ var bib=await M.db.from('instrumentos').select('clave').eq('dueno',M.correo).like('clave','pl:%'); if(bib.error) throw bib.error;
     if(bib.data.length){
       var fi={id:'instrumentos',t:'Generador de Instrumentos',d:cuantos(bib.data.length,'plantilla','plantillas'),e:'va'}; M.filas.push(fi); pintar();
       try{ (await ABRIR.instrumentos()).remove(); fi.e='ok'; fi.m='Ya está aquí'; }
       catch(e){ fi.e='mal'; fi.m='Está en la nube, pero aquí ya había otra biblioteca: ábrelo y elige «Usar la de la nube».'; }
-    }
+    } }
     if(!r.data.length && !M.filas.length) M.aviso='No encontré nada guardado con '+M.correo+'. Si trabajabas en la dirección anterior, ábrela en la misma computadora y el mismo navegador, y usa «Pasar mi trabajo».';
     M.fase='listo'; pintar();
   }catch(e){ M.filas=[]; fallo('No se pudo traer tu trabajo ('+(e.message||e)+'). Está guardado en la nube: revisa la señal y vuelve a intentar.'); }
@@ -241,7 +248,7 @@ function pintar(){
 }
 
 async function iniciar(){
-  if(!LLEGADA) M.filas=inventario(await usoInstrumentos());
+  if(!LLEGADA) M.filas=inventario(false);
   try{
     await new Promise(function(ok,mal){ var t=document.createElement('script'); t.src='../generador/vendor/supabase.js'; t.onload=ok; t.onerror=function(){ mal(new Error('sin señal')); }; document.head.appendChild(t); });
     M.db=window.supabase.createClient(SB_URL,SB_KEY,{auth:{flowType:'pkce',detectSessionInUrl:true,persistSession:true}});
@@ -256,6 +263,7 @@ async function iniciar(){
     }
     M.correo=String(s.user.email||'').toLowerCase();
     if(LLEGADA) return llegar();
+    M.filas=inventario(await usaInstrumentos() && await hayBiblioteca());
     M.fase='inicio'; pintar();
     if(sigue&&M.filas.length) salir();        // ya apretó el botón antes de ir a Microsoft
   }catch(e){ M.db=null; fallo('No se pudo conectar con la nube. Tu trabajo sigue en este navegador. Revisa la señal y vuelve a intentar.'); }

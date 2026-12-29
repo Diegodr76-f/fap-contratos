@@ -52,7 +52,7 @@ self.addEventListener("fetch", (e) => {
   // Los datos que el robot reescribe cada mañana pasan siempre de largo. Los de
   // proveedores, además, son privados: ni cifrados se dejan en la caché.
   // El catálogo de variables cambia con el repositorio: un «caché primero» lo congelaría.
-  if (/\/(contratos|proveedores)_export\.json$|\/variables_fap\.json$|\/mudanza\/aviso\.js$/.test(url.pathname)) return;
+  if (/\/(contratos|proveedores)_export\.json$|\/variables_fap\.json$/.test(url.pathname)) return;
 
   const esPagina = req.mode === "navigate" || req.destination === "document";
   if (esPagina) {

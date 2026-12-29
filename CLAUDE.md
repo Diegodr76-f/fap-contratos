@@ -983,9 +983,9 @@ nuevo subió la de fábrica encima de la buena—. Cuatro cosas lo impiden hoy:
   `versiones` 60 días (una por hora). Se devuelve con `select public.recuperar_version(<id>);`.
 
 `mudanza/aviso.js` es la franja que lo ofrece en las direcciones viejas, con **un solo interruptor**
-(`ACTIVO`): se prende el día del cambio, y entonces quien ya pasó entra directo a la misma pantalla en la
-nueva. Para probarlo antes: `?mudanza=prueba`. Una herramienta nueva lo carga con la misma línea que las
-demás. `node scripts/probar_mudanza.js` y la sección 35 de `probar_generador.js`.
+(`ACTIVO`). La llevan **solo La Mágica, el CLM y el Calificador**. Se prende el día del cambio, y entonces quien ya pasó entra directo a la misma pantalla en la
+nueva. Para probarlo antes: `?mudanza=prueba`. El Generador de Instrumentos no es de las ACs: en la
+página de la mudanza sale solo a quien está en `acceso_instrumentos`; el Planificador, solo si hay un plan propio. `node scripts/probar_mudanza.js` y la sección 35 de `probar_generador.js`.
 
 ## La plataforma de bienes — `bienes/index.html`
 

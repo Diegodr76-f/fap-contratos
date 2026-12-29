@@ -8,10 +8,11 @@ const ok=(c,m,x)=>{ n++; if(c) console.log('  ✓ '+m); else { fallos++; console
 const VIEJA='https://diegodr76-f.github.io/fap-contratos/', NUEVA='https://gestionfap.fias.org.ec/';
 
 const filas=[]; let estropea=false;
-const db={ from(){ return {
+const acceso=[]; // cuentas con acceso a Instrumentos
+const db={ from(tabla){ return {
   upsert(a){ a.forEach(x=>{ x=JSON.parse(JSON.stringify(x)); if(estropea) x.datos.claves.fap_v3='{}'; const i=filas.findIndex(f=>f.dueno===x.dueno&&f.clave===x.clave); i<0?filas.push(x):filas[i]=x; }); return Promise.resolve({}); },
   select(){ const t=[], q={ eq:(c,v)=>(t.push(f=>f[c]===v),q), like:(c,v)=>(t.push(f=>f[c].startsWith(v.replace('%',''))),q), order:()=>q,
-    then:(si,no)=>Promise.resolve({data:filas.filter(f=>t.every(g=>g(f)))}).then(si,no) }; return q; } }; } };
+    then:(si,no)=>Promise.resolve({data:(tabla==='magica'?filas:tabla==='acceso_instrumentos'?acceso:[{dueno:'ana@ejemplo.org',clave:'pl:1'}]).filter(f=>t.every(g=>g(f)))}).then(si,no) }; return q; } }; } };
 function pagina(base,guardado){
   const w=new JSDOM(lee('mudanza/index.html'),{url:base+'mudanza/',runScripts:'dangerously',beforeParse(win){ Object.entries(guardado||{}).forEach(([k,v])=>win.localStorage.setItem(k,typeof v==='string'?v:JSON.stringify(v))); }}).window;
   w.M.db=db; w.M.correo='ana@ejemplo.org'; w.subirMagica=async()=>{};
@@ -27,7 +28,9 @@ const TRABAJO={ fap_v3:{cfg:{ac:'Ana Ejemplo'},exps:[{id:'e1'},{id:'e2'}]}, fap_
   let w=pagina(VIEJA,TRABAJO);
   w.M.filas=w.inventario(false); w.M.fase='inicio'; w.pintar();
   const t=w.document.getElementById('app').textContent;
-  ok(/2 procesos, 1 cierre en el historial/.test(t)&&/FAP-001/.test(t)&&/1 plan/.test(t),'dice qué hay en este navegador',t);
+  ok(/2 procesos, 1 cierre en el historial/.test(t)&&/FAP-001/.test(t)&&/1 plan/.test(t)&&!/Instrumentos/.test(t),'dice qué hay en este navegador',t);
+  const fabrica={planes:{'fap-renovaciones-2027':{id:'fap-renovaciones-2027',actualizado:/actualizado:"([^"]+)"/.exec(lee('planificador/index.html'))[1]}}};
+  ok(!pagina(VIEJA,{fap_planificador_v1:fabrica}).inventario(false).length,'el plan de fábrica no cuenta: una AC no ve el Planificador');
   estropea=true; await w.salir();
   ok(/no llegó completa/.test(w.M.aviso)&&!w.localStorage.getItem('fap_mudanza_lista'),'si la copia no llega igual, lo dice y no deja pasar');
   estropea=false; w.subirMagica=async()=>{ throw new Error('sin señal'); }; await w.salir();
@@ -48,6 +51,9 @@ const TRABAJO={ fap_v3:{cfg:{ac:'Ana Ejemplo'},exps:[{id:'e1'},{id:'e2'}]}, fap_
   const pl=w.leerJson('fap_planificador_v1').planes;
   ok(w.leerJson('fap_calificador_v1').codigo==='NUEVO-9'&&/FAP-001/.test(w.M.bajar)&&/Descarga la anterior/.test(w.document.body.textContent),'si ya había otra evaluación, no la toca y ofrece descargar la anterior');
   ok(pl.p1.nombre==='Hecho aquí'&&/Plan viejo \(de la dirección anterior\)/.test(pl['p1-ant'].nombre)&&w.leer('fap_generos')==='{"x":1}','un plan que cambió en las dos queda dos veces, no pisado');
+  ok(!/Instrumentos/.test(w.document.getElementById('app').textContent),'una AC no ve el Generador de Instrumentos, aunque alguna vez lo haya abierto');
+  acceso.push({email:'ana@ejemplo.org'}); w=pagina(NUEVA); await w.llegar(); acceso.length=0;
+  ok(/Generador de Instrumentos/.test(w.document.getElementById('app').textContent),'quien tiene acceso, sí');
   filas.length=0; w=pagina(NUEVA); await w.llegar();
   ok(/No encontré nada guardado con ana@ejemplo.org/.test(w.document.body.textContent),'si no hay nada en la nube, lo dice y explica qué hacer');
 
@@ -61,8 +67,8 @@ const TRABAJO={ fap_v3:{cfg:{ac:'Ana Ejemplo'},exps:[{id:'e1'},{id:'e2'}]}, fap_
   ok(!aviso(gh).barra&&aviso(gh,{search:'?mudanza=prueba'}).barra,'apagado no se ve, salvo con «?mudanza=prueba»');
   ok(aviso(gh,{activo:1}).barra&&!aviso('gestionfap.fias.org.ec',{activo:1}).barra&&!aviso(gh,{activo:1,marco:1}).barra,'prendido, sale en la dirección vieja; no en la nueva ni dentro de un marco');
   ok(aviso(gh,{activo:1,lista:'x'}).va===NUEVA+'clm/#/contratos'&&!aviso(gh,{lista:'x'}).va,'quien ya pasó entra directo a la misma pantalla en la nueva');
-  ['clm','generador','instrumentos','calificacion','bienes','planificador','registro'].forEach(h=>ok(lee(h+'/index.html').includes('<script defer src="../mudanza/aviso.js"></script>'),h+' lo carga'));
-  ok(/aviso\\\.js/.test(lee('instrumentos/sw.js')),'Instrumentos no lo guarda en su caché: prenderlo llega a todos');
+  const lleva=fs.readdirSync(RAIZ).filter(h=>h!=='mudanza'&&fs.existsSync(path.join(RAIZ,h,'index.html'))&&/mudanza\/aviso\.js/.test(lee(h+'/index.html')));
+  ok(lleva.sort().join()==='calificacion,clm,generador','solo lo llevan La Mágica, el CLM y el Calificador',lleva.join());
 
   console.log('\n'+(fallos?'✗ '+fallos+' fallo(s) de '+n:'✓ '+n+' comprobaciones, todas pasan'));
   process.exit(fallos?1:0);

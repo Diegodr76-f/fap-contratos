@@ -1,5 +1,5 @@
-/* El aviso de la mudanza a gestionfap.fias.org.ec. Lo cargan todas las herramientas y solo hace algo
-   en las direcciones viejas:
+/* El aviso de la mudanza a gestionfap.fias.org.ec. Lo cargan La Mágica, el CLM y el Calificador, y solo
+   hace algo en las direcciones viejas:
      · quien ya pasó su trabajo (mudanza/index.html) entra directo a la misma pantalla en la nueva;
      · a quien no, le ofrece pasarlo.
    ACTIVO apagado: nadie ve nada. Se prende el día del cambio; antes, «?mudanza=prueba» lo muestra. */
