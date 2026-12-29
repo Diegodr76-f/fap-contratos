@@ -64,6 +64,9 @@
   .fila-item{display:grid;grid-template-columns:22px minmax(180px,1fr) 128px 96px 26px 26px;gap:6px;align-items:start;margin-bottom:6px}
   .fila-item.cp{grid-template-columns:22px minmax(140px,1fr) 100px 64px 86px 70px 88px 24px}
   .items-in{min-width:470px}
+  /* Renovación: el informe de satisfacción dice, por ítem, si se cumplió. */
+  .fila-item.cu{grid-template-columns:22px minmax(150px,1fr) 100px 80px 120px 26px 26px}
+  .items-in.cu{min-width:600px}
   /* En clase y no en línea: un all:unset en style="" borraría también la
      posición que la media query le da en el teléfono. */
   .btn-celda{all:unset;cursor:pointer;text-align:center;padding-top:8px}
@@ -93,7 +96,7 @@
     .pasos{overflow-x:auto}
     .paso{flex:1 0 auto;padding:8px}
     .cab-progreso,.cab-sub{display:none}
-    .items-in,.items-in.cp{min-width:0}
+    .items-in,.items-in.cp,.items-in.cu{min-width:0}
     .fila-item.fila-cab{display:none}
     .leyenda-cel{display:block}
     .fila-item{grid-template-columns:22px 1fr 1fr 28px 28px;border-bottom:1px solid #F0F2F8;padding-bottom:8px;margin-bottom:8px}
@@ -102,6 +105,7 @@
     .fila-item .c-cant{grid-column:3;grid-row:2}
     .fila-item .c-dup{grid-column:4;grid-row:2}
     .fila-item .c-del{grid-column:5;grid-row:2}
+    .fila-item.cu .c-cum{grid-column:2/4;grid-row:3}
     .fila-item.cp{grid-template-columns:22px 1fr 1fr 1fr 24px}
     .fila-item.cp .c-pu{grid-column:4;grid-row:2}
     .fila-item.cp .c-iva{grid-column:2;grid-row:3}
@@ -734,6 +738,8 @@ function requisitos(step){
   if(esRenov()){
     if(step===0){
       comunes1();
+      var fc=primerItemIncompleto(['cumple']);
+      req(!fc, fc?('i'+fc.i+'.cumple'):'', '¿Cumplió? de cada ítem'+(fc?' (falta en el ítem '+(fc.i+1)+')':''));
       req(d.plazo,'plazo','Plazo de entrega o prestación (días)');
       // Los cuatro del contrato vigente y la ubicación: el informe los IMPRIME.
       req(d.contratoAnterior,'contratoAnterior','Número del contrato vigente');
@@ -1139,7 +1145,8 @@ function buildTemplateData(extra){
   var items=d.items.filter(function(it){return it.desc;}).map(function(it,i){
     return {n:i+1, cantidad:fmtCantidad(it.cantidad), unidad:it.unidad||'', desc:it.desc||'',
       punit:num(it.punit)>0?moneyN(num(it.punit)):'', ptotal:moneyN(num(it.cantidad)*num(it.punit)),
-      ivaPct:fmtPct(tarifaItem(it))};
+      ivaPct:fmtPct(tarifaItem(it)),
+      cumplio:it.cumple==='cumple'?'Cumplió':(it.cumple==='no'?'No cumplió':'')};
   });
   // Una fila de IVA por tarifa, de la mayor a la menor. Con una sola tarifa es
   // una sola fila y el documento sale igual que siempre; sin ítems, la fila de
@@ -2344,6 +2351,7 @@ function itemFalta(i,k){
   if(k==='cantidad') return !(num(it.cantidad)>0);
   if(k==='unidad') return !it.unidad;
   if(k==='punit') return !(num(it.punit)>0);
+  if(k==='cumple') return !it.cumple;
   return false;
 }
 function primerItemIncompleto(campos){
@@ -2361,10 +2369,11 @@ function itemRows(withPrice){
   // cabe (teléfono), se desplaza dentro de su recuadro en vez de aplastarse.
   // Las columnas viven en .fila-item (y .cp, con precios): en el teléfono una
   // media query las vuelve tarjeta, cosa que un estilo en línea impediría.
-  var cp=withPrice?' cp':'';
+  var cu=!withPrice&&esRenov();
+  var cp=withPrice?' cp':(cu?' cu':'');
   var muchos=n>12;
   var th="font-size:11px;font-weight:700;color:#9AA0B2;text-transform:uppercase;letter-spacing:.3px";
-  var head="<div class='fila-item fila-cab"+cp+"' style='padding:6px 0;margin:0;"+th+(muchos?";position:sticky;top:0;background:#fff;z-index:1":"")+"'><span></span><span>Descripción</span><span>Unidad</span><span>Cantidad</span>"
+  var head="<div class='fila-item fila-cab"+cp+"' style='padding:6px 0;margin:0;"+th+(muchos?";position:sticky;top:0;background:#fff;z-index:1":"")+"'><span></span><span>Descripción</span><span>Unidad</span><span>Cantidad</span>"+(cu?"<span>¿Cumplió?</span>":"")
     +(withPrice?"<span>P. unit</span><span title='Tarifa de IVA del ítem'>IVA</span><span style='text-align:right'>Total</span><span></span>":"<span></span><span></span>")+"</div>";
   var opcIva=withPrice?tarifasOpciones():[];
   var celda="padding:7px 9px";
@@ -2389,6 +2398,8 @@ function itemRows(withPrice){
        +"<option value='otra'>Otra…</option></select>"
        +"<span id='a_ptot"+i+"' class='c-tot' style='font-size:13px;color:#3A4050;text-align:right;font-variant-numeric:tabular-nums;padding-top:10px'>"+ptotalTexto(it)+"</span>";
     }else{
+      if(cu) r+="<select class='inp c-cum' data-i='"+i+"' data-ik='cumple' aria-label='¿Cumplió el ítem "+(i+1)+"?' onchange='onItem(this)' style='padding:7px 4px"+marcaItem(i,'cumple')+"'><option value=''>¿Cumplió?</option>"
+        +[['cumple','Cumplió'],['no','No cumplió']].map(function(o){return "<option value='"+o[0]+"'"+(it.cumple===o[0]?' selected':'')+">"+o[1]+"</option>";}).join('')+"</select>";
       r+="<button type='button' class='btn-celda c-dup' tabindex='-1' onclick='duplicarItem("+i+")' title='Duplicar este ítem (para tallas, colores o variantes)' style='color:#00249C;font-size:15px'>⧉</button>";
     }
     r+=(n>1?"<button type='button' class='btn-celda c-del' tabindex='-1' onclick='delItem("+i+")' title='Quitar este ítem' style='color:#B23B3B;font-weight:700'>×</button>":"<span class='c-del'></span>")+"</div>";
@@ -2412,6 +2423,7 @@ function itemRows(withPrice){
     : "";
   // En el teléfono no hay cabecera de columnas: una línea dice qué es cada casilla.
   var leyenda="<div class='leyenda-cel' style='font-size:12px;color:#7A8090;margin:0 0 8px'>Debajo de cada descripción: <b>unidad · cantidad</b>"+(withPrice?" · <b>precio unitario</b>, y luego <b>IVA · total</b>":"")+".</div>";
+  if(cu) barra+="<button type='button' onclick='cumplieronTodos()' style='all:unset;cursor:pointer;background:#EEF1FB;color:#00249C;font-weight:700;font-size:12.5px;padding:6px 12px;border-radius:7px;margin:0 0 10px'>Todos cumplieron</button>";
   var out=barra+pastePanel()+deshacer+leyenda+tabla+agregar;
   if(withPrice){
     out+="<div style='display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:14px 0 4px'>"
@@ -2537,6 +2549,10 @@ function pedirTarifa(i){
   if(r!==null && v!=='' && !isNaN(n) && n>=0 && n<=100 && /^\d+(\.\d+)?$/.test(v)){ it.iva=String(round2(n)); save(); }
   else if(r!==null) toast('Esa tarifa no es válida: escribe un número entre 0 y 100.');
   render();
+}
+function cumplieronTodos(){
+  D().items.forEach(function(it){ if(it.desc) it.cumple='cumple'; });
+  save(); render();
 }
 function ivaATodos(p){
   var d=D(); d.ivaPct=String(p);

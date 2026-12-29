@@ -85,6 +85,9 @@ d.partida='3.1.3.2'; d.fuente='Fondo de Áreas Protegidas - FAP'; d.plazo='30';
 d.formaPago='Factura, informe de conformidad y comprobante de retención';
 d.fechaInforme='2026-10-19';
 d.items=[{desc:'Mantenimiento preventivo camioneta 4x4',unidad:'Servicio',cantidad:'12',punit:''}];
+ok(w.m1Done()===false,'Momento 1 no se cierra sin decir si cumplió cada ítem');
+w.cumplieronTodos();
+ok(w.buildTemplateData().items[0].cumplio==='Cumplió','{cumplio} sale «Cumplió»');
 w.save();
 ok(w.esRenov(),'el expediente es de vía renovación');
 ok(w.m1Done()===true,'Momento 1 completo SIN presupuesto ni monto');
@@ -569,7 +572,7 @@ seccion('21 · Ningún documento se marca LISTO con un hueco dentro');
       consumoEjecutado:'9120.45',fechaInforme:'2026-11-11',
       pagAprobado:'2027-01-15',presupuesto:'12000',fechaSolCotizacion:'2026-11-11',
       fechaLimite:'2026-11-20',horaLimite:'17:00',fechaCotizacion:'2026-11-19',
-      items:[{desc:'Combustible',unidad:'Galón',cantidad:'1200',punit:'8.3333333'}]});
+      items:[{desc:'Combustible',unidad:'Galón',cantidad:'1200',punit:'8.3333333',cumple:'cumple'}]});
     d.provs[0]={razon:'José Lecaro',ruc:'1723551758001',dir:'Quito, Av. Amazonas',tel:'',monto:'11500',fof:'',genero:'M'};
   }, null, w7=>{ w7.cur().enviadoUO={fecha:new Date().toISOString(),archivos:3,por:'AC'}; });
   revisa('Comparación de precios', d=>{
