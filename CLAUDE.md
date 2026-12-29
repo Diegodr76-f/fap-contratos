@@ -158,20 +158,11 @@ los 3 controles que quedan siguen estando, uno por uno, y que no aparece ninguno
 
 ## Dos cosas de las plantillas que no se ven leyendo el Word
 
-**Los montos en letras ya traen el número.** `{montoLetras}`, `{presupuestoLetras}`,
-`{montoTotalLetras}` y compañía no son solo las palabras: `montoEnLetras()` devuelve
-`USD 1.150,00 (Mil ciento cincuenta con 00/100 dólares de los Estados Unidos de
-América) incluidos impuestos`. En la plantilla van **solos**; escribir
-`USD {monto} ({montoLetras})` —que es lo natural si uno viene del generador de
-instrumentos jurídicos, donde esa variable sí son solo las palabras— duplica el
-número en el documento firmado.
-
-Hoy conviven **tres formatos** para esa misma variable —La Mágica trae cifra y
-«incluidos impuestos», el Calificador cifra sin la coletilla, el CRM y el CLM solo
-las palabras—, y un documento que se firma llegó a salir con la frase duplicada. Los tres,
-con ejemplos y con lo que hay que mirar antes de escribir un monto, están en
-`.claude/skills/variables-fap/references/formatos.md`. **Esa es la referencia; no
-la repitas aquí**, o acabarán contándose distinto.
+**Los montos en letras son solo las palabras**, en las cuatro herramientas. La cifra la pone la
+plantilla: `USD {monto} ({montoLetras})`, y «incluidos impuestos», si va, también. La función es
+`letrasDolares()`, copiada letra por letra en La Mágica, el CLM, el Calificador e Instrumentos:
+si la cambias, cambia las cuatro (sección 39 de `probar_generador.js`). Los formatos están en
+`.claude/skills/variables-fap/references/formatos.md`.
 
 **Las plantillas se editan en Word, a mano.** No hay script que las genere: el
 formato es de quien firma los documentos. Después de tocar una, siempre:

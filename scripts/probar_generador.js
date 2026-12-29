@@ -85,21 +85,22 @@ d.partida='3.1.3.2'; d.fuente='Fondo de Áreas Protegidas - FAP'; d.plazo='30';
 d.formaPago='Factura, informe de conformidad y comprobante de retención';
 d.fechaInforme='2026-10-19';
 d.items=[{desc:'Mantenimiento preventivo camioneta 4x4',unidad:'Servicio',cantidad:'12',punit:''}];
-ok(w.m1Done()===false,'Momento 1 no se cierra sin decir si cumplió cada ítem');
-w.cumplieronTodos();
-ok(w.buildTemplateData().items[0].cumplio==='Cumplió','{cumplio} sale «Cumplió»');
-w.D().items[0].cumple='no';
+ok(w.m1Done()===false,'Momento 1 no se cierra sin decir si el proveedor cumplió');
+w.D().cumplio='cumple';
+ok(w.buildTemplateData().cumplio==='Cumplió','{cumplio} sale «Cumplió»');
+w.D().cumplio='no';
 ok(w.documents()[0].ready===false && /otro proveedor/.test(w.documents()[0].bloqueo) && /otro proveedor/.test(w.cartelNC()),'con un «No cumplió» el informe queda bloqueado y manda a un proceso nuevo con otro proveedor');
 ok(w.documents()[1].ready===false,'y tampoco sale la solicitud de cotización');
 { const viejo=w.cur().id, n=w.ST.exps.length;
   w.nuevoConOtroProveedor();
   const d2=w.D();
-  ok(w.ST.exps.length===n+1 && d2.tipoProceso==='Comparación de precios' && d2.objeto===d.objeto && d2.items[0].desc===d.items[0].desc && !d2.items[0].cumple && !d2.provs[0].razon,'el botón abre el proceso nuevo con objeto y detalle, sin el proveedor anterior');
+  ok(w.ST.exps.length===n+1 && d2.tipoProceso==='Comparación de precios' && d2.objeto===d.objeto && d2.items[0].desc===d.items[0].desc && !d2.cumplio && !d2.provs[0].razon,'el botón abre el proceso nuevo con objeto y detalle, sin el proveedor anterior');
   w.ST.curId=viejo; w.nuevoConOtroProveedor();
   ok(w.ST.exps.length===n+1,'y la segunda vez no lo duplica');
   w.ST.exps.pop(); w.ST.curId=viejo; delete w.D().sucesorId; }
-ok(w.checklistPendientes().some(x=>x.label==='El proveedor cumplió todos los ítems'),'y el envío a la Unidad lo señala');
-w.D().items[0].cumple='cumple';
+w.D().cumplio='no';
+ok(w.checklistPendientes().some(x=>x.label==='El proveedor cumplió'),'y el envío a la Unidad lo señala');
+w.D().cumplio='cumple';
 w.save();
 ok(w.esRenov(),'el expediente es de vía renovación');
 ok(w.m1Done()===true,'Momento 1 completo SIN presupuesto ni monto');
@@ -472,11 +473,9 @@ seccion('19 · Las 18 plantillas se rellenan de verdad');
   ok(datos.allaadministradorAP==='a la administradora','concordancia «al/a la administrador/a del AP»: '+datos.allaadministradorAP);
   ok(datos.ElLaContratista==='La empresa contratista','concordancia «El/La contratista»: '+datos.ElLaContratista);
   ok(datos.anioRenovacion==='2027','el año de renovación sale del período, no de la plantilla: '+datos.anioRenovacion);
-  // {montoLetras} y compañía ya traen el número delante: «USD 8.400,00 (Ocho
-  // mil…) incluidos impuestos». Por eso en la plantilla van solos, sin un
-  // «USD {montoTotal} (» que los duplique.
-  ok(datos.montoTotalLetras.indexOf('USD 8.400,00 (Ocho mil cuatrocientos')===0,
-     'el monto del contrato original ya trae número y letras: '+datos.montoTotalLetras);
+  // «…Letras» son solo las palabras: la cifra la pone la plantilla.
+  ok(datos.montoTotal==='8.400,00' && datos.montoTotalLetras.indexOf('Ocho mil cuatrocientos con 00/100')===0,
+     'el monto del contrato original: la cifra por un lado y las palabras por otro: '+datos.montoTotalLetras);
 }
 
 seccion('20 · Nadie trata de «Señores» a una persona natural');
@@ -581,10 +580,10 @@ seccion('21 · Ningún documento se marca LISTO con un hueco dentro');
       montoAnterior:'10000',clausulaRenovacion:'Sí, el contrato vigente la contempla',
       periodoDesde:'2027-01-01',periodoHasta:'2027-12-31',arranqueSucesor:'2027-01-01',
       partida:'1.1.1',fuente:'Fondo de Áreas Protegidas - FAP',plazo:'365',formaPago:'Factura',
-      consumoEjecutado:'9120.45',fechaInforme:'2026-11-11',
+      consumoEjecutado:'9120.45',fechaInforme:'2026-11-11',cumplio:'cumple',
       pagAprobado:'2027-01-15',presupuesto:'12000',fechaSolCotizacion:'2026-11-11',
       fechaLimite:'2026-11-20',horaLimite:'17:00',fechaCotizacion:'2026-11-19',
-      items:[{desc:'Combustible',unidad:'Galón',cantidad:'1200',punit:'8.3333333',cumple:'cumple'}]});
+      items:[{desc:'Combustible',unidad:'Galón',cantidad:'1200',punit:'8.3333333'}]});
     d.provs[0]={razon:'José Lecaro',ruc:'1723551758001',dir:'Quito, Av. Amazonas',tel:'',monto:'11500',fof:'',genero:'M'};
   }, null, w7=>{ w7.cur().enviadoUO={fecha:new Date().toISOString(),archivos:3,por:'AC'}; });
   revisa('Comparación de precios', d=>{
@@ -1742,7 +1741,29 @@ ok(w.document.querySelector("[data-p='2'][data-pk='hof']")&&w.document.querySele
 });
 };
 
-return seccion35().then(seccion36).then(seccion37).then(seccion38).then(()=>{
+// Un solo criterio para los montos en todas las herramientas.
+function seccion39(){
+  seccion('39 · «…Letras» dice lo mismo en La Mágica, el CLM, el Calificador y Instrumentos');
+  const copias=['generador','clm','calificacion','instrumentos'].map(c=>{
+    const s=fs.readFileSync(path.join(RAIZ,c,'index.html'),'utf8');
+    const i=s.indexOf('function letrasDolares(n){'); let k=s.indexOf('{',i), n=0;
+    for(;i>=0&&k<s.length;k++){ if(s[k]==='{') n++; else if(s[k]==='}'&&!--n) break; }
+    return i<0?c:s.slice(i,k+1);
+  });
+  ok(copias.every(x=>x===copias[0]),'la función es la misma, letra por letra, en las cuatro');
+  const L=new Function(copias[0]+';return letrasDolares')();
+  [[22,'Veintidós'],[21000,'Veintiún mil'],[31000,'Treinta y un mil'],[101000,'Ciento un mil'],[3200,'Tres mil doscientos']].forEach(([n,t])=>
+    ok(L(n)===t+' con 00/100 dólares de los Estados Unidos de América', n+' → '+t, L(n)));
+  // Cada «…Letras» de una plantilla va detrás de su cifra: «USD {x} ({xLetras})».
+  const sueltas=[];
+  ['generador','calificacion','crm'].forEach(c=>fs.readdirSync(path.join(RAIZ,c,'plantillas')).filter(f=>/\.docx$/.test(f)).forEach(f=>{
+    const t=new PizZip(fs.readFileSync(path.join(RAIZ,c,'plantillas',f))).file('word/document.xml').asText().replace(/<[^>]+>/g,'');
+    (t.match(/\{\w+Letras\}/g)||[]).length!==(t.match(/USD \{(\w+)\} \(\{\1Letras\}\)/g)||[]).length && sueltas.push(c+'/'+f);
+  }));
+  ok(!sueltas.length,'y en las plantillas la cifra va delante, en todas', sueltas.join(', '));
+}
+
+return seccion35().then(seccion36).then(seccion37).then(seccion38).then(seccion39).then(()=>{
 console.log('\n'+(fallos?('✗ '+fallos+' fallo(s) de '+pruebas):('✓ '+pruebas+' comprobaciones, todas pasan')));
   process.exit(fallos?1:0);
 });

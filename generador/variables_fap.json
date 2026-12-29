@@ -229,14 +229,6 @@
       "tipo": "repetible"
     },
     {
-      "id": "pmkmn5seexff5z",
-      "grupo": "Calificador de ofertas",
-      "nombre": "montoAdjLetras",
-      "descripcion": "Monto adjudicado en letras, en el acta por puntos",
-      "ejemplo": "",
-      "tipo": "letras"
-    },
-    {
       "id": "pmigoofet56usz",
       "grupo": "Calificador de ofertas",
       "nombre": "prelacion",
@@ -1666,8 +1658,8 @@
       "id": "pmtu6qdn9m6ex5",
       "grupo": "Montos e IVA",
       "nombre": "consumoEjecutadoLetras",
-      "descripcion": "Consumo ejecutado en letras — se calcula solo desde {{consumoEjecutado}}.",
-      "ejemplo": "",
+      "descripcion": "Solo las palabras, igual en todas las herramientas. La cifra la pone la plantilla: USD {consumoEjecutado} ({consumoEjecutadoLetras}).",
+      "ejemplo": "Mil ciento cincuenta con 00/100 dólares de los Estados Unidos de América",
       "tipo": "letras",
       "origen": "consumoEjecutado"
     },
@@ -1723,8 +1715,8 @@
       "id": "pmrkumrwihyesb",
       "grupo": "Montos e IVA",
       "nombre": "montoAumentoLetras",
-      "descripcion": "Valor del aumento en letras — se calcula solo desde {{montoAumento}}",
-      "ejemplo": "",
+      "descripcion": "Solo las palabras, igual en todas las herramientas. La cifra la pone la plantilla: USD {montoAumento} ({montoAumentoLetras}).",
+      "ejemplo": "Mil ciento cincuenta con 00/100 dólares de los Estados Unidos de América",
       "tipo": "letras",
       "origen": "montoAumento"
     },
@@ -1732,8 +1724,8 @@
       "id": "pmrkumrwie9xzd",
       "grupo": "Montos e IVA",
       "nombre": "montoLetras",
-      "descripcion": "Monto adjudicado en letras",
-      "ejemplo": "",
+      "descripcion": "Solo las palabras, igual en todas las herramientas. La cifra la pone la plantilla: USD {monto} ({montoLetras}).",
+      "ejemplo": "Mil ciento cincuenta con 00/100 dólares de los Estados Unidos de América",
       "tipo": "letras"
     },
     {
@@ -1748,8 +1740,8 @@
       "id": "pmrkumrwiv6exk",
       "grupo": "Montos e IVA",
       "nombre": "montoOriginalLetras",
-      "descripcion": "Monto original en letras — se calcula solo desde {{montoOriginal}}",
-      "ejemplo": "",
+      "descripcion": "Solo las palabras, igual en todas las herramientas. La cifra la pone la plantilla: USD {montoOriginal} ({montoOriginalLetras}).",
+      "ejemplo": "Mil ciento cincuenta con 00/100 dólares de los Estados Unidos de América",
       "tipo": "letras",
       "origen": "montoOriginal"
     },
@@ -1765,8 +1757,8 @@
       "id": "pmrkumrwikur41",
       "grupo": "Montos e IVA",
       "nombre": "montoTotalLetras",
-      "descripcion": "Monto total en letras — se calcula solo desde {{montoTotal}}",
-      "ejemplo": "",
+      "descripcion": "Solo las palabras, igual en todas las herramientas. La cifra la pone la plantilla: USD {montoTotal} ({montoTotalLetras}).",
+      "ejemplo": "Mil ciento cincuenta con 00/100 dólares de los Estados Unidos de América",
       "tipo": "letras"
     },
     {
@@ -1781,8 +1773,8 @@
       "id": "pmrkumrwil76if",
       "grupo": "Montos e IVA",
       "nombre": "presupuestoLetras",
-      "descripcion": "Presupuesto referencial en letras — se calcula solo desde {{presupuesto}}",
-      "ejemplo": "",
+      "descripcion": "Solo las palabras, igual en todas las herramientas. La cifra la pone la plantilla: USD {presupuesto} ({presupuestoLetras}).",
+      "ejemplo": "Mil ciento cincuenta con 00/100 dólares de los Estados Unidos de América",
       "tipo": "letras"
     },
     {
@@ -2336,15 +2328,15 @@
       "id": "pmrkumrwinafal",
       "grupo": "Ítems (repetible)",
       "nombre": "items",
-      "descripcion": "Bloque repetible {#items}…{/items} de docxtemplater con campos n, cantidad, unidad, desc, punit, ptotal, ivaPct, cumplio. Nota: en esta herramienta HTML insértalo como texto de referencia; el bucle lo ejecuta docxtemplater en las plantillas Word.",
+      "descripcion": "Bloque repetible {#items}…{/items} de docxtemplater con campos n, cantidad, unidad, desc, punit, ptotal, ivaPct. Nota: en esta herramienta HTML insértalo como texto de referencia; el bucle lo ejecuta docxtemplater en las plantillas Word.",
       "ejemplo": "",
       "tipo": "repetible"
     },
     {
       "id": "pcumplioren01",
-      "grupo": "Ítems (repetible)",
+      "grupo": "Renovación (docs 19-21)",
       "nombre": "cumplio",
-      "descripcion": "Dentro de {#items}: si el proveedor cumplió ese ítem. Lo elige la AC en el Momento 1 de la renovación; sale «Cumplió» o «No cumplió».",
+      "descripcion": "Si el proveedor cumplió el servicio contratado. Lo elige la AC en el Momento 1 de la renovación; sale «Cumplió» o «No cumplió».",
       "ejemplo": "Cumplió",
       "tipo": "texto"
     },
