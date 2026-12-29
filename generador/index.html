@@ -989,6 +989,9 @@ function documents(){
       tpl:'19_Informe_satisfaccion_renovacion.docx',
       note:'Bloque 1: no necesita el PAG. Es el que sustenta la renovación ante la Unidad Operativa.',
       ready:baseRen&&m1Done()});
+    var nc=noCumplidos();
+    if(nc.length){ var inf=list[list.length-1]; inf.ready=false; inf.boton='Revisa el detalle en el Momento 1';
+      inf.bloqueo='«No cumplió» en el ítem '+nc.join(', ')+'. El informe declara entera satisfacción, así que no se puede generar.'; }
     list.push({id:'solCot',m:2,name:'Solicitud de cotización del nuevo período',
       tpl:'20_Solicitud_cotizacion_renovacion.docx',
       note:'Bloque 2: necesita el PAG aprobado, que es el que fija el presupuesto del área.'+(espera?notaEspera:''),
@@ -2361,6 +2364,8 @@ function primerItemIncompleto(campos){
   return null;
 }
 function marcaItem(i,k){ return itemFalta(i,k)?";border-color:#E5C98A;background:#FFFCF5":""; }
+// El informe de renovación declara entera satisfacción: con un «No cumplió» se contradiría.
+function noCumplidos(){ return D().items.map(function(it,i){ return it.desc&&it.cumple==='no'?i+1:0; }).filter(Boolean); }
 function nItems(){ return D().items.filter(function(it){ return it.desc; }).length; }
 // Lo último que se quitó, para poder deshacerlo.
 var ITEM_BORRADO=null;
@@ -2753,7 +2758,7 @@ function renderDocumentos(){
        +(x.warn30?"<div style='font-size:12px;color:#8A5210;background:#FBF1E1;border:1px solid #F0E0C0;border-radius:8px;padding:8px 10px;line-height:1.4'><b>⚠ Plazo mayor a 30 días.</b> Las órdenes aplican solo cuando el tiempo de entrega o prestación no supera los 30 días. Coordina con Cata y Diego antes de emitirla.</div>":"")
        +(x.warn8000?"<div style='font-size:12px;color:#8A5210;background:#FBF1E1;border:1px solid #F0E0C0;border-radius:8px;padding:8px 10px;line-height:1.4'><b>⚠ Monto mayor a USD 8.000 (con IVA).</b> Esta orden la firma el Director Ejecutivo. Envíala a la Unidad Operativa para la toma de firmas.</div>":"")
        +(x.ready?"<button onclick='gen(\""+x.id+"\")' style='all:unset;cursor:pointer;text-align:center;box-sizing:border-box;font-weight:700;font-size:14px;padding:10px;border-radius:9px;background:"+(gen?'#E7F4EC':'#00249C')+";color:"+(gen?'#1E7A4D':'#fff')+"'>"+(gen?'Generado ✓ · volver a generar':'▶  Generar .docx')+"</button>"
-         :"<button disabled style='text-align:center;font-weight:700;font-size:14px;padding:10px;border-radius:9px;background:"+(x.espera?'#FBF1E1':'#EFF1F6')+";color:"+(x.espera?'#B4690E':'#A7AEC0')+";border:none'>"+(x.espera?'⏸ En espera del PAG':(x.bloqueo?'Cambia la vía en el Momento 1':'Completa lo que falta'))+"</button>")
+         :"<button disabled style='text-align:center;font-weight:700;font-size:14px;padding:10px;border-radius:9px;background:"+(x.espera?'#FBF1E1':'#EFF1F6')+";color:"+(x.espera?'#B4690E':'#A7AEC0')+";border:none'>"+(x.espera?'⏸ En espera del PAG':(x.bloqueo?(x.boton||'Cambia la vía en el Momento 1'):'Completa lo que falta'))+"</button>")
        +(x.id==='entrega'&&x.ready?"<button onclick='registrarEnBienes()' style='all:unset;cursor:pointer;text-align:center;box-sizing:border-box;font-weight:700;font-size:13.5px;padding:9px;border-radius:9px;border:1.5px solid #C7D0EC;color:#00249C'>Registrar en Bienes \u2192</button>":"")
        +"</div>";
     });
@@ -2854,6 +2859,8 @@ function checklistEnvio(){
         (d.contratoAnterior&&d.fechaSuscripcionAnt&&d.fechaFinAnterior&&d.montoAnterior)
           ? ('Contrato '+d.contratoAnterior+', suscrito el '+fechaLarga(d.fechaSuscripcionAnt)+'.')
           : 'Número, fecha de suscripción, vencimiento y monto: los cuatro van impresos en el informe.');
+    chk(!noCumplidos().length,'El proveedor cumplió todos los ítems',
+        noCumplidos().length?('«No cumplió» en el ítem '+noCumplidos().join(', ')+': el informe de satisfacción no puede sustentar la renovación.'):'');
     chk(!!d.pagAprobado,'PAG del nuevo período aprobado','Sin PAG no hay presupuesto asignado y la cotización no es en firme.');
     chk(!!d.consumoEjecutado,'Consumo ejecutado del período registrado',
         'Es la base del monto. De las 13 adendas de 2026, 11 fueron aumentos por consumo subestimado.',false);

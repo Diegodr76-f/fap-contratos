@@ -88,6 +88,10 @@ d.items=[{desc:'Mantenimiento preventivo camioneta 4x4',unidad:'Servicio',cantid
 ok(w.m1Done()===false,'Momento 1 no se cierra sin decir si cumplió cada ítem');
 w.cumplieronTodos();
 ok(w.buildTemplateData().items[0].cumplio==='Cumplió','{cumplio} sale «Cumplió»');
+w.D().items[0].cumple='no';
+ok(w.documents()[0].ready===false && /No cumplió/.test(w.documents()[0].bloqueo),'con un «No cumplió» el informe queda bloqueado');
+ok(w.checklistPendientes().some(x=>x.label==='El proveedor cumplió todos los ítems'),'y el envío a la Unidad lo señala');
+w.D().items[0].cumple='cumple';
 w.save();
 ok(w.esRenov(),'el expediente es de vía renovación');
 ok(w.m1Done()===true,'Momento 1 completo SIN presupuesto ni monto');
