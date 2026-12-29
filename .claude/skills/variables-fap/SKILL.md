@@ -75,7 +75,7 @@ cuyo ejemplo es `9.120,45` se imprime con punto de miles y coma decimal (es-EC).
 escribe larga, `4 de septiembre de 2026`. Antes de dar formato a un valor, mira el ejemplo de su
 variable.
 
-**Los montos en letras son la trampa.** Lee `references/formatos.md` antes de tocar ninguno.
+**Montos en letras:** `{xLetras}` son solo las palabras; escribe `USD {x} ({xLetras})`. Más en `references/formatos.md`.
 
 ## Bloques repetibles y condiciones
 

@@ -808,7 +808,9 @@ function motivoNoRenovable(c){
    firman. Se cuenta en centavos (1,995 daba «uno con 100/100»), del 21 al 29 con
    su tilde («veintidós», no «veintidos») y, delante de «mil» y «millones», «uno»
    se apocopa: «cuarenta y un mil», no «cuarenta y uno mil». */
-function montoEnLetras(n){
+/* Monto en letras: SOLO las palabras; la cifra la pone la plantilla —«USD {monto} ({montoLetras})»—.
+   Copia idéntica en La Mágica, el CLM, el Calificador e Instrumentos (sección 39 de probar_generador.js). */
+function letrasDolares(n){
   const tot=Math.round((Number(n)||0)*100), ent=Math.floor(tot/100), cent=tot%100;
   const U=["","UNO","DOS","TRES","CUATRO","CINCO","SEIS","SIETE","OCHO","NUEVE","DIEZ","ONCE","DOCE","TRECE","CATORCE","QUINCE","DIECISÉIS","DIECISIETE","DIECIOCHO","DIECINUEVE","VEINTE",
     "VEINTIUNO","VEINTIDÓS","VEINTITRÉS","VEINTICUATRO","VEINTICINCO","VEINTISÉIS","VEINTISIETE","VEINTIOCHO","VEINTINUEVE"];
@@ -832,6 +834,7 @@ function montoEnLetras(n){
   s=s.replace(/estados unidos de américa/i,"Estados Unidos de América");
   return s;
 }
+function montoEnLetras(n){ return letrasDolares(n); }
 const CAT_COLORS=[
   [/combustible/,{bg:"#FDEBD7",fg:"#9A5B10"}],
   [/mantenimiento/,{bg:"#E3EBFC",fg:"#1D48B8"}],

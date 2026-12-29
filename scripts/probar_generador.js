@@ -473,11 +473,9 @@ seccion('19 · Las 18 plantillas se rellenan de verdad');
   ok(datos.allaadministradorAP==='a la administradora','concordancia «al/a la administrador/a del AP»: '+datos.allaadministradorAP);
   ok(datos.ElLaContratista==='La empresa contratista','concordancia «El/La contratista»: '+datos.ElLaContratista);
   ok(datos.anioRenovacion==='2027','el año de renovación sale del período, no de la plantilla: '+datos.anioRenovacion);
-  // {montoLetras} y compañía ya traen el número delante: «USD 8.400,00 (Ocho
-  // mil…) incluidos impuestos». Por eso en la plantilla van solos, sin un
-  // «USD {montoTotal} (» que los duplique.
-  ok(datos.montoTotalLetras.indexOf('USD 8.400,00 (Ocho mil cuatrocientos')===0,
-     'el monto del contrato original ya trae número y letras: '+datos.montoTotalLetras);
+  // «…Letras» son solo las palabras: la cifra la pone la plantilla.
+  ok(datos.montoTotal==='8.400,00' && datos.montoTotalLetras.indexOf('Ocho mil cuatrocientos con 00/100')===0,
+     'el monto del contrato original: la cifra por un lado y las palabras por otro: '+datos.montoTotalLetras);
 }
 
 seccion('20 · Nadie trata de «Señores» a una persona natural');
@@ -1743,7 +1741,29 @@ ok(w.document.querySelector("[data-p='2'][data-pk='hof']")&&w.document.querySele
 });
 };
 
-return seccion35().then(seccion36).then(seccion37).then(seccion38).then(()=>{
+// Un solo criterio para los montos en todas las herramientas.
+function seccion39(){
+  seccion('39 · «…Letras» dice lo mismo en La Mágica, el CLM, el Calificador y Instrumentos');
+  const copias=['generador','clm','calificacion','instrumentos'].map(c=>{
+    const s=fs.readFileSync(path.join(RAIZ,c,'index.html'),'utf8');
+    const i=s.indexOf('function letrasDolares(n){'); let k=s.indexOf('{',i), n=0;
+    for(;i>=0&&k<s.length;k++){ if(s[k]==='{') n++; else if(s[k]==='}'&&!--n) break; }
+    return i<0?c:s.slice(i,k+1);
+  });
+  ok(copias.every(x=>x===copias[0]),'la función es la misma, letra por letra, en las cuatro');
+  const L=new Function(copias[0]+';return letrasDolares')();
+  [[22,'Veintidós'],[21000,'Veintiún mil'],[31000,'Treinta y un mil'],[101000,'Ciento un mil'],[3200,'Tres mil doscientos']].forEach(([n,t])=>
+    ok(L(n)===t+' con 00/100 dólares de los Estados Unidos de América', n+' → '+t, L(n)));
+  // Cada «…Letras» de una plantilla va detrás de su cifra: «USD {x} ({xLetras})».
+  const sueltas=[];
+  ['generador','calificacion','crm'].forEach(c=>fs.readdirSync(path.join(RAIZ,c,'plantillas')).filter(f=>/\.docx$/.test(f)).forEach(f=>{
+    const t=new PizZip(fs.readFileSync(path.join(RAIZ,c,'plantillas',f))).file('word/document.xml').asText().replace(/<[^>]+>/g,'');
+    (t.match(/\{\w+Letras\}/g)||[]).length!==(t.match(/USD \{(\w+)\} \(\{\1Letras\}\)/g)||[]).length && sueltas.push(c+'/'+f);
+  }));
+  ok(!sueltas.length,'y en las plantillas la cifra va delante, en todas', sueltas.join(', '));
+}
+
+return seccion35().then(seccion36).then(seccion37).then(seccion38).then(seccion39).then(()=>{
 console.log('\n'+(fallos?('✗ '+fallos+' fallo(s) de '+pruebas):('✓ '+pruebas+' comprobaciones, todas pasan')));
   process.exit(fallos?1:0);
 });

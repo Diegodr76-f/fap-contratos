@@ -72,11 +72,11 @@ Si vuelves a editar el Word, no reintroduzcas ningún control ni ☐:
 
 ## Plantilla `Acta_de_adjudicacion.docx` — Bienes / Servicios (Cumple/No cumple)
 
-Datos simples: `{objeto}` `{area}` `{modalidad}` `{presupuesto}` `{presupuestoLetras}`
+Datos simples: `{objeto}` `{area}` `{modalidad}` `{presupuesto}` `{presupuestoLetras}` (solo las palabras: `USD {presupuesto} ({presupuestoLetras})`)
 `{partida}` `{lineaNombre}` (= `{lineaCod}`+`{lineaNom}`) `{fechaInvitacion}` `{fechaLimite}`
 `{fechaAdj}` `{horaSesion}` (hora de inicio) `{horaCierre}` (hora de cierre) `{lugarSesion}`
 `{memoNro}` `{fechaInicio}` `{jefe}` (Presidente) `{ac}` (Secretario) `{proveedor}` `{proveedorRuc}`
-`{montoLetras}` `{fechaconvocatoria}` `{presencialVirtual}` `{memoTipo}` `{elLaOrdenador}` · condiciones `{#adjudica}`
+`{monto}` `{montoLetras}` `{fechaconvocatoria}` `{presencialVirtual}` `{memoTipo}` `{elLaOrdenador}` · condiciones `{#adjudica}`
 `{razonAdjudicacion}` `{#desierto}` `{motivoDesierto}` `{#negociacion}` `{condicionesNegociacion}`.
 
 Bucles: `{#items}{miembros}{cargo}{rol}{/items}` (miembros del quórum, sin Presidente/
@@ -96,11 +96,11 @@ envía datos para los dos a la vez, así que puedes usar cualquiera de las dos f
 ## Plantilla `Acta_de_adjudicacion_puntos.docx` — Consultoría (por puntos, formato FO-AD-ABC-009)
 
 Cada miembro con voz y voto califica y se promedia. Datos simples: `{codigoProc}` `{actaNo}`
-`{objeto}` `{area}` `{modalidad}` `{presupuestoLetras}` `{fuente}` `{fechaInvitacion}`
+`{objeto}` `{area}` `{modalidad}` `{presupuesto}` `{presupuestoLetras}` `{fuente}` `{fechaInvitacion}`
 `{fechaLimite}` `{fechaAdj}` `{horaSesion}` `{horaCierre}` `{lugarSesion}` `{memoNro}` `{fechaInicio}`
 `{umbral}` `{tecMax}` `{puntosTotal}` · nombres de columnas de miembros `{m1nom}` `{m2nom}`
 `{m3nom}` `{m4nom}` · adjudicación `{decisionUnica}` `{proveedor}` `{proveedorRuc}`
-`{montoAdjLetras}` `{totalAdj}` · `{partida}` `{lineaNombre}` `{fechaconvocatoria}` `{presencialVirtual}` `{memoTipo}`
+`{monto}` `{montoLetras}` (el del ganador) `{totalAdj}` · `{partida}` `{lineaNombre}` `{fechaconvocatoria}` `{presencialVirtual}` `{memoTipo}`
 `{elLaOrdenador}` · condiciones `{#adjudica}` `{razonAdjudicacion}` `{#desierto}` `{motivoDesierto}`.
 
 Bucles:
@@ -118,7 +118,7 @@ Bucles:
   `{tecMax}` `{tecProm}`, y `{resultadoTec}` … `{/tecOfs}`.
 - **Evaluación económica por oferente** (bloque) — `{#ecoOfs}` … `{razon}` `{ruc}`, la misma
   tabla `{#rows}…{/rows}`, la fila de oferta económica `{e}` `{ecoMax}`, la fila Total
-  `{tt1}{tt2}{tt3}{tt4}` `{puntosTotal}` `{totProm}`, `{montoLetras}` `{ahorroTxt}` … `{/ecoOfs}`.
+  `{tt1}{tt2}{tt3}{tt4}` `{puntosTotal}` `{totProm}`, `{monto}` `{montoLetras}` `{ahorroTxt}` … `{/ecoOfs}`.
 
 Donde `n1..n4` son las notas de los miembros 1..4 en cada criterio, `t1..t4` sus totales
 técnicos, `tt1..tt4` sus totales con la económica, y `{promedio}`/`{tecProm}`/`{totProm}` los

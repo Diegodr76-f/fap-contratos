@@ -219,31 +219,36 @@ const fUSD = n => '$'+(num(n)).toLocaleString('es-EC',{minimumFractionDigits:2,m
 const fNum = n => (Math.round(n*100)/100).toLocaleString('es-EC',{maximumFractionDigits:2});
 const todayEC = ()=> new Date().toLocaleDateString('es-EC',{day:'2-digit',month:'long',year:'numeric'});
 
-/* Número a letras (dólares) para el acta: "CUARENTA MIL CON 00/100 DÓLARES…" */
-function enteroALetras(n){
-  const U=['','uno','dos','tres','cuatro','cinco','seis','siete','ocho','nueve','diez','once','doce','trece','catorce','quince','dieciséis','diecisiete','dieciocho','diecinueve','veinte','veintiuno','veintidós','veintitrés','veinticuatro','veinticinco','veintiséis','veintisiete','veintiocho','veintinueve'];
-  const D=['','','','treinta','cuarenta','cincuenta','sesenta','setenta','ochenta','noventa'];
-  const C=['','ciento','doscientos','trescientos','cuatrocientos','quinientos','seiscientos','setecientos','ochocientos','novecientos'];
-  if(n===0) return 'cero';
-  const sec=x=>{ if(x===0)return''; if(x===100)return'cien'; let o=''; const c=Math.floor(x/100), r=x%100, d=Math.floor(r/10), u=r%10; if(c)o+=C[c]+' '; if(r<30)o+=U[r]; else{o+=D[d]; if(u)o+=' y '+U[u];} return o.trim(); };
-  const apoc=s=>s.replace(/uno$/,'ún'); // "veintiún mil"
-  let o='';
-  const mill=Math.floor(n/1e6), miles=Math.floor((n%1e6)/1000), resto=n%1000;
-  if(mill) o+=(mill===1?'un millón':apoc(sec(mill))+' millones')+' ';
-  if(miles) o+=(miles===1?'mil':apoc(sec(miles))+' mil')+' ';
-  if(resto) o+=sec(resto);
-  return o.trim();
+/* Monto en letras: SOLO las palabras; la cifra la pone la plantilla —«USD {monto} ({montoLetras})»—.
+   Copia idéntica en La Mágica, el CLM, el Calificador e Instrumentos (sección 39 de probar_generador.js). */
+function letrasDolares(n){
+  const tot=Math.round((Number(n)||0)*100), ent=Math.floor(tot/100), cent=tot%100;
+  const U=["","UNO","DOS","TRES","CUATRO","CINCO","SEIS","SIETE","OCHO","NUEVE","DIEZ","ONCE","DOCE","TRECE","CATORCE","QUINCE","DIECISÉIS","DIECISIETE","DIECIOCHO","DIECINUEVE","VEINTE",
+    "VEINTIUNO","VEINTIDÓS","VEINTITRÉS","VEINTICUATRO","VEINTICINCO","VEINTISÉIS","VEINTISIETE","VEINTIOCHO","VEINTINUEVE"];
+  const D=["","","VEINTE","TREINTA","CUARENTA","CINCUENTA","SESENTA","SETENTA","OCHENTA","NOVENTA"];
+  const C=["","CIENTO","DOSCIENTOS","TRESCIENTOS","CUATROCIENTOS","QUINIENTOS","SEISCIENTOS","SETECIENTOS","OCHOCIENTOS","NOVECIENTOS"];
+  function tres(x){x=Number(x);if(x===0)return "";if(x===100)return "CIEN";let s="";const c=Math.floor(x/100),r=x%100;
+    if(c>0)s+=C[c]+" ";
+    if(r<30)s+=U[r];
+    else{const d=Math.floor(r/10),u=r%10;s+=D[d];if(u>0)s+=" Y "+U[u];}
+    return s.trim();}
+  const apoc=s=>s.replace(/VEINTIUNO$/,"VEINTIÚN").replace(/UNO$/,"UN");
+  let entero;
+  if(ent===0)entero="CERO";
+  else{const mill=Math.floor(ent/1000000),rm=ent%1000000;const mil=Math.floor(rm/1000),rc=rm%1000;let partes=[];
+    if(mill>0)partes.push(mill===1?"UN MILLÓN":apoc(tres(mill))+" MILLONES");
+    if(mil>0)partes.push(mil===1?"MIL":apoc(tres(mil))+" MIL");
+    if(rc>0)partes.push(tres(rc));
+    entero=partes.join(" ").trim();}
+  const bruto=`${entero} CON ${String(cent).padStart(2,"0")}/100 DÓLARES DE LOS ESTADOS UNIDOS DE AMÉRICA`;
+  let s=bruto.charAt(0)+bruto.slice(1).toLowerCase();
+  s=s.replace(/estados unidos de américa/i,"Estados Unidos de América");
+  return s;
 }
-/* Devuelve "USD 10.000,00 (Diez mil con 00/100 dólares de los Estados Unidos de
-   América)" — cifra + letras en el mismo formato que usan las bases del FAP (mayúscula
-   solo en la primera palabra, no todo el texto en mayúsculas). */
-function numeroALetras(v){
-  const n=num(v), ent=Math.floor(n), cts=Math.round((n-ent)*100);
-  const letras=enteroALetras(ent)+' con '+String(cts).padStart(2,'0')+'/100 dólares de los Estados Unidos de América';
-  const sentence=letras.charAt(0).toUpperCase()+letras.slice(1);
-  const cifra=n.toLocaleString('es-EC',{minimumFractionDigits:2,maximumFractionDigits:2});
-  return `USD ${cifra} (${sentence})`;
-}
+function numeroALetras(v){ return letrasDolares(num(v)); }
+const cifra=v=>num(v).toLocaleString('es-EC',{minimumFractionDigits:2,maximumFractionDigits:2});
+/* Como lo escriben las plantillas: «USD 10.000,00 (Diez mil … de América)». */
+function montoCompleto(v){ return `USD ${cifra(v)} (${numeroALetras(v)})`; }
 
 /* "Fuente de financiamiento / PAG": una sola fila del acta compuesta por la partida
    (PAG/subcuenta/componente) y la línea presupuestaria (código + nombre, igual que en
@@ -1083,7 +1088,7 @@ function renderResultados(){
         <div class="wn">${esc(w.nombre||'(sin nombre)')}</div>
         <div class="ws">${S.tipo==='puntos'
           ? `Puntaje total <b>${fNum(w._total)} / ${fNum(puntosTotales())}</b> — Técnico ${fNum(w._tec)} + Económico ${fNum(w._eco)}`
-          : `Cumple todos los requisitos · <b>menor precio</b>`} · Precio <b>${esc(numeroALetras(w.precio))}</b>${R.esUnica?' · <span style="color:var(--green)">propuesta única confirmada como conveniente</span>':''}</div>
+          : `Cumple todos los requisitos · <b>menor precio</b>`} · Precio <b>${esc(montoCompleto(w.precio))}</b>${R.esUnica?' · <span style="color:var(--green)">propuesta única confirmada como conveniente</span>':''}</div>
       </div>
     </div>`;
   } else if(conNombre.length && !unicaPanel){
@@ -1197,7 +1202,7 @@ function renderActa(R){
   // A la fase económica pasan quienes superaron la técnica y no fueron rechazados; entre ellos,
   // los que superan el presupuesto se muestran pero no se adjudican.
   const calificados = ofs.filter(o=>o._tecPass && !o.descal);
-  const presLetras = S.presupuesto? numeroALetras(S.presupuesto):'—';
+  const presLetras = S.presupuesto? montoCompleto(S.presupuesto)+' incluidos impuestos':'—';
   const colH = o=>esc(o.nombre?trunc(o.nombre,22):'Proponente');
   const trunc=(s,n)=>s.length>n?s.slice(0,n-1)+'…':s;
 
@@ -1247,7 +1252,7 @@ function renderActa(R){
     economico=`<p style="font-size:12.5px"><i>Ningún proponente superó la evaluación técnica; no se abren ofertas económicas.</i></p>`;
   }else if(S.tipo==='puntos'){
     economico = calificados.map(o=>`<p style="font-weight:700;font-size:12.5px;margin:6px 0 2px">${esc(o.nombre||'Oferente')} — RUC ${esc(o.ruc||'—')}</p>${actaTecnicaTable(o,true)}
-      <p style="font-size:12px;margin:4px 0">Valor total ofertado: <b>${esc(numeroALetras(o.precio))}</b>${S.presupuesto?`; presupuesto referencial ${esc(numeroALetras(S.presupuesto))}${num(o.precio)<=num(S.presupuesto)?`, con un ahorro de ${esc(numeroALetras(num(S.presupuesto)-num(o.precio)))}`:' (supera el presupuesto)'}`:''}. Puntaje total: <b>${fNum(o._total||0)}/${fNum(puntosTotales())}</b>.</p>`).join('');
+      <p style="font-size:12px;margin:4px 0">Valor total ofertado: <b>${esc(montoCompleto(o.precio))}</b> incluidos impuestos${S.presupuesto?`; presupuesto referencial ${esc(montoCompleto(S.presupuesto))}${num(o.precio)<=num(S.presupuesto)?`, con un ahorro de ${esc(montoCompleto(num(S.presupuesto)-num(o.precio)))}`:' (supera el presupuesto)'}`:''}. Puntaje total: <b>${fNum(o._total||0)}/${fNum(puntosTotales())}</b>.</p>`).join('');
   }else{
     const econRows=(label,fn)=>`<tr><th>${label}</th>${calificados.map(o=>`<td class="n">${fn(o)}</td>`).join('')}</tr>`;
     economico=`<table><thead><tr><th>Concepto</th>${calificados.map(o=>`<th class="n">${colH(o)}</th>`).join('')}</tr></thead><tbody>${
@@ -1255,18 +1260,18 @@ function renderActa(R){
         econRows(`IVA (${fNum(ivaP)}%) (USD)`, o=>fUSD(num(o.precio)-num(o.precio)/(1+ivaP/100)))+
         econRows(`Valor total ofertado (USD)`, o=>`<b>${fUSD(o.precio)}</b>`)+
         (S.presupuesto? econRows(`¿Se ajusta al presupuesto referencial?`, o=>num(o.precio)<=num(S.presupuesto)?'Sí':'No') : '')
-      }</tbody></table>${S.presupuesto?`<p style="font-size:11.5px;color:#6B7180">Presupuesto referencial: ${esc(numeroALetras(S.presupuesto))}.</p>`:''}`;
+      }</tbody></table>${S.presupuesto?`<p style="font-size:11.5px;color:#6B7180">Presupuesto referencial: ${esc(montoCompleto(S.presupuesto))} incluidos impuestos.</p>`:''}`;
   }
 
   // CUARTO — adjudicación
   const w=R.winner, dec=decisionActa(R, ofs);
   const notaUnica = R.esUnica ? `<p style="font-size:12.5px"><i>Propuesta única presentada: se recibió una sola oferta. Conforme a las bases, la Comisión se pronuncia expresamente sobre su conveniencia a los intereses institucionales ${R.unico&&R.unico.unicaOk===true?'y la declara <b>conveniente</b>':R.unico&&R.unico.unicaOk===false?'y la declara <b>no conveniente</b>':'(pronunciamiento pendiente)'}.</i></p>` : '';
   const adj = w
-    ? `${notaUnica}<p style="font-size:12.5px"><b>☑ Recomienda la adjudicación</b> a favor de <b>${esc(w.nombre||'')}</b> con RUC ${esc(w.ruc||'____________')}, por un valor total de <b>${esc(numeroALetras(w.precio))}</b>, por ${esc(dec.razonAdjudicacion)}.</p>
+    ? `${notaUnica}<p style="font-size:12.5px"><b>☑ Recomienda la adjudicación</b> a favor de <b>${esc(w.nombre||'')}</b> con RUC ${esc(w.ruc||'____________')}, por un valor total de <b>${esc(montoCompleto(w.precio))}</b> incluidos impuestos, por ${esc(dec.razonAdjudicacion)}.</p>
        <p style="font-size:12.5px">☐ Declara desierto el procedimiento.</p>`
     : R.empatados.length
     ? `${notaUnica}<p style="font-size:12.5px">☐ Recomienda la adjudicación a favor de ____________________.</p>
-       <p style="font-size:12.5px"><i>Las ofertas de ${nombresEmpate(R)} quedaron empatadas en el primer lugar${S.tipo==='puntos'?` con ${fNum(R.empatados[0]._total)} puntos`:` con un precio de ${esc(numeroALetras(R.empatados[0].precio))}`}. La Comisión resuelve el desempate.</i></p>
+       <p style="font-size:12.5px"><i>Las ofertas de ${nombresEmpate(R)} quedaron empatadas en el primer lugar${S.tipo==='puntos'?` con ${fNum(R.empatados[0]._total)} puntos`:` con un precio de ${esc(montoCompleto(R.empatados[0].precio))}`}. La Comisión resuelve el desempate.</i></p>
        <p style="font-size:12.5px">☐ Declara desierto el procedimiento.</p>`
     : `${notaUnica}<p style="font-size:12.5px">☐ Recomienda la adjudicación a favor de ____________________.</p>
        <p style="font-size:12.5px"><b>☑ Declara desierto</b> el procedimiento debido a que ${esc(dec.motivoDesierto)}.</p>`;
@@ -1474,7 +1479,7 @@ function datosActa(){
   const ivaP=num(S.ivaPct)||0;
   const sinIva=p=>fUSD(num(p)/(1+ivaP/100)), ivaVal=p=>fUSD(num(p)-num(p)/(1+ivaP/100));
   const enPres=o=>S.presupuesto?(num(o.precio)<=num(S.presupuesto)?'Sí':'No'):'—';
-  const difPres=o=>{ if(!S.presupuesto) return '—'; const d=num(S.presupuesto)-num(o.precio); return (d<0?'-':'')+fUSD(Math.abs(d)); };
+  const difPres=o=>{ if(!S.presupuesto) return '—'; const d=num(S.presupuesto)-num(o.precio); return (d<0?'-':'')+cifra(Math.abs(d)); };
   const ordenados=R.ranked; // orden de prelación entre las ofertas adjudicables (dentro de presupuesto)
   let data;
   if(S.tipo==='puntos'){
@@ -1491,7 +1496,7 @@ function datosActa(){
     data={
       codigoProc:S.codigo||'—', actaNo:S.actaNo||'001', objeto:S.objeto||'', area:S.area||'', modalidad:S.modalidad||'',
       partida:S.partida||'', lineaNombre:lineaTexto(),
-      presupuestoLetras: S.presupuesto?numeroALetras(S.presupuesto):'—', fuente:fuenteFinanciamientoTexto(),
+      presupuesto: S.presupuesto?cifra(S.presupuesto):SIN, presupuestoLetras: S.presupuesto?numeroALetras(S.presupuesto):SIN, fuente:fuenteFinanciamientoTexto(),
       fechaInvitacion:S.fechaInvitacion||'', fechaLimite:S.fechaLimiteOfertas||'',
       fechaAdj:S.fechaSesion||'____________', horaSesion:S.horaSesion||'__h__', horaCierre:S.horaCierre||'__h__', lugarSesion:S.lugarSesion||'____________',
       memoNro:S.memoNro||'____________', fechaInicio:S.fechaInicio||'____________',
@@ -1506,11 +1511,11 @@ function datosActa(){
         resultadoTec: o._tecPass?'Habilita a la evaluación económica.':(!o._docOk?'No cumple la entrega de documentos.':'No alcanza el umbral técnico.')})),
       ecoOfs: cal.map(o=>({razon:o.nombre||'', ruc:o.ruc||'—', rows:filas(o), columnasMiembros:columnas(o), e:fNum(o._eco||0), ecoMax:fNum(num(grupoEco().peso)),
         tt1:memTot(o,0,true),tt2:memTot(o,1,true),tt3:memTot(o,2,true),tt4:memTot(o,3,true),
-        totProm:fNum(o._total||0), puntosTotal:fNum(puntosTotales()), montoLetras:numeroALetras(o.precio),
-        ahorroTxt: S.presupuesto?(num(o.precio)<=num(S.presupuesto)?('Presupuesto referencial '+numeroALetras(S.presupuesto)+', con un ahorro de '+numeroALetras(num(S.presupuesto)-num(o.precio))+'.'):'Supera el presupuesto referencial.'):''})),
+        totProm:fNum(o._total||0), puntosTotal:fNum(puntosTotales()), monto:cifra(o.precio), montoLetras:numeroALetras(o.precio),
+        ahorroTxt: S.presupuesto?(num(o.precio)<=num(S.presupuesto)?('Presupuesto referencial '+montoCompleto(S.presupuesto)+', con un ahorro de '+montoCompleto(num(S.presupuesto)-num(o.precio))+'.'):'Supera el presupuesto referencial.'):''})),
       decisionUnica: R.esUnica?('Propuesta única presentada: la Comisión se pronuncia sobre su conveniencia a los intereses institucionales'+(R.unico&&R.unico.unicaOk===true?' y la declara conveniente.':R.unico&&R.unico.unicaOk===false?' y la declara no conveniente.':' (pendiente de pronunciamiento).')):'',
       proveedor: w?(w.nombre||''):'____________', proveedorRuc: w?(w.ruc||'____________'):'____________',
-      montoAdjLetras: w?numeroALetras(w.precio):'____________', totalAdj: w?fNum(w._total):'—'
+      monto: w?cifra(w.precio):SIN, montoLetras: w?numeroALetras(w.precio):SIN, totalAdj: w?fNum(w._total):'—'
     };
     Object.assign(data, firmaFijas(votM,'v'), firmaFijas(sinVoto,'s'), {firmasVoto:firmasPorFila(votM,'v'), firmasSinVoto:firmasPorFila(sinVoto,'s')});
   } else {
@@ -1518,7 +1523,7 @@ function datosActa(){
     const miembroDatos=m=>({nombre:m.nombre||'(por designar)', cargo:m.cargo||'', rol:m.rol||'', asistencia:asistenciaDe(m)});
     data={
       objeto:S.objeto||'', area:S.area||'', modalidad:S.modalidad||'',
-      presupuesto: S.presupuesto?fUSD(S.presupuesto):'—', presupuestoLetras: S.presupuesto?numeroALetras(S.presupuesto):'',
+      presupuesto: S.presupuesto?cifra(S.presupuesto):SIN, presupuestoLetras: S.presupuesto?numeroALetras(S.presupuesto):SIN,
       partida:S.partida||'', lineaNombre:lineaTexto(), lineaCod:S.lineaCod||'', lineaNom:S.lineaNom||'',
       fechaInvitacion:S.fechaInvitacion||'', fechaLimite:S.fechaLimiteOfertas||'',
       fechaSesion:S.fechaSesion||'____________', fechaAdj:S.fechaSesion||'', horaSesion:S.horaSesion||'__h__', horaCierre:S.horaCierre||'__h__', lugarSesion:S.lugarSesion||'____________',
@@ -1532,11 +1537,11 @@ function datosActa(){
       monto1: ofs[0]?fUSD(ofs[0].precio):'', monto2: ofs[1]?fUSD(ofs[1].precio):'', monto3: ofs[2]?fUSD(ofs[2].precio):'',
       tecnicos: ofs.map(o=>({razon:o.nombre||'', resultado:o._tecPass?(o.descal?'RECHAZADA':'CALIFICA'):'NO CALIFICA',
           reqs:gateList().map(r=>({req:r.nombre, res:o.gates[r.id]===true?'Cumple':o.gates[r.id]===false?'No cumple':'—'}))})),
-      economicos: cal.map(o=>({razon:o.nombre||'', sinIva:sinIva(o.precio), iva:ivaVal(o.precio), total:fUSD(o.precio),
+      economicos: cal.map(o=>({razon:o.nombre||'', sinIva:sinIva(o.precio), iva:ivaVal(o.precio), total:cifra(o.precio),
         enPresupuesto:enPres(o), difPresupuesto:difPres(o), puntajeEco:'—', puntajeTotal:'—'})),
       prelacion: ordenados.map((o,i)=>({orden:i+1, razon:o.nombre||'', tec:'Cumple', eco:'—', totalPts:fUSD(o.precio)})),
       proveedor: w?(w.nombre||''):'____________', proveedorRuc: w?(w.ruc||'____________'):'____________',
-      montoTotal: w?fUSD(w.precio):'____________', montoLetras: w?numeroALetras(w.precio):SIN,
+      montoTotal: w?cifra(w.precio):SIN, monto: w?cifra(w.precio):SIN, montoLetras: w?numeroALetras(w.precio):SIN,
       ...rechazosActa(ofs)
     };
     Object.assign(data, firmaFijas(votM,'v'), firmaFijas(sinVoto,'s'), {firmasVoto:firmasPorFila(votM,'v'), firmasSinVoto:firmasPorFila(sinVoto,'s')});
