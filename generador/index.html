@@ -2373,7 +2373,23 @@ function noCumplidos(){ return D().items.map(function(it,i){ return it.desc&&it.
 function avisoNoCumplio(){ return '«No cumplió» en el ítem '+noCumplidos().join(', ')+': este contrato no se renueva. Haz un proceso nuevo con otro proveedor.'; }
 function cartelNC(){
   if(!esRenov()||!noCumplidos().length) return '';
-  return "<div style='background:#FBECEC;border:1.5px solid #E7C3C3;border-radius:10px;padding:12px 14px;margin-top:12px;font-size:13px;color:#B23B3B;font-weight:700;line-height:1.45'>"+avisoNoCumplio()+"</div>";
+  return "<div style='background:#FBECEC;border:1.5px solid #E7C3C3;border-radius:10px;padding:12px 14px;margin-top:12px;font-size:13px;color:#B23B3B;font-weight:700;line-height:1.45'>"+avisoNoCumplio()
+   +"<div style='margin-top:10px'><button type='button' onclick='nuevoConOtroProveedor()' style='all:unset;cursor:pointer;background:#B23B3B;color:#fff;font-weight:700;font-size:13px;padding:9px 14px;border-radius:8px'>Abrir proceso nuevo con otro proveedor</button></div></div>";
+}
+// Copia lo que describe el servicio; ni el proveedor, ni precios, ni fechas, ni presupuesto.
+function nuevoConOtroProveedor(){
+  var c=cur(); if(!c) return;
+  var ya=ST.exps.find(function(e){ return e.id===c.data.sucesorId; });
+  if(ya){ ST.curId=ya.id; ST.step=0; ST.nav='captura'; save(); render(); arriba(); toast('Ya lo habías abierto: te lo muestro.'); return; }
+  var o=c.data;
+  newExp(('Proceso nuevo · '+(o.objeto||c.nombre)).slice(0,60));
+  var d=D();
+  ['areaId','bienServicio','objeto','partida','partidaOtroCod','partidaOtroNom','fuente','formaPago','condicionesEspecificas','plazo'].forEach(function(k){ d[k]=o[k]; });
+  d.tipoProceso='Comparación de precios';
+  d.items=o.items.filter(function(it){ return it.desc; }).map(function(it){ return {desc:it.desc,unidad:it.unidad,cantidad:it.cantidad,punit:'',iva:it.iva}; });
+  o.sucesorId=cur().id;
+  ST.step=0; ST.nav='captura'; save(); render(); arriba();
+  toast('Proceso nuevo abierto, sin el proveedor anterior.');
 }
 function nItems(){ return D().items.filter(function(it){ return it.desc; }).length; }
 // Lo último que se quitó, para poder deshacerlo.

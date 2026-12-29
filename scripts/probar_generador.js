@@ -91,6 +91,13 @@ ok(w.buildTemplateData().items[0].cumplio==='Cumplió','{cumplio} sale «Cumpli�
 w.D().items[0].cumple='no';
 ok(w.documents()[0].ready===false && /otro proveedor/.test(w.documents()[0].bloqueo) && /otro proveedor/.test(w.cartelNC()),'con un «No cumplió» el informe queda bloqueado y manda a un proceso nuevo con otro proveedor');
 ok(w.documents()[1].ready===false,'y tampoco sale la solicitud de cotización');
+{ const viejo=w.cur().id, n=w.ST.exps.length;
+  w.nuevoConOtroProveedor();
+  const d2=w.D();
+  ok(w.ST.exps.length===n+1 && d2.tipoProceso==='Comparación de precios' && d2.objeto===d.objeto && d2.items[0].desc===d.items[0].desc && !d2.items[0].cumple && !d2.provs[0].razon,'el botón abre el proceso nuevo con objeto y detalle, sin el proveedor anterior');
+  w.ST.curId=viejo; w.nuevoConOtroProveedor();
+  ok(w.ST.exps.length===n+1,'y la segunda vez no lo duplica');
+  w.ST.exps.pop(); w.ST.curId=viejo; delete w.D().sucesorId; }
 ok(w.checklistPendientes().some(x=>x.label==='El proveedor cumplió todos los ítems'),'y el envío a la Unidad lo señala');
 w.D().items[0].cumple='cumple';
 w.save();
