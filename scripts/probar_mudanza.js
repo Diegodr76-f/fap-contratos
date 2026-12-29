@@ -60,7 +60,7 @@ const TRABAJO={ fap_v3:{cfg:{ac:'Ana Ejemplo'},exps:[{id:'e1'},{id:'e2'}]}, fap_
   console.log('\n3 · El botón en las herramientas');
   const aviso=(host,op)=>{ op=op||{}; const d=new JSDOM('<body></body>').window.document; let va=null;
     const win={}; win.top=op.marco?{}:win; win.self=win;
-    new Function('window','location','document','localStorage',lee('mudanza/aviso.js').replace('ACTIVO = false','ACTIVO = '+!!op.activo))(win,{hostname:host,pathname:'/fap-contratos/clm/',search:op.search||'',hash:'#/contratos',replace:u=>{ va=u; }},d,{getItem:()=>op.lista||null});
+    new Function('window','location','document','localStorage',lee('mudanza/aviso.js').replace(/ACTIVO = \w+/,'ACTIVO = '+!!op.activo))(win,{hostname:host,pathname:'/fap-contratos/clm/',search:op.search||'',hash:'#/contratos',replace:u=>{ va=u; }},d,{getItem:()=>op.lista||null});
     return {barra:!!d.getElementById('ver-mudanza'),va}; };
   const gh='diegodr76-f.github.io';
   ok(/ACTIVO = (true|false);/.test(lee('mudanza/aviso.js')),'hay un solo interruptor');

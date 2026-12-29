@@ -3,9 +3,9 @@
      · quien ya pasó su trabajo (mudanza/index.html) entra directo a la misma pantalla en la nueva;
      · a quien no, le muestra el botón del menú (.btn-mudanza, en La Mágica y el CLM), que nace oculto.
    No se puede cerrar: desaparece para siempre al pasar el trabajo.
-   ACTIVO apagado: nadie ve nada. Se prende el día del cambio; antes, «?mudanza=prueba» lo muestra. */
+   ACTIVO en false lo apaga: nadie ve nada ni pasa solo, salvo con «?mudanza=prueba». Prendido el 29 de diciembre de 2026. */
 (function(){
-  var ACTIVO = false;
+  var ACTIVO = true;
   var NUEVA = 'https://gestionfap.fias.org.ec';
   var VIEJAS = ['diegodr76-f.github.io', 'fap-contratos.drodriguez-97d.workers.dev'];
   if(VIEJAS.indexOf(location.hostname) < 0 || window.top !== window.self) return;
