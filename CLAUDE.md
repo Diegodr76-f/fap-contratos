@@ -939,7 +939,7 @@ el interruptor prendido: `seguimiento` (una fila por contrato, `datos` jsonb), `
 leer lo propio de la base (`SYNC.on` apagado), `saveCLM()` no guarda nada, para no pisarlo con un
 estado vacío. La copia vieja del navegador se sube una vez, sin pisar lo que la base ya tenga y solo
 de los contratos y solicitudes de esa persona (`migrarLocal()`), y se deja como respaldo. Quién puede
-escribir qué lo decide la base; `02_prueba_de_reglas.sql` exige correr antes 01, 06, 07, 08, 09 y 11.
+escribir qué lo decide la base; `02_prueba_de_reglas.sql` exige correr antes 01, 06, 07, 08, 09, 11, 12 y 13.
 Sección 34 de `probar_clm.js`.
 
 **Solo consulta (auditoría)**: quien está en `acceso_consulta` (`supabase/12_consulta.sql`), y no en
@@ -958,6 +958,34 @@ GitHub avise. Del error se imprime solo el estado HTTP y el código: el mensaje 
 incumplida trae la fila entera, y el registro del robot es público. Mientras el Excel sea la fuente,
 manda sobre la base: corregir un contrato en Supabase no sirve, el robot lo pisa al día siguiente.
 Sección 7 de `probar_robot.py`.
+
+## La mudanza a `gestionfap.fias.org.ec` — `mudanza/`
+
+**Lo que guarda un navegador es de una sola dirección**: al cambiar de dominio, el mismo navegador
+empieza en blanco. Así se perdió la biblioteca de Instrumentos en diciembre de 2026 —el navegador
+nuevo subió la de fábrica encima de la buena—. Cuatro cosas lo impiden hoy:
+
+- **Nada se sube hasta haber leído la base** (`NUBE.leida`), en Instrumentos y en La Mágica. Si la
+  lectura falla no se sube nada y se reintenta; si la base aparece vacía, no se borra lo de aquí: se
+  vuelve a subir. En La Mágica, en un navegador nuevo **manda la Hoja de Datos de la nube** y lo
+  escrito aquí solo llena lo vacío (`unirCfg()`, que junta las áreas por nombre); y **solo se borra de
+  la nube lo que la AC quita** en esa sesión: lo que falta al abrir se trae.
+- **La Mágica sube todo lo suyo**: además de la Hoja de Datos y los expedientes, `historial` y
+  `tpl:<archivo>` (las plantillas subidas a mano; al abrir se pide solo su huella, no el Word). La
+  huella va sobre `jsonEstable()`: con `JSON.stringify` a secas salían «(copia de la nube)» de más.
+- **`mudanza/index.html` pasa el trabajo con un botón.** En la dirección vieja guarda una copia entera
+  (`CLAVES`, lista blanca: ni la frase ni la sesión) en la fila `mudanza:<navegador>` de `magica`, **la
+  vuelve a leer para comprobarla**, y abre por detrás La Mágica, Instrumentos y el CLM para que suban
+  con sus propias reglas. Solo si todo quedó ofrece pasar; no borra nada. En la nueva baja lo de cada
+  herramienta y pone lo que ninguna sube sola (Calificador, Planificador), sin pisar lo que haya. Una
+  herramienta que guarde algo nuevo solo en el navegador: su clave va a `CLAVES` y a `ponerSueltas()`.
+- **`supabase/13_versiones.sql`**: lo que se pisa o se borra en `magica` e `instrumentos` queda en
+  `versiones` 60 días (una por hora). Se devuelve con `select public.recuperar_version(<id>);`.
+
+`mudanza/aviso.js` es la franja que lo ofrece en las direcciones viejas, con **un solo interruptor**
+(`ACTIVO`): se prende el día del cambio, y entonces quien ya pasó entra directo a la misma pantalla en la
+nueva. Para probarlo antes: `?mudanza=prueba`. Una herramienta nueva lo carga con la misma línea que las
+demás. `node scripts/probar_mudanza.js` y la sección 35 de `probar_generador.js`.
 
 ## La plataforma de bienes — `bienes/index.html`
 

@@ -1304,8 +1304,13 @@ seccion('35 · La nube: lo de cada AC se guarda en la tabla `magica` sin perder 
 {
   // Base de mentira con la misma forma que usa la página: from().select/upsert/delete.
   const filas=[]; // {dueno,clave,datos}
+  // jsonb devuelve las claves en otro orden: la base de mentira también, para que se note.
+  const jsonb=v=>Array.isArray(v)?v.map(jsonb):v&&typeof v==='object'?Object.keys(v).sort((x,y)=>x.length-y.length||(x<y?-1:1)).reduce((o,k)=>(o[k]=jsonb(v[k]),o),{}):v;
+  const pedidos=[];
   const db={ from(){ return {
-    select(){ return { eq:(c,v)=>Promise.resolve({data:filas.filter(f=>f.dueno===v).map(f=>({clave:f.clave,datos:JSON.parse(JSON.stringify(f.datos))}))}) }; },
+    select(cols){ const t=[]; pedidos.push(cols);
+      const q={ eq:(c,v)=>(t.push(f=>f[c]===v),q), like:(c,v)=>(t.push(f=>f[c].startsWith(v.replace('%',''))),q), not:(c,_,v)=>(t.push(f=>!f[c].startsWith(v.replace('%',''))),q),
+        then:(si,no)=>Promise.resolve({data:filas.filter(f=>t.every(g=>g(f))).map(f=>/h:/.test(cols)?{clave:f.clave,h:f.datos.h}:{clave:f.clave,datos:jsonb(JSON.parse(JSON.stringify(f.datos)))})}).then(si,no) }; return q; },
     upsert(arr){ arr.forEach(x=>{ const i=filas.findIndex(f=>f.dueno===x.dueno&&f.clave===x.clave); if(i<0) filas.push(x); else filas[i]=x; }); return Promise.resolve({}); },
     delete(){ return { eq:(c,v)=>({ in:(c2,ks)=>{ ks.forEach(k=>{ const i=filas.findIndex(f=>f.dueno===v&&f.clave===k); if(i>=0) filas.splice(i,1); }); return Promise.resolve({}); } }) }; }
   }; } };
@@ -1335,6 +1340,50 @@ seccion('35 · La nube: lo de cada AC se guarda en la tabla `magica` sin perder 
   // La AC de otro correo no ve nada de esto.
   const c=conNube(); c.NUBE.correo='luis@fias.org'; await c.nubeSincronizar();
   ok(c.ST.exps.length===0,'otra persona no recibe los expedientes de Ana');
+
+  // Lo que pasó con Instrumentos en el cambio de dominio: un navegador nuevo, a media bajada, subía
+  // lo suyo —en blanco— encima de lo bueno.
+  const mia=c=>filas.find(f=>f.dueno==='ana@fias.org'&&f.clave===c);
+  a.ST.cfg.ac='Ana Ejemplo'; a.ST.cfg.areas=[{id:'a1',ap:'Reserva Ejemplo',siglas:'RE'},{id:'a2',ap:'Parque Ejemplo',siglas:'PE'}]; a.ST.exps[0].data.areaId='a1'; a.save(); await a.nubeEmpujar();
+  const n1=conNube(); n1.ST.cfg.ac='Ana'; n1.ST.cfg.areas=[{id:'z9',ap:'reserva ejemplo',siglas:'',lugar:'Oficina nueva'}]; n1.newExp('Hecho en la dirección nueva'); n1.D().areaId='z9';
+  const leyendo=n1.nubeLeer(); n1.save(); await n1.nubeEmpujar();
+  ok(mia('cfg').datos.cfg.areas.length===2,'mientras no ha leído la base, un navegador nuevo no sube nada');
+  await leyendo;
+  ok(n1.ST.cfg.ac==='Ana Ejemplo' && n1.ST.cfg.areas.map(x=>x.id).join()==='a1,a2' && mia('cfg').datos.cfg.ac==='Ana Ejemplo','en un navegador nuevo manda la Hoja de Datos de la nube, aunque aquí se haya escrito otra');
+  ok(n1.ST.cfg.areas[0].lugar==='Oficina nueva' && n1.ST.exps.find(e=>/dirección nueva/.test(e.nombre)).data.areaId==='a1','lo que solo estaba aquí llena lo vacío, y el proceso apunta al área que quedó');
+  const roto=conNube(); roto.newExp('Sin leer'); const antes=JSON.stringify(filas); const from=db.from; db.from=()=>{ throw new Error('sin red'); };
+  await roto.nubeLeer(); db.from=from;
+  ok(JSON.stringify(filas)===antes && roto.NUBE.estado==='error' && !roto.NUBE.leida,'si la lectura falla, no sube nada y lo dice');
+  await roto.nubeEmpujar();
+  ok(roto.NUBE.leida && filas.some(f=>f.datos.nombre==='Sin leer'),'y al reintentar lee primero y después sube');
+
+  // Un proceso editado y no subido (pestaña cerrada antes de tiempo) no se duplica al volver.
+  await a.nubeSincronizar(); const cuantos=a.ST.exps.length; a.ST.exps[0].nombre='Editado y sin subir'; a.save();
+  await a.nubeSincronizar();
+  ok(a.ST.exps.length===cuantos,'si la base no cambió, no sale una «copia de la nube» de más',a.ST.exps.map(e=>e.nombre).join(' | '));
+  // Las huellas de la versión anterior (dependían del orden de las claves) se rehacen.
+  const viejas={}; Object.entries(a.nubeFilas()).forEach(([k,v])=>viejas[k]=a.huella(JSON.stringify(v)));
+  const v1=conNube(win=>{ win.localStorage.setItem('fap_v3',a.localStorage.getItem('fap_v3')); win.localStorage.setItem('fap_nube',JSON.stringify({correo:'ana@fias.org',hash:viejas})); });
+  v1.nubeLeerHash(); v1.ST.exps[0].nombre='Editado con la versión nueva'; await v1.nubeSincronizar();
+  ok(v1.ST.exps.length===cuantos,'al pasar de la versión anterior tampoco se duplica nada',v1.ST.exps.map(e=>e.nombre).join(' | '));
+
+  // El navegador perdió un proceso (sin espacio, por ejemplo): vuelve de la base en vez de borrarse allá.
+  await a.nubeSincronizar(); const perdido=a.ST.exps[1].id; a.ST.exps.splice(1,1); await a.nubeSincronizar();
+  ok(a.ST.exps.some(e=>e.id===perdido) && !!mia('exp:'+perdido),'lo que falta al abrir se trae de la nube: solo se borra lo que la AC quita');
+
+  // Historial y plantillas propias: antes vivían solo en el navegador.
+  a.saveHistorial([{expId:'e1',fecha:'2026-10-01'}]); a.TPL_PROPIAS['7_Orden_de_compra.docx']='V29yZCBwcm9waW8='; a.guardarPropias(); await a.nubeEmpujar();
+  const n2=conNube(win=>win.localStorage.setItem('fap_historial',JSON.stringify([{expId:'e2',fecha:'2026-11-01'}]))); pedidos.length=0; await n2.nubeSincronizar();
+  ok(n2.loadHistorial().map(h=>h.expId).join()==='e1,e2' && mia('historial').datos.length===2,'el historial viaja, y los dos se juntan sin repetir');
+  ok(n2.ST.tpls['7_Orden_de_compra.docx']==='V29yZCBwcm9waW8=' && n2.tplEsPropia('7_Orden_de_compra.docx'),'la plantilla que subió a mano también');
+  pedidos.length=0; await n2.nubeSincronizar();
+  ok(pedidos.join('|')==='clave,datos|clave,h:datos->>h','y no se vuelve a bajar el Word si no cambió',pedidos.join('|'));
+  n2.delTpl('7_Orden_de_compra.docx'); await n2.nubeEmpujar();
+  ok(!mia('tpl:7_Orden_de_compra.docx'),'quitarla la quita de la nube');
+
+  // La base se vació: lo que aquí consta como «ya guardado» se vuelve a subir.
+  filas.length=0; await n2.nubeSincronizar();
+  ok(n2.ST.exps.length>0 && filas.filter(f=>/^exp:/.test(f.clave)).length===n2.ST.exps.length,'si la base aparece vacía, se sube todo otra vez en vez de darlo por guardado');
 
   // Sin sesión: save() no intenta nada y La Mágica sigue igual.
   const d=nuevoDom(); d.newExp('Solo local'); ok(d.NUBE.db===null && d.ST.exps.length===1,'sin sesión todo queda en el navegador');

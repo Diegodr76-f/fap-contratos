@@ -1141,6 +1141,10 @@ function validarConPython(b64, nombre){
     C.document.querySelector('#modal .m-pie .btn.sec').click();
     await p0; await espera(900);
     ok(C.eval('NUBE.estado') === 'local' && !llamadas.length && filas.size === antes && C.eval('historial.length') === 1, '«Seguir solo aquí» no sube ni trae nada', llamadas.join());
+    // La base aparece vacía (se perdió, no «se borró en otra computadora»): no se quita nada de aquí.
+    const nB = B2.E('plantillas.length'); filas.clear();
+    const V = await abrirEn(guardado(B2.w)); await listo(V.w);
+    ok(nB > 0 && V.E('plantillas.length') === nB && [...filas.keys()].filter(k => k.startsWith('pl:')).length === nB, 'si la base aparece vacía, no borra las plantillas de aquí: las vuelve a subir', V.E('plantillas.length') + ' de ' + nB);
     ok(![...A.errs, ...B.errs, ...A2.errs, ...B2.errs, ...A3.errs, ...errs0].length, 'sin errores de JavaScript', [...A.errs, ...B.errs, ...A2.errs, ...B2.errs, ...A3.errs, ...errs0].join(' | '));
   }
 

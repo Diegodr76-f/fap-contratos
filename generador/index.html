@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Herramienta FAP — Rellenado de plantillas</title>
+<script defer src="../mudanza/aviso.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Titillium+Web:wght@300;400;600;700&amp;display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/pizzip@3.2.0/dist/pizzip.min.js"></script>
@@ -237,6 +238,7 @@ function guardarPropias(){
   var marcas={}; for(var k in TPL_PROPIAS){ if(TPL_PROPIAS.hasOwnProperty(k)) marcas[k]=true; }
   var ok=lsSet('fap_tpls_propias_data', JSON.stringify(TPL_PROPIAS), 'la plantilla');
   lsSet('fap_tpls_propias', JSON.stringify(marcas), 'la plantilla');
+  nubeProgramar();
   return ok;
 }
 function tplEsPropia(slot){ return !!TPL_PROPIAS[slot]; }
@@ -3117,7 +3119,14 @@ function saveHistorial(h){
     downloadBlob(JSON.stringify(viejos,null,2),'FAP_historial_archivado_'+new Date().toISOString().slice(0,10)+'.json','application/json');
     toast('El historial llegó a '+HIST_MAX+' registros: se descargaron los '+viejos.length+' más antiguos en un archivo aparte.');
   }
-  return lsSet('fap_historial',JSON.stringify(h),'el historial');
+  var ok=lsSet('fap_historial',JSON.stringify(h),'el historial'); nubeProgramar(); return ok;
+}
+// Dos historiales en uno: el mismo cierre es el mismo expediente en el mismo momento.
+function unirHistorial(a,b){
+  var clave=function(x){ return (x.expId||'')+'|'+(x.fecha||''); }, vistos={}, h=a.slice();
+  h.forEach(function(x){ vistos[clave(x)]=true; });
+  b.forEach(function(x){ if(!vistos[clave(x)]){ h.push(x); vistos[clave(x)]=true; } });
+  return h.sort(function(x,y){ return (x.fecha||'').localeCompare(y.fecha||''); });
 }
 // Documento de cierre real por tipo de proceso:
 //  · Servicio                 -> Informe de satisfacción (id 'recep', plantilla 10 o 18 en compra directa)
@@ -3226,13 +3235,7 @@ function restaurarRespaldo(o){
     var nuevos=0;
     (o.exps||[]).forEach(function(e){ if(!por[e.id]){ ST.exps.push(e); nuevos++; } });
     if(!ST.curId && ST.exps.length) ST.curId=ST.exps[0].id;
-    if(Array.isArray(o.historial)){
-      var h=loadHistorial(), vistos={};
-      h.forEach(function(x){ vistos[(x.expId||'')+'|'+(x.fecha||'')]=true; });
-      o.historial.forEach(function(x){ var k=(x.expId||'')+'|'+(x.fecha||''); if(!vistos[k]){ h.push(x); vistos[k]=true; } });
-      h.sort(function(a,b){ return (a.fecha||'').localeCompare(b.fecha||''); });
-      saveHistorial(h);
-    }
+    if(Array.isArray(o.historial)) saveHistorial(unirHistorial(loadHistorial(),o.historial));
     toast('Respaldo combinado: '+nuevos+' expediente(s) nuevo(s).');
   }
   if(o.propias){ for(var k in o.propias){ if(o.propias.hasOwnProperty(k)){ TPL_PROPIAS[k]=o.propias[k]; ST.tpls[k]=o.propias[k]; } } guardarPropias(); }
@@ -3812,19 +3815,37 @@ function precargaVista(){ var c=cur(); if(c&&c.precarga){ c.precarga.visto=true;
 
 //===================== LA NUBE (Supabase, tabla `magica`) =====================
 // El navegador sigue siendo la copia de trabajo —sin señal todo funciona igual—; la base
-// guarda una copia por AC: la fila 'cfg' (Hoja de Datos) y una fila 'exp:<id>' por expediente.
+// guarda una copia por AC: 'cfg' (Hoja de Datos), una fila 'exp:<id>' por expediente, 'historial' y
+// una 'tpl:<archivo>' por cada plantilla que subió a mano.
 // Quién ve qué lo deciden las reglas de la base (supabase/08_magica.sql), no esta página.
 // Entrar es opcional: sin sesión La Mágica trabaja como siempre, solo en este navegador.
 var NUBE_URL='https://ydbjbrxfejcvtlhcslza.supabase.co', NUBE_KEY='sb_publishable_V4aHNDinxcKd66h1DbjJjg_rZvjznGJ';
 var NUBE_LS='fap_nube';   // {correo, hash:{clave: huella de lo último que la base confirmó}}
-var NUBE={ db:null, correo:'', estado:'', hash:{}, t:null, ocupado:false, otra:false };
+var NUBE={ db:null, correo:'', estado:'', hash:{}, t:null, ocupado:false, otra:false, leida:false, leyendo:false };
 function huella(s){ var h=5381,i; for(i=0;i<s.length;i++) h=((h<<5)+h+s.charCodeAt(i))|0; return s.length+':'+(h>>>0); }
+// La base (jsonb) devuelve las claves en otro orden: la huella se toma con las claves ordenadas,
+// como en Instrumentos. Sin eso, un proceso sin cambios parecía cambiado en la base y salía una
+// «(copia de la nube)» de más.
+function jsonEstable(v){ return JSON.stringify(v,function(k,x){ return x&&typeof x==='object'&&!Array.isArray(x) ? Object.keys(x).sort().reduce(function(o,c){ o[c]=x[c]; return o; },{}) : x; }); }
+// La huella de una plantilla va dentro de su fila (`h`): al abrir se pide solo eso, no el Word.
+function huellaFila(k,d){ return k.indexOf('tpl:')===0 ? d.h : huella(jsonEstable(d)); }
 function nubeFilas(){
-  var f={ cfg:{cfg:ST.cfg,curId:ST.curId} };
+  var f={ cfg:{cfg:ST.cfg,curId:ST.curId} }, h=loadHistorial();
   ST.exps.forEach(function(e){ f['exp:'+e.id]=e; });
+  if(h.length) f.historial=h;
+  for(var s in TPL_PROPIAS) if(TPL_PROPIAS.hasOwnProperty(s)) f['tpl:'+s]={h:huella(TPL_PROPIAS[s]),b64:TPL_PROPIAS[s]};
   return f;
 }
-function nubeGuardaHash(){ lsSet(NUBE_LS,JSON.stringify({correo:NUBE.correo,hash:NUBE.hash}),'el estado de la nube'); }
+// Lo último que la base confirmó. Hasta diciembre de 2026 la huella dependía del orden de las
+// claves: la de lo que aquí no cambió se rehace, para que nada parezca cambiado por eso.
+function nubeLeerHash(){
+  NUBE.hash={};
+  try{ var g=JSON.parse(localStorage.getItem(NUBE_LS)||'null'); if(!g||g.correo!==NUBE.correo||!g.hash) return;
+    NUBE.hash=g.hash; if(g.v===2) return;
+    var f=nubeFilas(); for(var k in f) if(NUBE.hash[k]&&NUBE.hash[k]===huella(JSON.stringify(f[k]))) NUBE.hash[k]=huellaFila(k,f[k]);
+  }catch(e){ NUBE.hash={}; }
+}
+function nubeGuardaHash(){ lsSet(NUBE_LS,JSON.stringify({v:2,correo:NUBE.correo,hash:NUBE.hash}),'el estado de la nube'); }
 function nubeEstado(e){ NUBE.estado=e; var el=document.getElementById('nubebar'); if(el) el.innerHTML=nubeChipHTML(); }
 function nubeChipHTML(){
   var s=NUBE.estado; if(!s) return '';
@@ -3840,59 +3861,126 @@ async function nubeEntrar(){
 // Sube lo que cambió desde lo último que la base confirmó, y borra lo que la AC quitó.
 async function nubeEmpujar(){
   if(!NUBE.db||!NUBE.correo) return;
+  // Sin haber leído antes la base no se sube nada: un navegador nuevo —el cambio de dominio—
+  // subía su Hoja de Datos en blanco encima de la buena. Ya pasó con Instrumentos.
+  if(!NUBE.leida) return nubeLeer();
   if(NUBE.ocupado){ NUBE.otra=true; return; }
   NUBE.ocupado=true;
   try{
     do{
       NUBE.otra=false;
-      var f=nubeFilas(), nuevos={}, subir=[], borrar=[], k;
-      for(k in f){ var j=JSON.stringify(f[k]), h=huella(j); nuevos[k]=h; if(NUBE.hash[k]!==h) subir.push({dueno:NUBE.correo,clave:k,datos:JSON.parse(j),actualizado:new Date().toISOString()}); }
-      for(k in NUBE.hash) if(k.indexOf('exp:')===0 && !f[k]) borrar.push(k);
-      if(!subir.length&&!borrar.length) break;
+      var f=nubeFilas(), tandas=[[]], borrar=[], k, i;
+      for(k in f){ var h=huellaFila(k,f[k]); if(NUBE.hash[k]===h) continue;
+        var fila={h:h,x:{dueno:NUBE.correo,clave:k,datos:JSON.parse(JSON.stringify(f[k])),actualizado:new Date().toISOString()}};
+        if(k.indexOf('tpl:')===0) tandas.push([fila]); else tandas[0].push(fila); }   // cada Word, en su propio envío
+      for(k in NUBE.hash) if(/^(exp|tpl):/.test(k) && !f[k]) borrar.push(k);
+      tandas=tandas.filter(function(t){ return t.length; });
+      if(!tandas.length&&!borrar.length) break;
       nubeEstado('sync');
-      if(subir.length){ var r=await NUBE.db.from('magica').upsert(subir); if(r.error) throw r.error; }
+      for(i=0;i<tandas.length;i++){
+        var r=await NUBE.db.from('magica').upsert(tandas[i].map(function(t){ return t.x; })); if(r.error) throw r.error;
+        tandas[i].forEach(function(t){ NUBE.hash[t.x.clave]=t.h; }); nubeGuardaHash();
+      }
       if(borrar.length){ var d=await NUBE.db.from('magica').delete().eq('dueno',NUBE.correo).in('clave',borrar); if(d.error) throw d.error; }
-      subir.forEach(function(x){ NUBE.hash[x.clave]=nuevos[x.clave]; });
       borrar.forEach(function(c){ delete NUBE.hash[c]; });
       nubeGuardaHash();
     }while(NUBE.otra);
     nubeEstado('ok');
-  }catch(e){ nubeEstado((typeof navigator!=='undefined'&&navigator.onLine===false)?'sin':'error'); }
+  }catch(e){ nubeFallo(); }
   NUBE.ocupado=false;
 }
+function nubeFallo(){ nubeEstado((typeof navigator!=='undefined'&&navigator.onLine===false)?'sin':'error'); }
 function nubeProgramar(){ if(!NUBE.db||!NUBE.correo) return; clearTimeout(NUBE.t); NUBE.t=setTimeout(nubeEmpujar,700); }
+// Dos Hojas de Datos: manda la primera y la otra llena solo lo vacío. Las áreas se juntan —son la
+// misma si tienen el mismo id o el mismo nombre— y `mapa` dice qué id pasó a ser cuál.
+function unirCfg(manda,otra,mapa){
+  var vacio=function(v){ return !String(v==null?'':v).replace(/x/gi,'').trim(); };
+  var nom=function(a){ return String(a.ap||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().trim(); };
+  var llena=function(a){ return !vacio(a.ap)||!vacio(a.siglas); };
+  var r=Object.assign({},CFG_DEF,manda), k;
+  for(k in CFG_DEF) if(k!=='areas' && vacio(r[k]) && !vacio((otra||{})[k])) r[k]=otra[k];
+  var areas=((manda||{}).areas||[]).filter(llena).map(function(a){ return Object.assign({},a); });
+  ((otra||{}).areas||[]).filter(llena).forEach(function(a){
+    var m=areas.find(function(x){ return x.id===a.id; }) || areas.find(function(x){ return nom(a)&&nom(x)===nom(a); });
+    if(!m){ areas.push(a); return; }
+    if(m.id!==a.id) mapa[a.id]=m.id;
+    for(var c in a) if(vacio(m[c])) m[c]=a[c];
+  });
+  if(areas.length) r.areas=areas;
+  return r;
+}
 // Primera lectura con sesión: junta lo de la base con lo de este navegador SIN perder nada.
 //  · solo cambió la base → se toma la de la base; solo cambió aquí → se sube;
-//  · cambiaron las dos (o este navegador nunca se había sincronizado) → se queda lo de aquí y
-//    la versión de la base entra como «(copia de la nube)», para que la AC decida.
+//  · un proceso que cambió en las dos (o este navegador nunca se había sincronizado) → se queda lo
+//    de aquí y la versión de la base entra como «(copia de la nube)», para que la AC decida;
+//  · la Hoja de Datos y el historial se juntan: en un navegador nuevo, manda la Hoja de la nube.
+// Lo que la base tiene y aquí falta se trae siempre: quitar algo lo borra de la nube al momento,
+// así que si falta al abrir es que este navegador lo perdió.
 async function nubeSincronizar(){
-  var r=await NUBE.db.from('magica').select('clave,datos').eq('dueno',NUBE.correo);
+  var tabla=function(cols){ return NUBE.db.from('magica').select(cols).eq('dueno',NUBE.correo); };
+  // Las copias de la mudanza (mudanza/index.html) también viven en esta tabla: aquí no se bajan.
+  var r=await tabla('clave,datos').not('clave','like','tpl:%').not('clave','like','mudanza:%');
   if(r.error) throw r.error;
-  var cambio=false;
+  var t=await tabla('clave,h:datos->>h').like('clave','tpl:%');
+  if(t.error) throw t.error;
+  if(!r.data.length&&!t.data.length) NUBE.hash={};   // la base vacía: nada está confirmado, se sube todo otra vez
+  var faltan=t.data.filter(function(x){
+    var k=x.clave, s=k.slice(4), lh=TPL_PROPIAS[s]?huella(TPL_PROPIAS[s]):undefined, base=NUBE.hash[k];
+    if(!TPL_SLOTS.some(function(y){ return y.f===s; })) return false;
+    if(lh===x.h) NUBE.hash[k]=x.h;
+    return lh!==x.h && (lh===undefined||lh===base);   // si cambiaron las dos, manda la de aquí
+  });
+  for(var i=0;i<faltan.length;i++){
+    var p=await tabla('datos').eq('clave',faltan[i].clave); if(p.error) throw p.error;
+    if(!p.data.length) continue;
+    var slot=faltan[i].clave.slice(4), b64=p.data[0].datos.b64;
+    TPL_PROPIAS[slot]=b64; ST.tpls[slot]=b64; NUBE.hash[faltan[i].clave]=huella(b64);
+  }
+  // De aquí en adelante no se espera nada: lo que la AC escriba mientras tanto no se cruza.
+  var cambio=!!faltan.length, mapa={};
+  if(faltan.length) guardarPropias();
   (r.data||[]).forEach(function(fila){
-    var k=fila.clave, rem=fila.datos, rh=huella(JSON.stringify(rem)), base=NUBE.hash[k];
+    var k=fila.clave, rem=fila.datos, rh=huellaFila(k,rem), base=NUBE.hash[k];
     if(k==='cfg'){
-      var lh=huella(JSON.stringify(nubeFilas().cfg));
+      var lh=huellaFila(k,nubeFilas().cfg);
       if(lh===rh){ NUBE.hash.cfg=rh; return; }
-      // Sin AC escrita aquí la Hoja de Datos es la de fábrica: la de la nube es la buena.
-      var vacia=!(ST.cfg&&ST.cfg.ac&&String(ST.cfg.ac).replace(/x/gi,'').trim());
       if(rh===base) return;
-      if(lh===base||vacia){ ST.cfg=Object.assign({},CFG_DEF,rem.cfg||{}); if(rem.curId) ST.curId=rem.curId; NUBE.hash.cfg=rh; cambio=true; }
+      if(lh===base) ST.cfg=Object.assign({},CFG_DEF,rem.cfg||{});
+      else ST.cfg=base===undefined?unirCfg(rem.cfg,ST.cfg,mapa):unirCfg(ST.cfg,rem.cfg,mapa);
+      if(rem.curId&&(lh===base||!ST.curId)) ST.curId=rem.curId;
+      NUBE.hash.cfg=rh; cambio=true;
+      return;
+    }
+    if(k==='historial'){
+      var loc=loadHistorial(), lhh=loc.length?huellaFila(k,loc):undefined;
+      if(lhh===rh){ NUBE.hash[k]=rh; return; }
+      if(rh===base&&lhh!==undefined) return;
+      saveHistorial((lhh===undefined||lhh===base)?rem:unirHistorial(loc,rem)); NUBE.hash[k]=rh; cambio=true;
       return;
     }
     if(k.indexOf('exp:')!==0) return;
     var id=k.slice(4), i=-1; ST.exps.forEach(function(e,n){ if(e.id===id) i=n; });
-    if(i<0){ if(base===undefined){ ST.exps.push(rem); NUBE.hash[k]=rh; cambio=true; } return; }  // con base y sin copia aquí: la AC lo quitó; se borra de la nube al empujar
-    var lh2=huella(JSON.stringify(ST.exps[i]));
+    if(i<0){ ST.exps.push(rem); NUBE.hash[k]=rh; cambio=true; return; }
+    var lh2=huellaFila(k,ST.exps[i]);
     if(lh2===rh){ NUBE.hash[k]=rh; return; }
     if(rh===base) return;
     if(lh2===base){ ST.exps[i]=rem; NUBE.hash[k]=rh; cambio=true; return; }
     var copia=JSON.parse(JSON.stringify(rem)); copia.id=nuevoId('e',ST.exps.map(function(e){return e.id;}));
-    copia.nombre=(copia.nombre||'Proceso')+' (copia de la nube)'; ST.exps.push(copia); cambio=true;
+    copia.nombre=(copia.nombre||'Proceso')+' (copia de la nube)'; ST.exps.push(copia); NUBE.hash[k]=rh; cambio=true;
   });
+  ST.exps.forEach(function(e){ if(e.data&&mapa[e.data.areaId]) e.data.areaId=mapa[e.data.areaId]; });
   if(cambio){ migrateExps(); lsSet('fap_v3',JSON.stringify({cfg:ST.cfg,exps:ST.exps,curId:ST.curId}),'tus expedientes'); render(); }
+  NUBE.leida=true;
   nubeGuardaHash();
   await nubeEmpujar();
+}
+// Lee la base y, si no se puede, no sube nada: se reintenta al guardar o al volver la señal.
+async function nubeLeer(){
+  if(NUBE.leyendo) return;
+  NUBE.leyendo=true; nubeEstado('sync');
+  try{ await nubeSincronizar(); flushPendientes(); }   // y lo que no salió por falta de sesión
+  catch(e){ nubeFallo(); }
+  NUBE.leyendo=false;
 }
 async function nubeIniciar(){
   if(location.protocol!=='http:'&&location.protocol!=='https:') return;
@@ -3903,12 +3991,10 @@ async function nubeIniciar(){
     if(/[?&]code=/.test(location.search)) history.replaceState(null,'',location.pathname+location.hash);
     if(!s){ nubeEstado('entrar'); return; }
     NUBE.correo=String(s.user.email||'').toLowerCase();
-    try{ var g=JSON.parse(localStorage.getItem(NUBE_LS)||'null'); NUBE.hash=(g&&g.correo===NUBE.correo&&g.hash)||{}; }catch(e){ NUBE.hash={}; }
-    nubeEstado('sync');
-    await nubeSincronizar();
-    flushPendientes();   // lo que no salió por falta de sesión
+    nubeLeerHash();
     window.addEventListener('online',nubeEmpujar);
-  }catch(e){ NUBE.db=null; nubeEstado(''); }   // sin conector o sin red: La Mágica sigue como siempre
+    await nubeLeer();
+  }catch(e){ NUBE.db=null; nubeEstado(''); }   // sin conector: La Mágica sigue como siempre
 }
 
 //===================== INIT =====================

@@ -93,6 +93,10 @@ jobs:
         if: ${{ !cancelled() }}
         run: node scripts/probar_instrumentos.js
 
+      - name: La mudanza de dirección no pierde ni pisa nada
+        if: ${{ !cancelled() }}
+        run: node scripts/probar_mudanza.js
+
       # El que recomienda a quién adjudicar: precios en cualquier formato, umbral y empates.
       - name: El Calificador recomienda a quien corresponde
         if: ${{ !cancelled() }}

@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Pasar mi trabajo · FAP</title>
+<style>
+  @font-face{font-family:'Titillium Web';font-weight:400;font-display:swap;src:url(../instrumentos/fuentes/titillium-400.woff2) format('woff2')}
+  @font-face{font-family:'Titillium Web';font-weight:600;font-display:swap;src:url(../instrumentos/fuentes/titillium-600.woff2) format('woff2')}
+  @font-face{font-family:'Titillium Web';font-weight:700;font-display:swap;src:url(../instrumentos/fuentes/titillium-700.woff2) format('woff2')}
+  :root{--navy:#00249C;--ink:#0B153F;--bg:#F4F6FB;--line:#E3E6F0;--muted:#5F6576;--green:#1E9E5A;--green-t:#15703F;--amber-t:#8A5E06;--amberbg:#FCF3DD}
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);font:400 16px/1.5 'Titillium Web',system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+  main{max-width:620px;margin:0 auto;padding:clamp(28px,8vh,84px) 20px 48px}
+  h1{font-size:30px;line-height:1.2;margin:0 0 10px;text-wrap:balance}
+  .lead{margin:0 0 26px;color:var(--muted);max-width:56ch}
+  ul{list-style:none;margin:0 0 22px;padding:0;background:#fff;border:1px solid var(--line);border-radius:12px}
+  li{display:flex;gap:14px;padding:14px 18px;align-items:flex-start}
+  li+li{border-top:1px solid var(--line)}
+  li b{display:block;font-weight:700}
+  li span{display:block;color:var(--muted);font-size:14.5px;overflow-wrap:anywhere}
+  li .falta{color:var(--amber-t)}
+  li svg{flex:none;width:22px;height:22px;margin-top:2px;color:#9AA0B2}
+  li.ok svg{color:var(--green)}
+  li.mal svg{color:var(--amber-t)}
+  li.va svg{animation:gira 1s linear infinite;color:var(--navy)}
+  @keyframes gira{to{transform:rotate(360deg)}}
+  @media (prefers-reduced-motion:reduce){li.va svg{animation:none}}
+  .btn{all:unset;box-sizing:border-box;display:inline-block;cursor:pointer;background:var(--navy);color:#fff;font-weight:700;padding:13px 24px;border-radius:10px;text-align:center}
+  .btn:hover{background:#2547C9}
+  .btn[disabled]{background:#5F6576;cursor:default}
+  a{color:var(--navy);font-weight:600}
+  a.btn{color:#fff}
+  .btn:focus-visible,a:focus-visible{outline:3px solid #2547C9;outline-offset:3px;border-radius:10px}
+  .aviso{background:var(--amberbg);border-radius:10px;padding:12px 16px;margin:0 0 20px;color:#6B4A05}
+  .pie{color:var(--muted);font-size:14.5px;margin:18px 0 0}
+  iframe{position:absolute;width:1024px;height:700px;left:-9999px;top:0;border:0;visibility:hidden}
+  @media (max-width:520px){.btn{display:block;width:100%}h1{font-size:26px}}
+</style>
+</head>
+<body>
+<main id="app" aria-live="polite"></main>
+<script>
+/* =====================================================================
+   La mudanza a gestionfap.fias.org.ec.
+   Lo que guarda un navegador es de UNA dirección: al cambiar de dominio, el mismo navegador
+   empieza en blanco. Esta página pasa todo por la nube, en dos mitades:
+
+   · SALIDA (dirección vieja): guarda una copia entera de lo que hay en este navegador en su propia
+     fila de la tabla `magica` ('mudanza:<navegador>'), la vuelve a leer para comprobar que llegó
+     igual, y abre por detrás La Mágica, Instrumentos y el CLM para que suban lo suyo con sus
+     reglas de siempre. Solo si TODO quedó, ofrece pasar. Aquí no se borra nada.
+   · LLEGADA (dirección nueva): entra con Microsoft, abre La Mágica e Instrumentos para que bajen
+     lo suyo y pone lo que solo vivía en el navegador (Calificador, Planificador). Nunca pisa lo
+     que ya haya: lo llena o lo suma.
+   ===================================================================== */
+var NUEVA='https://gestionfap.fias.org.ec';
+var SB_URL='https://ydbjbrxfejcvtlhcslza.supabase.co', SB_KEY='sb_publishable_V4aHNDinxcKd66h1DbjJjg_rZvjznGJ';   // la pública
+// Lo que se copia, con lista blanca: la frase de la base, la sesión y las colas de paso no viajan.
+var CLAVES=['fap_v3','fap_historial','fap_pendientes','fap_tpls_propias_data','fap_calificador_v1','fap_planificador_v1','fap_generos',
+  'fap_clm_v1','fap_clm_cola','fap_bienes_vistos','fap_bienes_revisados','fap_ren27_respuestas'];
+// De esas, las que ninguna herramienta sube por su cuenta: se ponen al llegar.
+var SUELTAS=['fap_generos','fap_bienes_vistos','fap_bienes_revisados','fap_ren27_respuestas'];
+var LLEGADA=location.origin===NUEVA;
+var ESPERA=90000;
+var M={db:null, correo:'', filas:[], fase:'', aviso:'', bajar:null};
+
+function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+function leer(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } }
+function leerJson(k){ try{ return JSON.parse(leer(k)||'null'); }catch(e){ return null; } }
+function cuantos(n,uno,varios){ return n+' '+(n===1?uno:varios); }
+
+//---- qué hay en este navegador ----
+function conEvaluacion(s){ return !!(s && (s.codigo||s.objeto||(s.oferentes||[]).some(function(o){ return o.nombre; }))); }
+function inventario(hayInstrumentos){
+  var f=[], v3=leerJson('fap_v3')||{}, exps=(v3.exps||[]).length, cierres=(leerJson('fap_historial')||[]).length,
+      tpls=Object.keys(leerJson('fap_tpls_propias_data')||{}).length, cal=leerJson('fap_calificador_v1'), plan=leerJson('fap_planificador_v1');
+  if(exps||cierres||tpls||(v3.cfg&&v3.cfg.ac)) f.push({id:'magica',t:'La Mágica',d:['Hoja de Datos',cuantos(exps,'proceso','procesos')]
+    .concat(cierres?cuantos(cierres,'cierre en el historial','cierres en el historial'):[], tpls?cuantos(tpls,'plantilla tuya','plantillas tuyas'):[]).join(', ')});
+  if(hayInstrumentos) f.push({id:'instrumentos',t:'Generador de Instrumentos',d:'Plantillas, cláusulas e historial'});
+  if(leer('fap_clm_cola')||leer('fap_clm_v1')) f.push({id:'clm',t:'CLM',d:'Lo que falte por subir'});
+  if(conEvaluacion(cal)) f.push({id:'calificador',t:'Calificador de ofertas',d:cal.codigo||cal.objeto||'La evaluación abierta'});
+  if(plan&&plan.planes&&Object.keys(plan.planes).length) f.push({id:'planificador',t:'Planificador',d:cuantos(Object.keys(plan.planes).length,'plan','planes')});
+  return f;
+}
+async function usoInstrumentos(){
+  if(leer('fap_gen_plantillas')) return true;
+  try{ return (await indexedDB.databases()).some(function(b){ return b.name==='fap_gen_blobs'; }); }catch(e){ return true; }   // sin saberlo, se revisa
+}
+
+//---- la copia entera ----
+function armarCopia(){
+  var c={}; CLAVES.forEach(function(k){ var v=leer(k); if(v!=null) c[k]=v; });
+  return {de:location.origin, fecha:new Date().toISOString(), claves:c};
+}
+function idNavegador(){ var id=leer('fap_mudanza_id'); if(!id){ id=Date.now().toString(36)+Math.random().toString(36).slice(2,8); localStorage.setItem('fap_mudanza_id',id); } return id; }
+function tabla(){ return M.db.from('magica'); }
+async function guardarCopia(){
+  var copia=armarCopia(), clave='mudanza:'+idNavegador();
+  var r=await tabla().upsert([{dueno:M.correo,clave:clave,datos:copia,actualizado:copia.fecha}]); if(r.error) throw r.error;
+  var v=await tabla().select('datos').eq('dueno',M.correo).eq('clave',clave); if(v.error) throw v.error;
+  var alla=((v.data[0]||{}).datos||{}).claves||{};
+  Object.keys(copia.claves).forEach(function(k){ if(alla[k]!==copia.claves[k]) throw new Error('la copia no llegó completa'); });
+}
+
+//---- abrir una herramienta por detrás y esperar a que termine con la nube ----
+function porDetras(ruta,lista){
+  return new Promise(function(si,no){
+    var f=document.createElement('iframe'), desde=Date.now(); f.title='Guardando'; f.tabIndex=-1; f.src=ruta; document.body.appendChild(f);
+    (function mira(){
+      var ok=false; try{ ok=lista(f.contentWindow); }catch(e){}
+      if(ok===true) return si(f);
+      if(ok==='pregunta'||Date.now()-desde>ESPERA){ f.remove(); return no(new Error('no terminó a tiempo')); }
+      setTimeout(mira,400);
+    })();
+  });
+}
+var ABRIR={
+  magica:function(){ return porDetras('../generador/',function(w){ return !!w.NUBE&&w.NUBE.leida&&w.NUBE.estado==='ok'; }); },
+  instrumentos:function(){ return porDetras('../instrumentos/',function(w){ return w.__nubeRespuesta?'pregunta':w.document.getElementById('chip-nube').className==='reg-ok'; }); },
+  clm:function(){ return porDetras('../clm/',function(){ return !leer('fap_clm_cola') && !!(!leer('fap_clm_v1')||!!leer('fap_clm_migrado_'+M.correo)); }); }
+};
+async function clavesEnBase(){ var r=await tabla().select('clave').eq('dueno',M.correo).not('clave','like','mudanza:%'); if(r.error) throw r.error; return r.data.map(function(x){ return x.clave; }); }
+// «Guardado» lo dice la base, no La Mágica: se comprueba proceso por proceso.
+async function subirMagica(){
+  var f=await ABRIR.magica(), w=f.contentWindow;
+  var faltan=function(hay){ return Object.keys(w.nubeFilas()).filter(function(k){ return hay.indexOf(k)<0; }); };
+  var falta=faltan(await clavesEnBase());
+  if(falta.length){ falta.forEach(function(k){ delete w.NUBE.hash[k]; }); await w.nubeEmpujar(); falta=faltan(await clavesEnBase()); }
+  f.remove();
+  if(falta.length) throw new Error('faltan '+falta.length+' cosas por subir');
+}
+
+//---- salida ----
+async function salir(){
+  if(!M.db) return location.reload();
+  M.fase='trabajando'; M.aviso=''; M.filas.forEach(function(f){ f.e='va'; f.m=''; }); pintar();
+  try{ await guardarCopia(); }
+  catch(e){ M.filas.forEach(function(f){ f.e=''; }); return fallo('No se pudo guardar en la nube ('+(e.message||e)+'). Tu trabajo sigue aquí, completo. Revisa la señal y vuelve a intentar.'); }
+  for(var i=0;i<M.filas.length;i++){
+    var f=M.filas[i];
+    try{
+      if(f.id==='magica') await subirMagica();
+      else if(ABRIR[f.id]) (await ABRIR[f.id]()).remove();
+      f.e='ok'; f.m='Guardado en la nube';
+    }catch(e){ f.e='mal'; f.m={instrumentos:'Ábrelo, responde lo que pregunte sobre tu biblioteca y espera a que diga «Biblioteca: en la nube».'}[f.id]||'No terminó de subir: '+(e.message||e)+'.'; }
+    pintar();
+  }
+  if(M.filas.some(function(f){ return f.e==='mal'; })) return fallo('Falta algo por subir. No cierres esta dirección todavía: aquí sigue todo tu trabajo.');
+  try{ localStorage.setItem('fap_mudanza_lista',new Date().toISOString()); }catch(e){}
+  M.fase='listo'; pintar();
+}
+function fallo(t){ M.fase='fallo'; M.aviso=t; pintar(); }
+
+//---- llegada ----
+// Planes de las dos direcciones: el que solo está en una pasa tal cual; el que cambió en las dos,
+// se queda el de aquí y el otro entra como copia.
+function unirPlanes(loc,rem){
+  Object.keys(rem.planes||{}).forEach(function(id){
+    var p=rem.planes[id];
+    if(!loc.planes[id]){ loc.planes[id]=p; return; }
+    if(JSON.stringify(loc.planes[id])===JSON.stringify(p)) return;
+    if(!loc.planes[id+'-ant']) loc.planes[id+'-ant']=Object.assign({},p,{id:id+'-ant',nombre:p.nombre+' (de la dirección anterior)'});
+  });
+  return loc;
+}
+function ponerSueltas(c){
+  SUELTAS.forEach(function(k){ if(c[k]!=null && leer(k)==null) localStorage.setItem(k,c[k]); });
+  if(c.fap_planificador_v1){
+    var loc=leerJson('fap_planificador_v1');
+    localStorage.setItem('fap_planificador_v1', loc&&loc.planes ? JSON.stringify(unirPlanes(loc,JSON.parse(c.fap_planificador_v1))) : c.fap_planificador_v1);
+  }
+  var cal=null; try{ cal=JSON.parse(c.fap_calificador_v1||'null'); }catch(e){}
+  if(conEvaluacion(cal)){
+    if(!conEvaluacion(leerJson('fap_calificador_v1'))) localStorage.setItem('fap_calificador_v1',c.fap_calificador_v1);
+    else if(leer('fap_calificador_v1')!==c.fap_calificador_v1) M.bajar=c.fap_calificador_v1;   // el Calificador lleva una a la vez
+  }
+}
+async function llegar(){
+  if(!M.db) return location.reload();
+  M.fase='trabajando'; M.filas=[{id:'magica',t:'Tu trabajo',d:'Buscándolo en la nube',e:'va'}]; pintar();
+  try{
+    var r=await tabla().select('clave,datos').eq('dueno',M.correo).like('clave','mudanza:%').order('actualizado',{ascending:false}); if(r.error) throw r.error;
+    var ya=leerJson('fap_mudanza_traidas')||[];
+    r.data.forEach(function(x){ var id=x.clave+'|'+x.datos.fecha; if(ya.indexOf(id)<0){ ponerSueltas(x.datos.claves); ya.push(id); } });
+    (await ABRIR.magica()).remove();
+    localStorage.setItem('fap_mudanza_traidas',JSON.stringify(ya));
+    M.filas=inventario(false).filter(function(f){ return f.id!=='clm'; });
+    M.filas.forEach(function(f){ f.e='ok'; f.m='Ya está aquí'; });
+    // La biblioteca de Instrumentos la baja él mismo; aquí se comprueba que llegó.
+    var bib=await M.db.from('instrumentos').select('clave').eq('dueno',M.correo).like('clave','pl:%'); if(bib.error) throw bib.error;
+    if(bib.data.length){
+      var fi={id:'instrumentos',t:'Generador de Instrumentos',d:cuantos(bib.data.length,'plantilla','plantillas'),e:'va'}; M.filas.push(fi); pintar();
+      try{ (await ABRIR.instrumentos()).remove(); fi.e='ok'; fi.m='Ya está aquí'; }
+      catch(e){ fi.e='mal'; fi.m='Está en la nube, pero aquí ya había otra biblioteca: ábrelo y elige «Usar la de la nube».'; }
+    }
+    if(!r.data.length && !M.filas.length) M.aviso='No encontré nada guardado con '+M.correo+'. Si trabajabas en la dirección anterior, ábrela en la misma computadora y el mismo navegador, y usa «Pasar mi trabajo».';
+    M.fase='listo'; pintar();
+  }catch(e){ M.filas=[]; fallo('No se pudo traer tu trabajo ('+(e.message||e)+'). Está guardado en la nube: revisa la señal y vuelve a intentar.'); }
+}
+function bajarEvaluacion(){
+  var a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([M.bajar],{type:'application/json'})); a.download='calificacion_direccion_anterior.json'; a.click();
+}
+
+//---- entrar ----
+async function entrar(){
+  try{ sessionStorage.setItem('fap_mudanza_sigue','1'); }catch(e){}
+  var r=await M.db.auth.signInWithOAuth({provider:'azure',options:{scopes:'email',redirectTo:location.origin+location.pathname}});
+  if(r.error) fallo('No se pudo abrir Microsoft: '+r.error.message);
+}
+
+//---- pantalla ----
+var IC={ '':'<circle cx="12" cy="12" r="9"/>', ok:'<circle cx="12" cy="12" r="9"/><path d="m8 12.4 2.7 2.7L16 9.6"/>',
+  va:'<path d="M12 3a9 9 0 1 0 9 9"/>', mal:'<circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.2v.1"/>' };
+function pintar(){
+  var f=M.fase, h, lead, pie='', b='', boton=function(t,fn){ return '<button class="btn" type="button" onclick="'+fn+'">'+t+'</button>'; };
+  if(LLEGADA){
+    h=f==='listo'?'Listo, ya estás en la nueva dirección':'Trayendo tu trabajo';
+    lead=f==='listo'?'Guarda esta dirección en tus favoritos. Es la que se usa desde ahora: <b>gestionfap.fias.org.ec</b>':'Un momento: lo estoy bajando de la nube.';
+    if(f==='entrar'){ h='Entra para traer tu trabajo'; lead='Con la misma cuenta del FIAS con la que abres tu correo.'; b=boton('Entrar con Microsoft','entrar()'); }
+    if(f==='listo'){ b='<a class="btn" href="../clm/">Abrir el CLM</a>'; pie='También puedes ir directo a <a href="../generador/">La Mágica</a>.'; }
+    if(f==='fallo'){ h='Falta un paso'; lead=''; b=boton('Volver a intentar','llegar()'); }
+  }else{
+    h='Pasa tu trabajo a la nueva dirección';
+    lead='Nos cambiamos a <b>gestionfap.fias.org.ec</b>. Primero guardo en la nube lo que tienes en este navegador; allá lo encuentras igual. Aquí no se borra nada.';
+    pie='Si usas otra computadora u otro navegador, haz lo mismo allá.';
+    if(f==='entrar') b=boton('Entrar con Microsoft y guardar','entrar()');
+    if(f==='inicio') b=boton('Guardar todo en la nube','salir()');
+    if(f==='trabajando') b='<button class="btn" type="button" disabled>Guardando… no cierres esta página</button>';
+    if(f==='fallo') b=boton('Volver a intentar','salir()');
+    if(f==='listo'){ h='Todo quedó guardado'; lead='Ya puedes pasar. Te va a pedir tu cuenta del FIAS una vez.'; b='<a class="btn" href="'+NUEVA+'/mudanza/">Ir a la nueva dirección</a>'; }
+    if(!M.filas.length&&(f==='inicio'||f==='entrar')){ lead='En este navegador no hay nada guardado por pasar.'; b='<a class="btn" href="'+NUEVA+'/mudanza/">Ir a la nueva dirección</a>'; }
+  }
+  document.getElementById('app').innerHTML='<h1>'+h+'</h1>'+(lead?'<p class="lead">'+lead+'</p>':'')
+    +(M.aviso?'<p class="aviso" role="alert">'+esc(M.aviso)+'</p>':'')
+    +(M.filas.length?'<ul>'+M.filas.map(function(x){ return '<li class="'+(x.e||'')+'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+IC[x.e||'']+'</svg><div><b>'+esc(x.t)+'</b><span>'+esc(x.d)+'</span>'
+      +(x.m?'<span class="'+(x.e==='mal'?'falta':'')+'">'+esc(x.m)+(x.e==='mal'&&x.id==='instrumentos'?' <a href="../instrumentos/" target="_blank">Abrir</a>':'')+'</span>':'')+'</div></li>'; }).join('')+'</ul>':'')
+    +(M.bajar?'<p class="aviso">Aquí ya tenías otra evaluación en el Calificador y no la toqué. <a href="#" onclick="bajarEvaluacion();return false">Descarga la anterior</a> y ábrela con «Abrir» cuando la necesites.</p>':'')
+    +b+(pie?'<p class="pie">'+pie+'</p>':'');
+}
+
+async function iniciar(){
+  if(!LLEGADA) M.filas=inventario(await usoInstrumentos());
+  try{
+    await new Promise(function(ok,mal){ var t=document.createElement('script'); t.src='../generador/vendor/supabase.js'; t.onload=ok; t.onerror=function(){ mal(new Error('sin señal')); }; document.head.appendChild(t); });
+    M.db=window.supabase.createClient(SB_URL,SB_KEY,{auth:{flowType:'pkce',detectSessionInUrl:true,persistSession:true}});
+    var s=(await M.db.auth.getSession()).data.session, sigue=false, error=/[?&#]error_description=([^&]+)/.exec(location.href);
+    try{ sigue=!!sessionStorage.getItem('fap_mudanza_sigue'); sessionStorage.removeItem('fap_mudanza_sigue'); }catch(e){}
+    history.replaceState(null,'',location.pathname);
+    if(!s){
+      if(error) M.aviso='Microsoft no te dejó entrar: '+decodeURIComponent(error[1].replace(/\+/g,' '));
+      M.fase='entrar'; pintar();
+      if(LLEGADA&&!sigue&&!error) entrar();   // al llegar se entra solo, una vez
+      return;
+    }
+    M.correo=String(s.user.email||'').toLowerCase();
+    if(LLEGADA) return llegar();
+    M.fase='inicio'; pintar();
+    if(sigue&&M.filas.length) salir();        // ya apretó el botón antes de ir a Microsoft
+  }catch(e){ M.db=null; fallo('No se pudo conectar con la nube. Tu trabajo sigue en este navegador. Revisa la señal y vuelve a intentar.'); }
+}
+iniciar();
+</script>
+</body>
+</html>
