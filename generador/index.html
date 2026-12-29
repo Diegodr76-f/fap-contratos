@@ -64,6 +64,9 @@
   .fila-item{display:grid;grid-template-columns:22px minmax(180px,1fr) 128px 96px 26px 26px;gap:6px;align-items:start;margin-bottom:6px}
   .fila-item.cp{grid-template-columns:22px minmax(140px,1fr) 100px 64px 86px 70px 88px 24px}
   .items-in{min-width:470px}
+  /* Renovación: el informe de satisfacción dice, por ítem, si se cumplió. */
+  .fila-item.cu{grid-template-columns:22px minmax(150px,1fr) 100px 80px 120px 26px 26px}
+  .items-in.cu{min-width:600px}
   /* En clase y no en línea: un all:unset en style="" borraría también la
      posición que la media query le da en el teléfono. */
   .btn-celda{all:unset;cursor:pointer;text-align:center;padding-top:8px}
@@ -93,7 +96,7 @@
     .pasos{overflow-x:auto}
     .paso{flex:1 0 auto;padding:8px}
     .cab-progreso,.cab-sub{display:none}
-    .items-in,.items-in.cp{min-width:0}
+    .items-in,.items-in.cp,.items-in.cu{min-width:0}
     .fila-item.fila-cab{display:none}
     .leyenda-cel{display:block}
     .fila-item{grid-template-columns:22px 1fr 1fr 28px 28px;border-bottom:1px solid #F0F2F8;padding-bottom:8px;margin-bottom:8px}
@@ -102,6 +105,8 @@
     .fila-item .c-cant{grid-column:3;grid-row:2}
     .fila-item .c-dup{grid-column:4;grid-row:2}
     .fila-item .c-del{grid-column:5;grid-row:2}
+    .fila-item.cu{grid-template-columns:22px 1fr 1fr 28px 28px}
+    .fila-item.cu .c-cum{grid-column:2/4;grid-row:3}
     .fila-item.cp{grid-template-columns:22px 1fr 1fr 1fr 24px}
     .fila-item.cp .c-pu{grid-column:4;grid-row:2}
     .fila-item.cp .c-iva{grid-column:2;grid-row:3}
@@ -734,6 +739,8 @@ function requisitos(step){
   if(esRenov()){
     if(step===0){
       comunes1();
+      var fc=primerItemIncompleto(['cumple']);
+      req(!fc, fc?('i'+fc.i+'.cumple'):'', '¿Cumplió? de cada ítem'+(fc?' (falta en el ítem '+(fc.i+1)+')':''));
       req(d.plazo,'plazo','Plazo de entrega o prestación (días)');
       // Los cuatro del contrato vigente y la ubicación: el informe los IMPRIME.
       req(d.contratoAnterior,'contratoAnterior','Número del contrato vigente');
@@ -1034,6 +1041,10 @@ function documents(){
       note:'Lo elabora la Unidad Operativa con este expediente. La recepción y la entrega vienen después, con el contrato firmado.',
       ready:false});
   }
+  // Con un «No cumplió» no hay renovación: ni informe ni cotización.
+  if(esRenov()&&noCumplidos().length) list.forEach(function(x){
+    if(x.tpl){ x.ready=false; x.boton='No se renueva'; x.bloqueo=avisoNoCumplio(); }
+  });
   // Una compra directa por encima del límite no genera nada: es otra vía.
   if(cdExcede()) list.forEach(function(x){
     if(x.tpl && !x.noAplica){ x.ready=false; x.bloqueo='Compra directa solo hasta '+money(LIMITE_CD)+' (con IVA), y este proceso suma '+money(montoCD())+'. Cambia la vía en el Momento 1.'; }
@@ -1139,7 +1150,8 @@ function buildTemplateData(extra){
   var items=d.items.filter(function(it){return it.desc;}).map(function(it,i){
     return {n:i+1, cantidad:fmtCantidad(it.cantidad), unidad:it.unidad||'', desc:it.desc||'',
       punit:num(it.punit)>0?moneyN(num(it.punit)):'', ptotal:moneyN(num(it.cantidad)*num(it.punit)),
-      ivaPct:fmtPct(tarifaItem(it))};
+      ivaPct:fmtPct(tarifaItem(it)),
+      cumplio:it.cumple==='cumple'?'Cumplió':(it.cumple==='no'?'No cumplió':'')};
   });
   // Una fila de IVA por tarifa, de la mayor a la menor. Con una sola tarifa es
   // una sola fila y el documento sale igual que siempre; sin ítems, la fila de
@@ -1850,6 +1862,8 @@ function recompute(){
   for(var i=0;i<4;i++){var s=by('stepmark'+i);if(s){s.innerHTML=done[i]?'✓':(i+1);s.style.background=done[i]?'#1E7A4D':(ST.step===i?'#00249C':'#fff');s.style.color=(done[i]||ST.step===i)?'#fff':'#9AA0B2';}}
   var carteles=document.querySelectorAll('.cartel-cd');
   for(var k=0;k<carteles.length;k++) carteles[k].innerHTML=cartelCD();
+  var nc=document.querySelectorAll('.cartel-nc');
+  for(var n=0;n<nc.length;n++) nc[n].innerHTML=cartelNC();
   refrescarFaltas();
   renderRail();
 }
@@ -2105,6 +2119,7 @@ function capRen1(){
   s+=block('6 · Informe de satisfacción','La fecha con la que sale el informe. Los análisis técnico, geográfico y económico ya están redactados en la plantilla: se revisan en el Word.',
     "<div class='gridf'>"+fText('fechaInforme','Fecha del informe',{type:'date'})+"</div>");
   s+=block('7 · Detalle del servicio','Cantidad, unidad y descripción de lo que se renueva. <b>Sin valores</b> — los precios llegan con la cotización del Momento 2.', itemRows(false)
+    +"<div class='cartel-nc'>"+cartelNC()+"</div>"
     +"<div class='gridf' style='margin-top:12px'>"+campoCondiciones('la solicitud de cotización')+"</div>");
   return s;
 }
@@ -2344,6 +2359,7 @@ function itemFalta(i,k){
   if(k==='cantidad') return !(num(it.cantidad)>0);
   if(k==='unidad') return !it.unidad;
   if(k==='punit') return !(num(it.punit)>0);
+  if(k==='cumple') return !it.cumple;
   return false;
 }
 function primerItemIncompleto(campos){
@@ -2352,6 +2368,29 @@ function primerItemIncompleto(campos){
   return null;
 }
 function marcaItem(i,k){ return itemFalta(i,k)?";border-color:#E5C98A;background:#FFFCF5":""; }
+// El informe de renovación declara entera satisfacción: con un «No cumplió» se contradiría.
+function noCumplidos(){ return D().items.map(function(it,i){ return it.desc&&it.cumple==='no'?i+1:0; }).filter(Boolean); }
+function avisoNoCumplio(){ return '«No cumplió» en el ítem '+noCumplidos().join(', ')+': este contrato no se renueva. Haz un proceso nuevo con otro proveedor.'; }
+function cartelNC(){
+  if(!esRenov()||!noCumplidos().length) return '';
+  return "<div style='background:#FBECEC;border:1.5px solid #E7C3C3;border-radius:10px;padding:12px 14px;margin-top:12px;font-size:13px;color:#B23B3B;font-weight:700;line-height:1.45'>"+avisoNoCumplio()
+   +"<div style='margin-top:10px'><button type='button' onclick='nuevoConOtroProveedor()' style='all:unset;cursor:pointer;background:#B23B3B;color:#fff;font-weight:700;font-size:13px;padding:9px 14px;border-radius:8px'>Abrir proceso nuevo con otro proveedor</button></div></div>";
+}
+// Copia lo que describe el servicio; ni el proveedor, ni precios, ni fechas, ni presupuesto.
+function nuevoConOtroProveedor(){
+  var c=cur(); if(!c) return;
+  var ya=ST.exps.find(function(e){ return e.id===c.data.sucesorId; });
+  if(ya){ ST.curId=ya.id; ST.step=0; ST.nav='captura'; save(); render(); arriba(); toast('Ya lo habías abierto: te lo muestro.'); return; }
+  var o=c.data;
+  newExp(('Proceso nuevo · '+(o.objeto||c.nombre)).slice(0,60));
+  var d=D();
+  ['areaId','bienServicio','objeto','partida','partidaOtroCod','partidaOtroNom','fuente','formaPago','condicionesEspecificas','plazo'].forEach(function(k){ d[k]=o[k]; });
+  d.tipoProceso='Comparación de precios';
+  d.items=o.items.filter(function(it){ return it.desc; }).map(function(it){ return {desc:it.desc,unidad:it.unidad,cantidad:it.cantidad,punit:'',iva:it.iva}; });
+  o.sucesorId=cur().id;
+  ST.step=0; ST.nav='captura'; save(); render(); arriba();
+  toast('Proceso nuevo abierto, sin el proveedor anterior.');
+}
 function nItems(){ return D().items.filter(function(it){ return it.desc; }).length; }
 // Lo último que se quitó, para poder deshacerlo.
 var ITEM_BORRADO=null;
@@ -2361,10 +2400,11 @@ function itemRows(withPrice){
   // cabe (teléfono), se desplaza dentro de su recuadro en vez de aplastarse.
   // Las columnas viven en .fila-item (y .cp, con precios): en el teléfono una
   // media query las vuelve tarjeta, cosa que un estilo en línea impediría.
-  var cp=withPrice?' cp':'';
+  var cu=!withPrice&&esRenov();
+  var cp=withPrice?' cp':(cu?' cu':'');
   var muchos=n>12;
   var th="font-size:11px;font-weight:700;color:#9AA0B2;text-transform:uppercase;letter-spacing:.3px";
-  var head="<div class='fila-item fila-cab"+cp+"' style='padding:6px 0;margin:0;"+th+(muchos?";position:sticky;top:0;background:#fff;z-index:1":"")+"'><span></span><span>Descripción</span><span>Unidad</span><span>Cantidad</span>"
+  var head="<div class='fila-item fila-cab"+cp+"' style='padding:6px 0;margin:0;"+th+(muchos?";position:sticky;top:0;background:#fff;z-index:1":"")+"'><span></span><span>Descripción</span><span>Unidad</span><span>Cantidad</span>"+(cu?"<span>¿Cumplió?</span>":"")
     +(withPrice?"<span>P. unit</span><span title='Tarifa de IVA del ítem'>IVA</span><span style='text-align:right'>Total</span><span></span>":"<span></span><span></span>")+"</div>";
   var opcIva=withPrice?tarifasOpciones():[];
   var celda="padding:7px 9px";
@@ -2389,6 +2429,8 @@ function itemRows(withPrice){
        +"<option value='otra'>Otra…</option></select>"
        +"<span id='a_ptot"+i+"' class='c-tot' style='font-size:13px;color:#3A4050;text-align:right;font-variant-numeric:tabular-nums;padding-top:10px'>"+ptotalTexto(it)+"</span>";
     }else{
+      if(cu) r+="<select class='inp c-cum' data-i='"+i+"' data-ik='cumple' aria-label='¿Cumplió el ítem "+(i+1)+"?' onchange='onItem(this)' style='padding:7px 4px"+marcaItem(i,'cumple')+"'><option value=''>¿Cumplió?</option>"
+        +[['cumple','Cumplió'],['no','No cumplió']].map(function(o){return "<option value='"+o[0]+"'"+(it.cumple===o[0]?' selected':'')+">"+o[1]+"</option>";}).join('')+"</select>";
       r+="<button type='button' class='btn-celda c-dup' tabindex='-1' onclick='duplicarItem("+i+")' title='Duplicar este ítem (para tallas, colores o variantes)' style='color:#00249C;font-size:15px'>⧉</button>";
     }
     r+=(n>1?"<button type='button' class='btn-celda c-del' tabindex='-1' onclick='delItem("+i+")' title='Quitar este ítem' style='color:#B23B3B;font-weight:700'>×</button>":"<span class='c-del'></span>")+"</div>";
@@ -2412,6 +2454,7 @@ function itemRows(withPrice){
     : "";
   // En el teléfono no hay cabecera de columnas: una línea dice qué es cada casilla.
   var leyenda="<div class='leyenda-cel' style='font-size:12px;color:#7A8090;margin:0 0 8px'>Debajo de cada descripción: <b>unidad · cantidad</b>"+(withPrice?" · <b>precio unitario</b>, y luego <b>IVA · total</b>":"")+".</div>";
+  if(cu) barra+="<button type='button' onclick='cumplieronTodos()' style='all:unset;cursor:pointer;background:#EEF1FB;color:#00249C;font-weight:700;font-size:12.5px;padding:6px 12px;border-radius:7px;margin:0 0 10px'>Todos cumplieron</button>";
   var out=barra+pastePanel()+deshacer+leyenda+tabla+agregar;
   if(withPrice){
     out+="<div style='display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:14px 0 4px'>"
@@ -2537,6 +2580,10 @@ function pedirTarifa(i){
   if(r!==null && v!=='' && !isNaN(n) && n>=0 && n<=100 && /^\d+(\.\d+)?$/.test(v)){ it.iva=String(round2(n)); save(); }
   else if(r!==null) toast('Esa tarifa no es válida: escribe un número entre 0 y 100.');
   render();
+}
+function cumplieronTodos(){
+  D().items.forEach(function(it){ if(it.desc) it.cumple='cumple'; });
+  save(); render();
 }
 function ivaATodos(p){
   var d=D(); d.ivaPct=String(p);
@@ -2736,7 +2783,7 @@ function renderDocumentos(){
        +(x.warn30?"<div style='font-size:12px;color:#8A5210;background:#FBF1E1;border:1px solid #F0E0C0;border-radius:8px;padding:8px 10px;line-height:1.4'><b>⚠ Plazo mayor a 30 días.</b> Las órdenes aplican solo cuando el tiempo de entrega o prestación no supera los 30 días. Coordina con Cata y Diego antes de emitirla.</div>":"")
        +(x.warn8000?"<div style='font-size:12px;color:#8A5210;background:#FBF1E1;border:1px solid #F0E0C0;border-radius:8px;padding:8px 10px;line-height:1.4'><b>⚠ Monto mayor a USD 8.000 (con IVA).</b> Esta orden la firma el Director Ejecutivo. Envíala a la Unidad Operativa para la toma de firmas.</div>":"")
        +(x.ready?"<button onclick='gen(\""+x.id+"\")' style='all:unset;cursor:pointer;text-align:center;box-sizing:border-box;font-weight:700;font-size:14px;padding:10px;border-radius:9px;background:"+(gen?'#E7F4EC':'#00249C')+";color:"+(gen?'#1E7A4D':'#fff')+"'>"+(gen?'Generado ✓ · volver a generar':'▶  Generar .docx')+"</button>"
-         :"<button disabled style='text-align:center;font-weight:700;font-size:14px;padding:10px;border-radius:9px;background:"+(x.espera?'#FBF1E1':'#EFF1F6')+";color:"+(x.espera?'#B4690E':'#A7AEC0')+";border:none'>"+(x.espera?'⏸ En espera del PAG':(x.bloqueo?'Cambia la vía en el Momento 1':'Completa lo que falta'))+"</button>")
+         :"<button disabled style='text-align:center;font-weight:700;font-size:14px;padding:10px;border-radius:9px;background:"+(x.espera?'#FBF1E1':'#EFF1F6')+";color:"+(x.espera?'#B4690E':'#A7AEC0')+";border:none'>"+(x.espera?'⏸ En espera del PAG':(x.bloqueo?(x.boton||'Cambia la vía en el Momento 1'):'Completa lo que falta'))+"</button>")
        +(x.id==='entrega'&&x.ready?"<button onclick='registrarEnBienes()' style='all:unset;cursor:pointer;text-align:center;box-sizing:border-box;font-weight:700;font-size:13.5px;padding:9px;border-radius:9px;border:1.5px solid #C7D0EC;color:#00249C'>Registrar en Bienes \u2192</button>":"")
        +"</div>";
     });
@@ -2837,6 +2884,8 @@ function checklistEnvio(){
         (d.contratoAnterior&&d.fechaSuscripcionAnt&&d.fechaFinAnterior&&d.montoAnterior)
           ? ('Contrato '+d.contratoAnterior+', suscrito el '+fechaLarga(d.fechaSuscripcionAnt)+'.')
           : 'Número, fecha de suscripción, vencimiento y monto: los cuatro van impresos en el informe.');
+    chk(!noCumplidos().length,'El proveedor cumplió todos los ítems',
+        noCumplidos().length?avisoNoCumplio():'');
     chk(!!d.pagAprobado,'PAG del nuevo período aprobado','Sin PAG no hay presupuesto asignado y la cotización no es en firme.');
     chk(!!d.consumoEjecutado,'Consumo ejecutado del período registrado',
         'Es la base del monto. De las 13 adendas de 2026, 11 fueron aumentos por consumo subestimado.',false);

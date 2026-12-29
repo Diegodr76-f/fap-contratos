@@ -2336,9 +2336,17 @@
       "id": "pmrkumrwinafal",
       "grupo": "Ítems (repetible)",
       "nombre": "items",
-      "descripcion": "Bloque repetible {#items}…{/items} de docxtemplater con campos n, cantidad, unidad, desc, punit, ptotal, ivaPct. Nota: en esta herramienta HTML insértalo como texto de referencia; el bucle lo ejecuta docxtemplater en las plantillas Word.",
+      "descripcion": "Bloque repetible {#items}…{/items} de docxtemplater con campos n, cantidad, unidad, desc, punit, ptotal, ivaPct, cumplio. Nota: en esta herramienta HTML insértalo como texto de referencia; el bucle lo ejecuta docxtemplater en las plantillas Word.",
       "ejemplo": "",
       "tipo": "repetible"
+    },
+    {
+      "id": "pcumplioren01",
+      "grupo": "Ítems (repetible)",
+      "nombre": "cumplio",
+      "descripcion": "Dentro de {#items}: si el proveedor cumplió ese ítem. Lo elige la AC en el Momento 1 de la renovación; sale «Cumplió» o «No cumplió».",
+      "ejemplo": "Cumplió",
+      "tipo": "texto"
     },
     {
       "id": "pms4vhf7uwf4z2",
