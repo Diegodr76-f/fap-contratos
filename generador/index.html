@@ -989,9 +989,6 @@ function documents(){
       tpl:'19_Informe_satisfaccion_renovacion.docx',
       note:'Bloque 1: no necesita el PAG. Es el que sustenta la renovación ante la Unidad Operativa.',
       ready:baseRen&&m1Done()});
-    var nc=noCumplidos();
-    if(nc.length){ var inf=list[list.length-1]; inf.ready=false; inf.boton='Revisa el detalle en el Momento 1';
-      inf.bloqueo='«No cumplió» en el ítem '+nc.join(', ')+'. El informe declara entera satisfacción, así que no se puede generar.'; }
     list.push({id:'solCot',m:2,name:'Solicitud de cotización del nuevo período',
       tpl:'20_Solicitud_cotizacion_renovacion.docx',
       note:'Bloque 2: necesita el PAG aprobado, que es el que fija el presupuesto del área.'+(espera?notaEspera:''),
@@ -1044,6 +1041,10 @@ function documents(){
       note:'Lo elabora la Unidad Operativa con este expediente. La recepción y la entrega vienen después, con el contrato firmado.',
       ready:false});
   }
+  // Con un «No cumplió» no hay renovación: ni informe ni cotización.
+  if(esRenov()&&noCumplidos().length) list.forEach(function(x){
+    if(x.tpl){ x.ready=false; x.boton='No se renueva'; x.bloqueo=avisoNoCumplio(); }
+  });
   // Una compra directa por encima del límite no genera nada: es otra vía.
   if(cdExcede()) list.forEach(function(x){
     if(x.tpl && !x.noAplica){ x.ready=false; x.bloqueo='Compra directa solo hasta '+money(LIMITE_CD)+' (con IVA), y este proceso suma '+money(montoCD())+'. Cambia la vía en el Momento 1.'; }
@@ -1861,6 +1862,8 @@ function recompute(){
   for(var i=0;i<4;i++){var s=by('stepmark'+i);if(s){s.innerHTML=done[i]?'✓':(i+1);s.style.background=done[i]?'#1E7A4D':(ST.step===i?'#00249C':'#fff');s.style.color=(done[i]||ST.step===i)?'#fff':'#9AA0B2';}}
   var carteles=document.querySelectorAll('.cartel-cd');
   for(var k=0;k<carteles.length;k++) carteles[k].innerHTML=cartelCD();
+  var nc=document.querySelectorAll('.cartel-nc');
+  for(var n=0;n<nc.length;n++) nc[n].innerHTML=cartelNC();
   refrescarFaltas();
   renderRail();
 }
@@ -2116,6 +2119,7 @@ function capRen1(){
   s+=block('6 · Informe de satisfacción','La fecha con la que sale el informe. Los análisis técnico, geográfico y económico ya están redactados en la plantilla: se revisan en el Word.',
     "<div class='gridf'>"+fText('fechaInforme','Fecha del informe',{type:'date'})+"</div>");
   s+=block('7 · Detalle del servicio','Cantidad, unidad y descripción de lo que se renueva. <b>Sin valores</b> — los precios llegan con la cotización del Momento 2.', itemRows(false)
+    +"<div class='cartel-nc'>"+cartelNC()+"</div>"
     +"<div class='gridf' style='margin-top:12px'>"+campoCondiciones('la solicitud de cotización')+"</div>");
   return s;
 }
@@ -2366,6 +2370,11 @@ function primerItemIncompleto(campos){
 function marcaItem(i,k){ return itemFalta(i,k)?";border-color:#E5C98A;background:#FFFCF5":""; }
 // El informe de renovación declara entera satisfacción: con un «No cumplió» se contradiría.
 function noCumplidos(){ return D().items.map(function(it,i){ return it.desc&&it.cumple==='no'?i+1:0; }).filter(Boolean); }
+function avisoNoCumplio(){ return '«No cumplió» en el ítem '+noCumplidos().join(', ')+': este contrato no se renueva. Haz un proceso nuevo con otro proveedor.'; }
+function cartelNC(){
+  if(!esRenov()||!noCumplidos().length) return '';
+  return "<div style='background:#FBECEC;border:1.5px solid #E7C3C3;border-radius:10px;padding:12px 14px;margin-top:12px;font-size:13px;color:#B23B3B;font-weight:700;line-height:1.45'>"+avisoNoCumplio()+"</div>";
+}
 function nItems(){ return D().items.filter(function(it){ return it.desc; }).length; }
 // Lo último que se quitó, para poder deshacerlo.
 var ITEM_BORRADO=null;
@@ -2860,7 +2869,7 @@ function checklistEnvio(){
           ? ('Contrato '+d.contratoAnterior+', suscrito el '+fechaLarga(d.fechaSuscripcionAnt)+'.')
           : 'Número, fecha de suscripción, vencimiento y monto: los cuatro van impresos en el informe.');
     chk(!noCumplidos().length,'El proveedor cumplió todos los ítems',
-        noCumplidos().length?('«No cumplió» en el ítem '+noCumplidos().join(', ')+': el informe de satisfacción no puede sustentar la renovación.'):'');
+        noCumplidos().length?avisoNoCumplio():'');
     chk(!!d.pagAprobado,'PAG del nuevo período aprobado','Sin PAG no hay presupuesto asignado y la cotización no es en firme.');
     chk(!!d.consumoEjecutado,'Consumo ejecutado del período registrado',
         'Es la base del monto. De las 13 adendas de 2026, 11 fueron aumentos por consumo subestimado.',false);
