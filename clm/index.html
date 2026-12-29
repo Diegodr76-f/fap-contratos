@@ -76,11 +76,38 @@
   .content{padding:22px 24px 70px;max-width:1220px;width:100%;margin:0 auto}
   .content.full{max-width:none;padding:0;display:flex;flex-direction:column;flex:1}
 
-  .anios{display:flex;flex:0 0 auto;background:var(--bg);border:1px solid var(--line2);border-radius:10px;padding:3px}
-  .anios button{all:unset;box-sizing:border-box;cursor:pointer;padding:4px 12px;border-radius:8px;font-size:13px;font-weight:700;color:var(--muted);white-space:nowrap}
-  .anios button.on{background:#fff;color:var(--navy);box-shadow:0 1px 3px rgba(11,21,63,.12)}
-  .anios button:focus-visible{outline:2px solid var(--navy);outline-offset:1px}
+  .anios{display:flex;flex:0 0 auto;background:var(--bg);border:1px solid var(--line2);border-radius:11px;padding:3px}
+  .anios button{all:unset;box-sizing:border-box;position:relative;z-index:0;cursor:pointer;padding:5px 15px;border-radius:8px;font-size:13.5px;font-weight:700;color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
+  .anios button:not(.on):hover{color:var(--navy)}
+  .anios button.on{color:#fff}
+  .anios button:focus-visible{outline:2px solid var(--navy);outline-offset:2px}
+  .anios i{position:absolute;inset:0;z-index:-1;border-radius:8px;background:var(--navy);box-shadow:0 2px 6px rgba(11,21,63,.22);view-transition-name:anio-luz}
+  .anios span{display:inline-block}
   .anios small{font-size:11.5px;font-weight:700;color:var(--amber-t)}
+  .anios .on small{color:#DCE3F8}
+  @media(pointer:coarse){.anios button{padding:9px 16px}}
+  /* Cambiar de año (cambiarAnio()): la marca azul se desliza y el contenido pasa como una hoja,
+     hacia el lado del año elegido. Igual en La Mágica y en el CLM. */
+  .anio-hoja{view-transition-name:anio-hoja}
+  ::view-transition-group(anio-hoja){overflow:clip;animation-duration:.42s}
+  /* Lo demás no se funde: queda quieto, y la marca se estira sin dejar una copia detrás. */
+  ::view-transition-old(root),::view-transition-old(anio-luz){display:none}
+  ::view-transition-new(root),::view-transition-new(anio-luz){animation:none;height:100%}
+  ::view-transition-group(anio-luz){z-index:2;animation-duration:.42s;animation-timing-function:cubic-bezier(.16,1,.3,1)}
+  ::view-transition-group(.anio-num){z-index:3}
+  ::view-transition-old(anio-hoja),::view-transition-new(anio-hoja){mix-blend-mode:normal}
+  ::view-transition-old(anio-hoja){animation:anio-sale .13s ease-in both}
+  ::view-transition-new(anio-hoja){animation:anio-entra .36s cubic-bezier(.16,1,.3,1) .13s both}
+  html[data-paso=ant]{--paso:-1}
+  @keyframes anio-sale{to{opacity:0;transform:translateX(calc(var(--paso,1)*-36px))}}
+  @keyframes anio-entra{from{opacity:0;transform:translateX(calc(var(--paso,1)*64px))}}
+  @media(prefers-reduced-motion:reduce){
+    ::view-transition-group(*){animation:none}
+    @keyframes anio-sale{to{opacity:0}}
+    @keyframes anio-entra{from{opacity:0}}
+  }
+  .topbar{view-transition-name:anio-barra}
+  ::view-transition-group(anio-barra){z-index:1}
   .srcpill{display:inline-flex;align-items:center;gap:7px;font-size:11px;font-weight:700;color:var(--muted);background:var(--bg);border:1px solid var(--line2);padding:5px 10px;border-radius:99px;white-space:nowrap}
   .srcdot{width:8px;height:8px;border-radius:50%;background:var(--green)}
   .srcdot.off{background:var(--amber)}
@@ -696,6 +723,25 @@ function edadBase(iso){
 const esc=s=>(s==null?"":String(s)).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const money=n=>(n==null||n==="")?"—":"$"+Number(n).toLocaleString("es-EC",{minimumFractionDigits:2,maximumFractionDigits:2});
 const money0=n=>"$"+Math.round(Number(n)||0).toLocaleString("es-EC");
+/* Un monto tecleado: «3.200» son tres mil doscientos y «3.200,50» lleva centavos. Copia
+   idéntica de la de La Mágica (sección 40 de probar_generador.js). */
+function numPegado(s){
+  s=String(s==null?'':s).replace(/[^\d.,]/g,'');
+  if(!/\d/.test(s)) return '';
+  var ip=s.lastIndexOf('.'), ic=s.lastIndexOf(',');
+  if(ip>=0&&ic>=0){ var dec=ip>ic?'.':','; s=s.split(dec==='.'?',':'.').join('').replace(dec,'.'); }
+  else if(ip>=0||ic>=0){
+    var partes=s.split(ip>=0?'.':',');
+    var miles=partes.length>2 || (partes[1].length===3 && partes[0]!=='' && partes[0]!=='0');
+    s=miles?partes.join(''):partes.join('.');
+  }
+  var n=parseFloat(s);
+  return isNaN(n)?'':String(n);
+}
+const dinero=el=>Number(numPegado(el.value))||0;
+const montoCampo=n=>n>0?money(n).slice(1):"";
+// Al salir del campo se ve cómo se entendió: «3.200» queda «3.200,00».
+document.addEventListener("change",e=>{const el=e.target;if(el.matches&&el.matches("[data-dinero]"))el.value=montoCampo(dinero(el));});
 function moneyShort(n){n=Number(n)||0;if(n>=1e6)return "$"+(n/1e6).toFixed(1).replace(".0","")+" M";if(n>=1e3)return "$"+Math.round(n/1e3)+" k";return "$"+Math.round(n);}
 function fdate(iso){if(!iso)return "—";const [y,m,d]=String(iso).split("-");const M=["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"];return `${+d} ${M[+m-1]} ${y}`;}
 function longDate(iso){if(!iso)iso=todayISO();const [y,m,d]=String(iso).split("-");const M=["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"];return `${+d} de ${M[+m-1]} de ${y}`;}
@@ -1032,16 +1078,24 @@ function anioVisto(){
   return hay.includes(hoy)?hoy:hay[0];
 }
 function myContracts(){const a=anioVisto(),t=misContratos();return a?t.filter(c=>anioDe(c)===a):t;}
-/* Lo que queda pendiente de un año que no se está mirando: es el «9 por cerrar» de
-   la pestaña 2026 cuando se trabaja en 2027, para que el cierre no se pierda. */
+/* Lo que queda pendiente de un año ya pasado: es el «9 por cerrar» de la pestaña 2026
+   cuando se trabaja en 2027, para que el cierre no se pierda. */
 function pendientesDe(y){const v=ST.anio;ST.anio=y;try{return alertasPendientes().length;}finally{ST.anio=v;}}
 function aniosHTML(){
   const a=anioVisto();if(!a)return "";
   const hay=aniosHay();
-  return `<div class="anios" role="group" aria-label="Año de los contratos">${hay.map(y=>{
-    const n=(y!==a&&y<hay[0])?pendientesDe(y):0;
-    return `<button data-anio="${y}" class="${y===a?"on":""}" aria-pressed="${y===a}">${y}${n?` <small>· ${n} por cerrar</small>`:""}</button>`;
+  return `<div class="anios" role="group" aria-label="Año de los contratos">${hay.slice().reverse().map(y=>{
+    const n=y<hay[0]?pendientesDe(y):0;   // también en el año abierto: si no, el selector cambia de ancho al tocarlo
+    return `<button data-anio="${y}" class="${y===a?"on":""}" aria-pressed="${y===a}">${y===a?"<i></i>":""}<span style="view-transition-name:anio-${y};view-transition-class:anio-num">${y}${n?` <small>· ${n} por cerrar</small>`:""}</span></button>`;
   }).join("")}</div>`;
+}
+/* La transición la hace el navegador (View Transitions); donde no exista, el año cambia sin más. */
+function cambiarAnio(y){
+  const antes=anioVisto();if(y===antes)return;
+  const pintar=()=>{ST.anio=y;render();const b=$(".anios .on");if(b)b.focus({preventScroll:true});};
+  if(!document.startViewTransition){pintar();return;}
+  document.documentElement.dataset.paso=y>antes?"sig":"ant";
+  document.startViewTransition(pintar);
 }
 function mySolicitudes(){
   if(!SES)return [];
@@ -1149,7 +1203,7 @@ function render(){
     <main class="main">
       <div class="topbar">
         <h1>${VIEWS[ST.view]||""}</h1>
-        ${aniosHTML()}
+        ${ST.view==="magica"||ST.view==="calificacion"?"":aniosHTML()}
         ${srcPillHTML()}
         <div class="gsearch">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#9AA0B2" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
@@ -1157,11 +1211,11 @@ function render(){
           <div class="gresults" id="gres" style="display:none"></div>
         </div>
       </div>
-      <div class="content ${ST.view==="magica"||ST.view==="calificacion"?"full":""}" id="view"></div>
+      <div class="content anio-hoja ${ST.view==="magica"||ST.view==="calificacion"?"full":""}" id="view"></div>
     </main>
   </div>`;
   app.querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>go(b.dataset.go));
-  app.querySelectorAll("[data-anio]").forEach(b=>b.onclick=()=>{ST.anio=+b.dataset.anio;render();});
+  app.querySelectorAll("[data-anio]").forEach(b=>b.onclick=()=>cambiarAnio(+b.dataset.anio));
   $("#logout").onclick=async()=>{if(FUENTE_SB){try{sessionStorage.setItem("fap_ms_sinauto","1");}catch(e){}if(sb)await sb.auth.signOut().catch(()=>{});}setSes(null);location.hash="";render();};
   // En el celular el menú es una fila que se desliza: la sección abierta se trae
   // a la vista, para que no quede escondida al fondo de la fila.
@@ -2493,7 +2547,7 @@ function modalModificar(c){
       <div style="font-size:12px;color:var(--muted);margin-top:7px">Las modificaciones <b>no pueden ser del objeto</b> del contrato.</div>
     </div>
     <div id="montoRow">
-      <div class="frow"><label>Valor del incremento (USD, incl. IVA)</label><input id="inc" type="number" min="0" step="0.01" placeholder="0.00">
+      <div class="frow"><label>Valor del incremento (USD, incl. IVA)</label><input id="inc" inputmode="decimal" data-dinero placeholder="0,00">
         <div style="font-size:12px;color:var(--muted);margin-top:5px">Monto original: <b>${money(c.monto)}</b>${montoDe(c)!==c.monto?` · vigente con modificaciones: <b>${money(montoDe(c))}</b>`:""}</div></div>
       <div class="secdiv">Datos para el informe (FAP-2026-11)</div>
       <div class="frow2"><div class="frow"><label>RUC del proveedor</label><input id="rucM" placeholder="N.º de RUC"></div>
@@ -2519,7 +2573,7 @@ function modalModificar(c){
     const genBtn=$("#gen",o);
     let instrumento,pct=null,pctAcum=null,blocked=false;
     if(v==="monto"){
-      const base=c.monto||0,totalActual=montoDe(c),val=parseFloat(inc.value)||0;
+      const base=c.monto||0,totalActual=montoDe(c),val=dinero(inc);
       pct=base?(val/base*100):0;
       pctAcum=base?(((totalActual+val)-base)/base*100):0;
       blocked=pctAcum>50;
@@ -2543,12 +2597,12 @@ function modalModificar(c){
   genM.onclick=()=>mientras(genM,"Generando el borrador…",async()=>{
     const just=$("#just",o).value.trim(),d=o._data;
     if(d.blocked)return;
-    if(d.v==="monto"&&!(parseFloat(inc.value)>0)){alert("Ingresa el valor del incremento.");return;}
+    if(d.v==="monto"&&!(dinero(inc)>0)){alert("Ingresa el valor del incremento.");return;}
     if(d.v!=="monto"&&!$("#plazoTxt",o).value.trim()){alert("Indica el plazo adicional o la nueva fecha.");return;}
     let titulo;
     if(d.v==="monto"){
       const gen=leerGenerosModal(o,c,false);if(!gen)return;
-      const inc_v=parseFloat(inc.value)||0,montoOriginal=c.monto||0,montoTotal=montoOriginal+inc_v;
+      const inc_v=dinero(inc),montoOriginal=c.monto||0,montoTotal=montoOriginal+inc_v;
       const M=manualDocx;
       const data={...concordanciasDoc(gen),...modificacionDoc(d,$("#fechaReprog",o).value),contratoNro:c.nro,objeto:c.detalle||"",proveedor:c.proveedor||"",
         proveedorRuc:$("#rucM",o).value.trim()||M("RUC del proveedor"),
@@ -2640,7 +2694,7 @@ function modalTerminar(c){
     <div class="frow2"><div class="frow"><label>Fecha del acta</label><input id="fter" type="date" value="${todayISO()}"></div>
     <div class="frow"><label>Fecha real de entrega</label><input id="frec" type="date" value="${todayISO()}"></div></div>
     <div class="secdiv">Liquidación económica</div>
-    <div class="frow2"><div class="frow"><label>Valor total liquidado (USD)</label><input id="total" type="number" step="0.01" value="${montoDe(c).toFixed(2)}"></div>
+    <div class="frow2"><div class="frow"><label>Valor total liquidado (USD)</label><input id="total" inputmode="decimal" data-dinero value="${montoCampo(montoDe(c))}"></div>
     <div class="frow"><label>Novedades (opcional)</label><input id="obs" placeholder="Texto sugerido si lo dejas vacío"></div></div>
     <div class="note">Se genera el <b>borrador del acta oficial (FAP-2026-12)</b> con la plantilla real. Al terminar se habilita la <b>calificación del proveedor</b>.</div>
     <div class="modal-foot"><button class="btn line" id="cancel">Cancelar</button><button class="btn danger" id="gen">Terminar y generar acta</button></div>`);
@@ -2652,7 +2706,7 @@ function modalTerminar(c){
     const causal=sel.value,novDefault=sel.dataset.nov;
     const fter=$("#fter",o).value,obs=$("#obs",o).value.trim()||novDefault;
     const frec=$("#frec",o).value,ciudad=$("#ciudad",o).value.trim()||"Quito";
-    const totalLiq=parseFloat($("#total",o).value)||montoDe(c);
+    const totalLiq=dinero($("#total",o))||montoDe(c);
     const gen=leerGenerosModal(o,c,true);if(!gen)return;gen.conJefe=true;
     const M=manualDocx;
     const data={...concordanciasDoc(gen),contratoNro:c.nro,objeto:c.detalle||"",proveedor:c.proveedor||"",
@@ -3179,7 +3233,7 @@ function modalNuevaSolicitud(){
     <div class="frow"><label>Objeto de la contratación</label><input id="sObj" placeholder="Ej.: Servicio de mantenimiento de senderos 2026"></div>
     <div class="frow2">
       <div class="frow"><label>Tipo</label><select id="sTipo"><option value="servicio">Servicio</option><option value="bien">Bien</option></select></div>
-      <div class="frow"><label>Presupuesto referencial (USD)</label><input id="sMonto" type="number" min="0" step="0.01" placeholder="0.00"></div>
+      <div class="frow"><label>Presupuesto referencial (USD)</label><input id="sMonto" inputmode="decimal" data-dinero placeholder="0,00"></div>
     </div>
     <div class="frow2">
       <div class="frow"><label>Plazo estimado (días)</label><input id="sPlazo" type="number" min="1" value="30"></div>
@@ -3198,7 +3252,7 @@ function modalNuevaSolicitud(){
   $("#cancel",o).onclick=()=>closeModal(o);
   $("#okS",o).onclick=()=>{
     const s={id:"s"+Date.now(),fecha:todayISO(),area:$("#sArea",o).value,objeto:$("#sObj",o).value.trim(),
-      tipoBS:$("#sTipo",o).value,monto:parseFloat($("#sMonto",o).value)||0,
+      tipoBS:$("#sTipo",o).value,monto:dinero($("#sMonto",o)),
       plazo:Number($("#sPlazo",o).value)||0,garantias:$("#sGar",o).value==="si",
       estado:"borrador",owner:SES.user,ac:SES.rol==="ac"?SES.user:""};
     if(!s.objeto){alert("Describe el objeto de la contratación.");return;}

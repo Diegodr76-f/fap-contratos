@@ -309,6 +309,11 @@ que ya está (`var`, funciones sueltas, HTML como cadenas).
   (`itemFalta()`, `primerItemIncompleto()`), y en el documento la cantidad sale con
   `fmtCantidad()` («1.500», «2,5»). Las columnas están en `.fila-item`, no en línea, para que
   en el teléfono la media query las vuelva tarjeta.
+- **Los campos de dinero no son `type=number`**: el navegador leía «3.200» como 3,20. Van con
+  `{type:'dinero'}` en `fText()`/`pf()` (en el CLM, `data-dinero` y `dinero(el)`): se leen con
+  `numPegado()` —un separador seguido de tres cifras es de miles—, se guarda el número y al salir del
+  campo se ve «3.200,00». La función es la misma en las dos (sección 40). El precio unitario y la
+  cantidad de un ítem siguen con `numTecleado()`: ahí «2.465» es el galón de combustible.
 - **Texto largo: cada línea, un párrafo** (`CAMPOS_LARGOS`, en `fillDoc()`). Solo `formaPago` y
   `condicionesEspecificas`: `fillDoc()` cambia sus saltos de línea por una marca
   (`datosConParrafos()`) y, ya rellenado el Word, `partirParrafosXml()` parte el párrafo donde cayó
@@ -887,7 +892,12 @@ En el CLM, cada año es un apartado (pestañas junto al título). `myContracts()
 mira (`anioVisto()`: el año en curso si tiene contratos, si no el último), y `misContratos()` da los de
 todos los años. Esta última es la que usan **el pool de proveedores y el buscador de arriba**, porque
 la historia de un proveedor y la búsqueda cruzan los años. Con un solo año no hay pestañas y todo se ve
-como antes. `pendientesDe(y)` es el «9 por cerrar» de la pestaña del año anterior. El CRM, al abrir el
+como antes. `pendientesDe(y)` es el «9 por cerrar» de la pestaña del año anterior; sale también con ese
+año abierto, para que el selector no cambie de ancho al tocarlo. **La Mágica tiene el mismo selector** en
+Mis procesos y en el Historial (`aniosHTML()`, `cambiarAnio()`): el año de un proceso es el de su código
+(fecha de inicio, no la de cierre) y uno sin fecha va con lo de este año. La transición es del navegador
+(View Transitions, clase `.anio-hoja`); sin ella el año cambia igual, y con «reducir movimiento» solo se
+funde. El CSS es el mismo en las dos: si cambias uno, cambia el otro (sección 41 de `probar_generador.js`). El CRM, al abrir el
 Excel a mano, lee las hojas igual que el robot.
 
 Lo prueban la sección 6 de `probar_robot.py` y la 32 de `probar_clm.js`. El plan completo de 2027

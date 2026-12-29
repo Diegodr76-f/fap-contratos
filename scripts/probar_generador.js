@@ -1763,7 +1763,63 @@ function seccion39(){
   ok(!sueltas.length,'y en las plantillas la cifra va delante, en todas', sueltas.join(', '));
 }
 
-return seccion35().then(seccion36).then(seccion37).then(seccion38).then(seccion39).then(()=>{
+// Los montos se leen como se escriben aquí, y con el mismo criterio que el CLM.
+function seccion40(){
+  seccion('40 · «3.200» son tres mil doscientos, aquí y en el CLM');
+  const fn=c=>{ const s=fs.readFileSync(path.join(RAIZ,c,'index.html'),'utf8'), i=s.indexOf('function numPegado(s){'); return i<0?c:s.slice(i,s.indexOf('\n}',i)); };
+  ok(fn('generador')===fn('clm'),'la función es la misma, letra por letra, en las dos');
+  const w=nuevoDom();
+  w.ST.cfg.areas=[{id:'a1',ap:'Parque Nacional Yasuní',siglas:'PNY'}]; w.newExp('Montos');
+  const d=w.D(); Object.assign(d,{areaId:'a1',tipoProceso:'Selección directa por excepción',bienServicio:'Servicio',presupuesto:'1500'});
+  w.ST.nav='captura'; w.ST.step=0; w.render();
+  const campo=()=>w.document.querySelector("[data-k='presupuesto']");
+  ok(campo().type==='text' && campo().value==='1.500,00','lo guardado antes se muestra como se escribe aquí',campo().value);
+  const lee=t=>{ campo().value=t; w.onField(campo()); return d.presupuesto; };
+  [['3.200','3200'],['3,200','3200'],['3200','3200'],['3.200,50','3200.5'],['3200,50','3200.5'],['3,200.50','3200.5'],['12,5','12.5'],['1.250.000','1250000'],['','']]
+    .forEach(([t,v])=>ok(lee(t)===v,'«'+t+'» → '+(v||'vacío'),d.presupuesto));
+  lee('3.200');
+  ok(w.montoEnLetras(d.presupuesto)==='Tres mil doscientos con 00/100 dólares de los Estados Unidos de América','y en letras, «Tres mil doscientos»',w.montoEnLetras(d.presupuesto));
+  campo().dispatchEvent(new w.Event('change'));
+  ok(campo().value==='3.200,00' && lee(campo().value)==='3200','al salir del campo se ve cómo se entendió, y releerlo da lo mismo',campo().value);
+  w.ST.step=1; w.render();
+  const of=w.document.querySelector("[data-pk='monto']");
+  of.value='3.200'; w.onProv(of);
+  ok(d.provs[0].monto==='3200','la oferta del proveedor, igual',d.provs[0].monto);
+}
+
+function seccion41(){
+  seccion('41 · Mis procesos y el Historial, por año');
+  const w=nuevoDom(), hoy=new Date().getFullYear();
+  w.ST.cfg.areas=[{id:'a1',ap:'Parque Nacional Yasuní',siglas:'PNY'}];
+  const nuevo=(n,f)=>{ w.newExp(n); Object.assign(w.D(),{areaId:'a1',fechaInicio:f}); return w.cur(); };
+  const reg=(f,c)=>({fecha:f+'T12:00:00Z',areaId:'a1',codigoProceso:c,monto:1});
+  nuevo('Uno',hoy+'-02-01'); nuevo('Sin fecha','');
+  w.localStorage.setItem('fap_historial',JSON.stringify([reg(hoy+'-03-01','C-HOY')]));
+  const ver=nav=>{ w.ST.nav=nav; w.render(); return w.document.querySelector('.app-main').textContent; };
+  const bot=()=>[...w.document.querySelectorAll('.anios button')];
+  ver('procesos'); ok(!bot().length,'con un solo año no hay selector'); ver('historial'); ok(!bot().length,'tampoco en el Historial');
+
+  nuevo('Del pasado',(hoy-1)+'-05-01'); nuevo('Ya enviado',(hoy-1)+'-06-01').enviadoUO=(hoy-1)+'-12-01';
+  // Cerrado en enero, pero su código es del año anterior.
+  w.localStorage.setItem('fap_historial',JSON.stringify([reg(hoy+'-03-01','C-HOY'),Object.assign(reg(hoy+'-01-05','C-PASADO'),{fechaInicio:(hoy-1)+'-11-01'})]));
+  let t=ver('procesos');
+  ok(bot().map(b=>parseInt(b.textContent)).join()===[hoy-1,hoy].join(),'dos años: dos botones, en el orden del calendario',bot().map(b=>b.textContent).join(' | '));
+  ok(/Uno/.test(t)&&/Sin fecha/.test(t)&&!/Del pasado/.test(t),'abre en el año en curso; lo que no tiene fecha va ahí y no se pierde');
+  ok(/1 por cerrar/.test(bot()[0].textContent),'el año pasado dice cuánto queda por cerrar, sin contar lo enviado',bot()[0].textContent);
+  bot()[0].click(); t=w.document.querySelector('.app-main').textContent;
+  ok(/Del pasado/.test(t)&&/Ya enviado/.test(t)&&!/Sin fecha/.test(t),'un toque y se ve el otro año');
+  ok(w.document.activeElement===w.document.querySelector('.anios .on'),'el foco se queda en el año elegido');
+  t=ver('historial');
+  ok(/C-PASADO/.test(t)&&!/C-HOY/.test(t),'el Historial abre en ese mismo año, y el año es el del código del proceso');
+  bot()[1].click(); t=w.document.querySelector('.app-main').textContent;
+  ok(/C-HOY/.test(t)&&!/C-PASADO/.test(t),'y cambia igual');
+  ok(!/"anio"/.test(w.localStorage.getItem('fap_historial')),'el año se calcula, no se guarda en el registro');
+  // El selector y la transición, los mismos que en el CLM.
+  const vt=c=>fs.readFileSync(path.join(RAIZ,c,'index.html'),'utf8').split('\n').map(s=>s.trim()).filter(s=>/^(::view-transition-(old|new)|::view-transition-group\(anio-(hoja|luz)|@keyframes anio-)/.test(s)).join('\n');
+  ok(vt('generador').length>200 && vt('generador')===vt('clm').replace(/\n::view-transition-group\(anio-barra.*/,''),'la transición es la misma en las dos herramientas');
+}
+
+return seccion35().then(seccion36).then(seccion37).then(seccion38).then(seccion39).then(seccion40).then(seccion41).then(()=>{
 console.log('\n'+(fallos?('✗ '+fallos+' fallo(s) de '+pruebas):('✓ '+pruebas+' comprobaciones, todas pasan')));
   process.exit(fallos?1:0);
 });

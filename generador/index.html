@@ -107,6 +107,36 @@
     .fila-item.cp .c-iva{grid-column:2;grid-row:3}
     .fila-item.cp .c-tot{grid-column:3/5;grid-row:3}
   }
+.anios{display:flex;flex:0 0 auto;background:#F2F4FB;border:1px solid #E3E6F0;border-radius:11px;padding:3px}
+.anios button{all:unset;box-sizing:border-box;position:relative;z-index:0;cursor:pointer;padding:5px 15px;border-radius:8px;font-size:13.5px;font-weight:700;color:#5A6072;white-space:nowrap;font-variant-numeric:tabular-nums}
+.anios button:not(.on):hover{color:#00249C}
+.anios button.on{color:#fff}
+.anios button:focus-visible{outline:2px solid #00249C;outline-offset:2px}
+.anios i{position:absolute;inset:0;z-index:-1;border-radius:8px;background:#00249C;box-shadow:0 2px 6px rgba(11,21,63,.22);view-transition-name:anio-luz}
+.anios span{display:inline-block}
+.anios small{font-size:11.5px;font-weight:700;color:#8A5210}
+.anios .on small{color:#DCE3F8}
+@media(pointer:coarse){.anios button{padding:9px 16px}}
+/* Cambiar de año (cambiarAnio()): la marca azul se desliza y el contenido pasa como una hoja,
+   hacia el lado del año elegido. Igual en La Mágica y en el CLM. */
+.anio-hoja{view-transition-name:anio-hoja}
+::view-transition-group(anio-hoja){overflow:clip;animation-duration:.42s}
+/* Lo demás no se funde: queda quieto, y la marca se estira sin dejar una copia detrás. */
+::view-transition-old(root),::view-transition-old(anio-luz){display:none}
+::view-transition-new(root),::view-transition-new(anio-luz){animation:none;height:100%}
+::view-transition-group(anio-luz){z-index:2;animation-duration:.42s;animation-timing-function:cubic-bezier(.16,1,.3,1)}
+::view-transition-group(.anio-num){z-index:3}
+::view-transition-old(anio-hoja),::view-transition-new(anio-hoja){mix-blend-mode:normal}
+::view-transition-old(anio-hoja){animation:anio-sale .13s ease-in both}
+::view-transition-new(anio-hoja){animation:anio-entra .36s cubic-bezier(.16,1,.3,1) .13s both}
+html[data-paso=ant]{--paso:-1}
+@keyframes anio-sale{to{opacity:0;transform:translateX(calc(var(--paso,1)*-36px))}}
+@keyframes anio-entra{from{opacity:0;transform:translateX(calc(var(--paso,1)*64px))}}
+@media(prefers-reduced-motion:reduce){
+  ::view-transition-group(*){animation:none}
+  @keyframes anio-sale{to{opacity:0}}
+  @keyframes anio-entra{from{opacity:0}}
+}
 /* Barra del texto largo (negrita, cursiva, subrayado, listas) */
 .barra-formato{display:flex;gap:2px;align-items:center;flex-wrap:wrap;border:1px solid #D7DCEA;border-bottom:0;border-radius:7px 7px 0 0;background:#F7F9FF;padding:3px 4px}
 .barra-formato + textarea{border-top-left-radius:0!important;border-top-right-radius:0!important}
@@ -1809,7 +1839,15 @@ function fOpciones(key,label,arr,o){
    +"</div>"+(o.help?"<div class='help'>"+o.help+"</div>":"")+"</div>";
 }
 function onOpcion(el){ onField({dataset:{k:el.dataset.k,re:'1'},value:el.dataset.v}); }
-function fText(key,label,o){o=o||{};if(o.show===false)return '';var d=D();var v=key in d?d[key]:'';var t=o.type||'text';return "<div><label class='fl'>"+label+marcaFalta(key)+"</label><input class='inp' type='"+t+"' data-k='"+key+"' value=\""+esc(v)+"\" placeholder=\""+esc(o.ph||'')+"\" oninput='onField(this)'"+bordeFalta(key)+">"+(o.help?"<div class='help'>"+o.help+"</div>":"")+"</div>";}
+// Un campo de dinero es texto: con type=number el navegador leía «3.200» como 3,20. Se guarda
+// el número («3200») y se muestra como se escribe aquí, para que se vea cómo se entendió.
+function tipoCampo(tipo,v){
+  if(tipo!=='dinero') return "type='"+(tipo||'text')+"' value=\""+esc(v)+"\"";
+  return "type='text' inputmode='decimal' data-dinero='1' onchange='this.value=montoCampo(numPegado(this.value))' value=\""+esc(montoCampo(v))+"\"";
+}
+function montoCampo(v){ return v===''||v==null?'':moneyN(num(v)); }
+function valorCampo(el){ return el.dataset.dinero?numPegado(el.value):el.value; }
+function fText(key,label,o){o=o||{};if(o.show===false)return '';var d=D();var v=key in d?d[key]:'';return "<div><label class='fl'>"+label+marcaFalta(key)+"</label><input class='inp' "+tipoCampo(o.type,v)+" data-k='"+key+"' placeholder=\""+esc(o.ph||'')+"\" oninput='onField(this)'"+bordeFalta(key)+">"+(o.help?"<div class='help'>"+o.help+"</div>":"")+"</div>";}
 var AYUDA_LARGO='Cada línea sale como un párrafo en el documento. Con la barra: negrita, cursiva, subrayado y listas.';
 /* Lo que antes era una nota escrita en la plantilla —«(Detallar información técnica,
    cronograma de actividades u otras condiciones específicas si aplica.)»— y salía
@@ -1823,7 +1861,7 @@ function fArea(key,label,o){o=o||{};if(o.show===false)return '';var d=D();var v=
 function fAuto(id,label,val,help){return "<div><label class='fl'>"+label+"</label><input class='inp auto' id='"+id+"' value=\""+esc(val)+"\" disabled>"+(help?"<div class='help'>"+help+"</div>":"")+"</div>";}
 
 function onField(el){
-  var k=el.dataset.k,v=el.value,d=D();
+  var k=el.dataset.k,v=valorCampo(el),d=D();
   if(k in d){
     var shape=(k==='tipoProceso'||k==='bienServicio'||k==='tipoBien');
     var changed=shape && d[k]!==v;
@@ -1982,7 +2020,7 @@ function capM1(){
     +fSelect('fuente','Fuente de financiamiento',FUENTE)
     +fText('fechaLimite','Fecha límite de cotizaciones',{type:'date',show:invita()})
     +fText('horaLimite','Hora límite de cotizaciones',{type:'time',show:invita(),help:'La invitación dice «fecha y hora límite». Una oferta que llegue ese día después de esta hora sale extemporánea en el acta.'})
-    +fText('presupuesto','Presupuesto referencial (USD)',{type:'number',ph:'0.00'})
+    +fText('presupuesto','Presupuesto referencial (USD)',{type:'dinero',ph:'0,00'})
     +fAuto('a_presletras','Presupuesto en letras',montoEnLetras(d.presupuesto)||'—')
     +"<div class='cartel-cd' style='grid-column:1/-1'>"+cartelCD()+"</div>"
     +plazoGroup()
@@ -2106,8 +2144,8 @@ function capRen1(){
     "<div class='gridf'>"+fText('contratoAnterior','Número del contrato vigente',{ph:'FIAS-FAP-2026-000'})
     +fText('fechaSuscripcionAnt','Fecha de suscripción',{type:'date'})
     +fText('fechaFinAnterior','Vence el',{type:'date'})
-    +fText('montoAnterior','Monto contratado (USD)',{type:'number',ph:'0.00'})
-    +fText('consumoEjecutado','Consumo ejecutado del período (USD)',{type:'number',ph:'0.00',help:'<b>Esta es la base de la cotización</b>, no el presupuesto del contrato vigente. De las 13 adendas de 2026, 11 fueron aumentos por consumo subestimado.'})
+    +fText('montoAnterior','Monto contratado (USD)',{type:'dinero',ph:'0,00'})
+    +fText('consumoEjecutado','Consumo ejecutado del período (USD)',{type:'dinero',ph:'0,00',help:'<b>Esta es la base de la cotización</b>, no el presupuesto del contrato vigente. De las 13 adendas de 2026, 11 fueron aumentos por consumo subestimado.'})
     +"</div>"+provRenov());
   s+=block('3 · Verificación de la cláusula de renovación','La Matriz condiciona la renovación a que el contrato original la contemple, y el FIAS permite renovar una sola vez.',
     "<div class='gridf'>"+fSelect('clausulaRenovacion','¿El contrato contempla la renovación?',CLAUSULA_RENOV,{reender:true})+"</div>"
@@ -2146,7 +2184,7 @@ function capRen2(){
   }
   s+=block('1 · El PAG del nuevo período','El Plan Anual de Gasto se aprueba en promedio hasta el 15 de enero. Es lo que fija el presupuesto disponible del área.',
     "<div class='gridf'>"+fText('pagAprobado','Fecha de aprobación del PAG',{type:'date',reender:true,help:'Al registrarla, el expediente sale de la espera.'})
-    +fText('presupuesto','Presupuesto asignado (USD)',{type:'number',ph:'0.00'})
+    +fText('presupuesto','Presupuesto asignado (USD)',{type:'dinero',ph:'0,00'})
     +fAuto('a_presletras','Presupuesto en letras',montoEnLetras(d.presupuesto)||'—')+"</div>");
   s+=block('2 · Solicitud de cotización','La que se envía al proveedor con el detalle y el presupuesto del nuevo período. La respuesta se registra en el Momento 3.',
     "<div class='gridf'>"+fText('fechaSolCotizacion','Fecha de la solicitud',{type:'date'})
@@ -2162,7 +2200,7 @@ function capRen3(){
   var aviso=enEsperaPAG()?"<div style='margin-bottom:14px;font-size:12.8px;color:#8A5210;background:#FBF1E1;border:1px solid #F0E0C0;border-radius:9px;padding:10px 12px;line-height:1.5'>Este expediente está en espera del PAG: la cotización en firme llega después de que el PAG fije el presupuesto.</div>":"";
   var s=aviso+block('1 · Cotización recibida','El monto en firme del nuevo período. Es el que lleva el contrato que elabora la Unidad Operativa.',
     "<div class='gridf'>"+fText('fechaCotizacion','Fecha de la cotización',{type:'date'})
-    +pf(0,'monto','Monto cotizado (USD)',(d.provs[0]||{}).monto,'number')
+    +pf(0,'monto','Monto cotizado (USD)',(d.provs[0]||{}).monto,'dinero')
     +fAuto('x_adj','Proveedor',adjudicado()||'—')
     +fAuto('a_rucadj','RUC',(adjProvObj()&&adjProvObj().ruc)||'—')
     +fAuto('a_montoletras','Monto en letras',montoEnLetras(adjMonto())||'—')+"</div>");
@@ -2291,7 +2329,7 @@ function provRows(modo){
       var candidata=function(x){return num(x.monto)>0&&x.tec!=='no'&&!(d.tipoProceso==='Comparación de precios'&&extemporanea(x));};
       var best=n>1&&candidata(p)&&num(p.monto)===Math.min.apply(null,d.provs.slice(0,n).map(function(x){return candidata(x)?num(x.monto):Infinity;}));
       html+="<div id='oferta_card"+i+"' style='border:1px solid "+(best?'#1E7A4D':'#E7EAF4')+";border-radius:10px;padding:12px'><div id='oferta_badge"+i+"' style='font-weight:700;font-size:13px;color:"+(best?'#1E7A4D':'#00249C')+";margin-bottom:8px'>"+esc(p.razon||('Proveedor '+(i+1)))+(best?' · oferta más baja':'')+"</div><div class='gridf'>"
-       +(esCD()?'':pf(i,'fof','Fecha de oferta',p.fof,'date'))+(d.tipoProceso==='Comparación de precios'?pf(i,'hof','Hora de entrega',p.hof,'time'):'')+pf(i,'ruc','RUC / Cédula',p.ruc)+pf(i,'monto','Monto ofertado (USD)',p.monto,'number')
+       +(esCD()?'':pf(i,'fof','Fecha de oferta',p.fof,'date'))+(d.tipoProceso==='Comparación de precios'?pf(i,'hof','Hora de entrega',p.hof,'time'):'')+pf(i,'ruc','RUC / Cédula',p.ruc)+pf(i,'monto','Monto ofertado (USD)',p.monto,'dinero')
        +((esCD()||esRenov())?psel(i,'genero','¿Cómo se le trata?',GENERO_PROV,p.genero||'M'):'')+evalOferta(i)+"</div></div>";
     }
   }
@@ -2326,7 +2364,7 @@ function onProvFalla(el){
 // El género va por proveedor, no por expediente: en comparación de precios cada
 // invitación se dirige a uno distinto.
 function psel(i,key,label,arr,valor){return "<div><label class='fl'>"+label+marcaFalta('p'+i+'.'+key)+"</label><select class='inp' data-p='"+i+"' data-pk='"+key+"' onchange='onProv(this)'"+bordeFalta('p'+i+'.'+key)+">"+arr.map(function(o){return "<option value='"+o.value+"' "+(valor===o.value?'selected':'')+">"+esc(o.label)+"</option>";}).join('')+"</select></div>";}
-function pf(i,key,label,val,type){type=type||'text';return "<div><label class='fl'>"+label+marcaFalta('p'+i+'.'+key)+"</label><input class='inp' type='"+type+"' data-p='"+i+"' data-pk='"+key+"' value=\""+esc(val)+"\" oninput='onProv(this)'"+bordeFalta('p'+i+'.'+key)+"></div>";}
+function pf(i,key,label,val,type){return "<div><label class='fl'>"+label+marcaFalta('p'+i+'.'+key)+"</label><input class='inp' "+tipoCampo(type,val)+" data-p='"+i+"' data-pk='"+key+"' oninput='onProv(this)'"+bordeFalta('p'+i+'.'+key)+"></div>";}
 // ¿La razón social es de una empresa? Lo dicen su forma jurídica o su giro.
 // El de una persona natural no se adivina —«José Lecaro»—: ahí se queda lo
 // que la AC elija.
@@ -2334,7 +2372,7 @@ var RE_EMPRESA=/(^|[\s.,])(s\.?\s?a\.?(\s?s\.?)?|c[ií]a\.?|ltda\.?|c\.\s?a\.|e\
 function esEmpresa(razon){ return RE_EMPRESA.test(String(razon||'')); }
 function onProv(el){
   var i=+el.dataset.p,k=el.dataset.pk,p=D().provs[i];
-  p[k]=el.value;
+  p[k]=valorCampo(el);
   if(k==='genero') p.generoManual=true;
   // Mientras la AC no elija el trato a mano, se propone desde la razón social.
   if(k==='razon' && !p.generoManual){
@@ -2620,6 +2658,7 @@ function normUnit(s){return UNIT_SYN[(s||'').trim().toLowerCase()]||'';}
 // Un número tal como llega de Excel o de una proforma: «1.150,50», «1,150.50»,
 // «USD 3,90». Con los dos separadores, el último es el decimal; con uno solo
 // seguido de exactamente tres cifras, es de miles: «1.500» son mil quinientos.
+// También lee los campos de dinero, aquí y en el CLM (copia idéntica, sección 40).
 function numPegado(s){
   s=String(s==null?'':s).replace(/[^\d.,]/g,'');
   if(!/\d/.test(s)) return '';
@@ -3319,7 +3358,7 @@ function resumenExp(e){
   return withExp(e.id,function(){
     var d=D(),docs=documents(),gen=e.generated||{},oblig=docsObligatorios();
     var m=momentoAlcanzado();
-    return { id:e.id, nombre:e.nombre||'Proceso sin nombre', areaId:d.areaId||'',
+    return { id:e.id, anio:anioProceso(d.fechaInicio), nombre:e.nombre||'Proceso sin nombre', areaId:d.areaId||'',
       area:A().ap||'—', siglas:A().siglas||'', codigo:codigoProceso(),
       via:esRenov()?'Renovación':(d.tipoProceso||'—'), esRenovacion:esRenov(),
       momento:m, etapa:momentosNombres()[Math.min(m,nMomentos()-1)],
@@ -3364,8 +3403,34 @@ function cajaRespaldo(){
    +"<input type='file' id='respaldoFile' accept='.json,application/json' style='display:none' onchange='onRespaldoFile(this)'>"
    +"</div></div>";
 }
+//===================== EL AÑO =====================
+// Igual que en el CLM: cada año es un apartado, y con uno solo no hay nada que elegir. El de un
+// proceso es el de su código (fecha de inicio); sin fecha todavía, va con lo de este año.
+var ANIO=null;
+function anioProceso(iso){ var y=+anio(iso); return y>=2000?y:new Date().getFullYear(); }
+function aniosDe(l){ return l.map(function(x){return x.anio;}).filter(function(y,i,t){return t.indexOf(y)===i;}).sort(function(a,b){return b-a;}); }
+function anioVisto(hay){ if(hay.indexOf(ANIO)>=0) return ANIO; var hoy=new Date().getFullYear(); return hay.indexOf(hoy)>=0?hoy:hay[0]; }
+function aniosHTML(hay,porCerrar){
+  if(hay.length<2) return '';
+  var a=anioVisto(hay);
+  return "<div class='anios' role='group' aria-label='Año de los procesos'>"+hay.slice().reverse().map(function(y){
+    var n=(porCerrar&&y<hay[0])?porCerrar(y):0;
+    return "<button onclick='cambiarAnio("+y+")' class='"+(y===a?'on':'')+"' aria-pressed='"+(y===a)+"'>"+(y===a?'<i></i>':'')
+     +"<span style='view-transition-name:anio-"+y+";view-transition-class:anio-num'>"+y+(n?" <small>· "+n+" por cerrar</small>":'')+"</span></button>";
+  }).join('')+"</div>";
+}
+// La transición la hace el navegador (View Transitions); donde no exista, el año cambia sin más.
+function cambiarAnio(y){
+  var on=document.querySelector('.anios .on'), antes=on?parseInt(on.textContent,10):y;
+  if(y===antes) return;
+  function pintar(){ ANIO=y; render(); var b=document.querySelector('.anios .on'); if(b) b.focus({preventScroll:true}); }
+  if(!document.startViewTransition){ pintar(); return; }
+  document.documentElement.dataset.paso=y>antes?'sig':'ant';
+  document.startViewTransition(pintar);
+}
 function renderProcesos(){
-  var rows=ST.exps.map(resumenExp);
+  var todos=ST.exps.map(resumenExp), hay=aniosDe(todos), visto=anioVisto(hay);
+  var rows=todos.filter(function(r){return r.anio===visto;});
   // Primero lo que arranca antes: el que arranca el 1 de enero presta servicio
   // sin contrato desde ese mismo día. Los que no tienen fecha van al final.
   rows.sort(function(a,b){
@@ -3384,10 +3449,11 @@ function renderProcesos(){
     return true;
   });
 
-  var head="<div style='display:flex;align-items:end;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:6px'>"
-   +"<div><h1 style='font-size:28px;color:#0B153F;margin:0 0 4px'>Mis procesos</h1>"
-   +"<p style='font-size:15px;color:#6B7180;margin:0;max-width:660px;line-height:1.5'>Un renglón por expediente. Primero lo que arranca antes: desde ese día el servicio se presta, y cada día sin contrato suscrito es retroactividad.</p></div>"
-   +"<button onclick='crearExp()' style='all:unset;cursor:pointer;flex:0 0 auto;background:#00249C;color:#fff;font-weight:700;font-size:14px;padding:11px 18px;border-radius:10px'>+ Nuevo proceso</button></div>";
+  var head="<div style='display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:6px'>"
+   +"<h1 style='font-size:28px;color:#0B153F;margin:0'>Mis procesos</h1>"
+   +"<div style='display:flex;align-items:center;gap:12px;flex-wrap:wrap'>"+aniosHTML(hay,function(y){return todos.filter(function(r){return r.anio===y&&!r.enviado&&r.momento<4;}).length;})
+   +"<button onclick='crearExp()' style='all:unset;cursor:pointer;flex:0 0 auto;background:#00249C;color:#fff;font-weight:700;font-size:14px;padding:11px 18px;border-radius:10px'>+ Nuevo proceso</button></div></div>"
+   +"<p style='font-size:15px;color:#6B7180;margin:0;max-width:660px;line-height:1.5'>Un renglón por expediente. Primero lo que arranca antes: desde ese día el servicio se presta, y cada día sin contrato suscrito es retroactividad.</p>";
 
   if(!ST.exps.length){
     return head+cajaRespaldo()
@@ -3448,15 +3514,18 @@ function renderProcesos(){
     : "<div class='card' style='text-align:center;color:#7A8090;padding:34px'>Ningún expediente con esos filtros.</div>";
 
   var pieAviso=nPag?"<div style='margin-top:14px;font-size:12.8px;color:#8A5210;background:#FBF1E1;border:1px solid #F0E0C0;border-radius:9px;padding:11px 13px;line-height:1.5'><b>"+nPag+" expediente(s) esperando el PAG.</b> El bloque 1 ya está hecho: cuando salga el PAG, entra en cada uno, registra la fecha en el Momento 2 y el expediente se reactiva.</div>":"";
-  return head+tarjetas+cajaRespaldo()+filtros+tabla+pieAviso;
+  return head+"<div class='anio-hoja'>"+tarjetas+cajaRespaldo()+filtros+tabla+pieAviso+"</div>";
 }
 
 function renderHistorial(){
-  var all=loadHistorial().slice().sort(function(a,b){return (b.fecha||'').localeCompare(a.fecha||'');});
+  var todos=loadHistorial().sort(function(a,b){return (b.fecha||'').localeCompare(a.fecha||'');});
+  todos.forEach(function(e){ e.anio=anioProceso(e.fechaInicio||e.fecha); });
+  var hay=aniosDe(todos), visto=anioVisto(hay);
+  var all=todos.filter(function(e){return e.anio===visto;});
   var areas=areasList();
   var filt=all.filter(function(e){return !HIST.area||e.areaId===HIST.area;});
   var areaOpts="<option value=''>Todas las áreas</option>"+areas.map(function(a){return "<option value='"+a.id+"' "+(HIST.area===a.id?'selected':'')+">"+esc(a.ap+(a.siglas?' ('+a.siglas+')':''))+"</option>";}).join('');
-  var head="<h1 style='font-size:28px;color:#0B153F;margin:0 0 4px'>Historial de procesos cerrados</h1>"
+  var head="<div style='display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:4px'><h1 style='font-size:28px;color:#0B153F;margin:0'>Historial de procesos cerrados</h1>"+aniosHTML(hay)+"</div>"
    +"<p style='font-size:15px;color:#6B7180;margin:0 0 18px;max-width:680px;line-height:1.5'>Se registra un proceso cada vez que generas su documento de cierre (acta de entrega-recepción, acta de entrega al área o informe de satisfacción). Es la fuente de verdad local y funciona sin conexión.</p>";
   // Nota de sincronización (Power Automate / M365 Basic)
   var nota="<div class='card' style='background:#EEF1FB;border-color:#C7D0EC;margin-bottom:16px'>"
@@ -3503,7 +3572,7 @@ function renderHistorial(){
     var thead="<div style='display:grid;grid-template-columns:150px 1fr 120px 110px 100px 90px;gap:10px;padding:9px 12px;border-bottom:2px solid #E7EAF4;font-size:11.5px;font-weight:700;color:#9AA0B2;text-transform:uppercase;letter-spacing:.4px'><span>Fecha</span><span>Proceso · área · proveedor</span><span>Tipo</span><span>Bien / servicio</span><span style='text-align:right'>Monto</span><span style='text-align:center'>Metadatos</span></div>";
     tabla="<div class='card desliza-x' style='padding:0'><div style='min-width:700px'>"+thead+rows+"</div></div>";
   }
-  return head+nota+cola+controles+contador+tabla;
+  return head+nota+cola+controles+"<div class='anio-hoja'>"+contador+tabla+"</div>";
 }
 
 function renderDatos(){
