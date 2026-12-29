@@ -118,7 +118,7 @@ function porDetras(ruta,lista){
     (function mira(){
       var ok=false; try{ ok=lista(f.contentWindow); }catch(e){}
       if(ok===true) return si(f);
-      if(ok==='pregunta'||Date.now()-desde>ESPERA){ f.remove(); return no(new Error('no terminó a tiempo')); }
+      if(ok==='pregunta'||Date.now()-desde>ESPERA){ f.remove(); return no(new Error(ok||'no terminó a tiempo')); }
       setTimeout(mira,400);
     })();
   });
@@ -151,13 +151,15 @@ async function salir(){
       if(f.id==='magica') await subirMagica();
       else if(ABRIR[f.id]) (await ABRIR[f.id]()).remove();
       f.e='ok'; f.m='Guardado en la nube';
-    }catch(e){ f.e='mal'; f.m={instrumentos:'Ábrelo, responde lo que pregunte sobre tu biblioteca y espera a que diga «Biblioteca: en la nube».'}[f.id]||'No terminó de subir: '+(e.message||e)+'.'; }
+    }catch(e){ f.e='mal'; f.m=e.message==='pregunta'?'En la nube ya está tu biblioteca, y este navegador guarda otra. Ábrelo y elige «Usar la de la nube»: antes te descarga una copia de la de aquí. Después vuelve y aprieta «Volver a intentar».':'No terminó de subir: '+(e.message||e)+'.'; }
     pintar();
   }
   if(M.filas.some(function(f){ return f.e==='mal'; })) return fallo('Falta algo por subir. No cierres esta dirección todavía: aquí sigue todo tu trabajo.');
-  try{ localStorage.setItem('fap_mudanza_lista',new Date().toISOString()); }catch(e){}
+  yaPaso();
   M.fase='listo'; pintar();
 }
+// Con esto el botón de La Mágica y del CLM (aviso.js) no vuelve a salir.
+function yaPaso(){ try{ localStorage.setItem('fap_mudanza_lista',new Date().toISOString()); }catch(e){} }
 function fallo(t){ M.fase='fallo'; M.aviso=t; pintar(); }
 
 //---- llegada ----
@@ -237,7 +239,7 @@ function pintar(){
     if(f==='trabajando') b='<button class="btn" type="button" disabled>Guardando… no cierres esta página</button>';
     if(f==='fallo') b=boton('Volver a intentar','salir()');
     if(f==='listo'){ h='Todo quedó guardado'; lead='Ya puedes pasar. Te va a pedir tu cuenta del FIAS una vez.'; b='<a class="btn" href="'+NUEVA+'/mudanza/">Ir a la nueva dirección</a>'; }
-    if(!M.filas.length&&(f==='inicio'||f==='entrar')){ lead='En este navegador no hay nada guardado por pasar.'; b='<a class="btn" href="'+NUEVA+'/mudanza/">Ir a la nueva dirección</a>'; }
+    if(!M.filas.length&&f==='inicio'){ yaPaso(); lead='En este navegador no hay nada guardado por pasar.'; b='<a class="btn" href="'+NUEVA+'/mudanza/">Ir a la nueva dirección</a>'; }
   }
   document.getElementById('app').innerHTML='<h1>'+h+'</h1>'+(lead?'<p class="lead">'+lead+'</p>':'')
     +(M.aviso?'<p class="aviso" role="alert">'+esc(M.aviso)+'</p>':'')

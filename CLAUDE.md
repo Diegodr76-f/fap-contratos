@@ -982,8 +982,10 @@ nuevo subió la de fábrica encima de la buena—. Cuatro cosas lo impiden hoy:
 - **`supabase/13_versiones.sql`**: lo que se pisa o se borra en `magica` e `instrumentos` queda en
   `versiones` 60 días (una por hora). Se devuelve con `select public.recuperar_version(<id>);`.
 
-`mudanza/aviso.js` es la franja que lo ofrece en las direcciones viejas, con **un solo interruptor**
-(`ACTIVO`). La llevan **solo La Mágica, el CLM y el Calificador**. Se prende el día del cambio, y entonces quien ya pasó entra directo a la misma pantalla en la
+`mudanza/aviso.js` muestra en las direcciones viejas el botón «Pasa tu trabajo a la nueva dirección», arriba
+del menú de La Mágica y del CLM (`.btn-mudanza`, que nace oculto en la plantilla; el script solo lo destapa). No
+se puede cerrar: desaparece para siempre cuando la persona pasa su trabajo (`fap_mudanza_lista`). Tiene **un solo
+interruptor** (`ACTIVO`). El script lo cargan **solo La Mágica, el CLM y el Calificador**, este último sin botón. Se prende el día del cambio, y entonces quien ya pasó entra directo a la misma pantalla en la
 nueva. Para probarlo antes: `?mudanza=prueba`. El Generador de Instrumentos no es de las ACs: en la
 página de la mudanza sale solo a quien está en `acceso_instrumentos`; el Planificador, solo si hay un plan propio. `node scripts/probar_mudanza.js` y la sección 35 de `probar_generador.js`.
 
