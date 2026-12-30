@@ -7,7 +7,8 @@
 --              Un expediente por fila: dos dispositivos de la misma AC no se pisan entre sí
 --              salvo que abran el mismo proceso, y cada fila pesa lo que pesa un expediente.
 --   Cada AC ve y cambia SOLO lo suyo (`dueno` = el correo de su cuenta). La UO puede LEER todo
---   para ayudar a quien se atasque, pero no escribe en los expedientes de otra persona.
+--   para ayudar a quien se atasque, y el Generador de Instrumentos toma de ahí los datos de los
+--   procesos enviados (enviadoUO.datos), pero no escribe en los expedientes de otra persona.
 
 create table if not exists public.magica (
   dueno       text not null check (dueno = lower(dueno)),

@@ -1165,6 +1165,47 @@ function validarConPython(b64, nombre){
     if(!v.saltada) ok(v.ok, 'validar_docx.py dice que Word lo abre', v.salida.trim().split('\n').slice(-3).join(' | '));
   }
 
+  {
+    seccion('29. Un proceso que una AC envió desde La Mágica llena el contrato');
+    const a = abrir();
+    for(let i = 0; i < 50 && !a.w.eval('plantillas.length'); i++) await espera(100);
+    const w = a.w, E = s => w.eval(s), lista = () => w.document.getElementById('pd-lista').textContent.replace(/\s+/g, ' ');
+    const datos = { proveedor: 'Talleres del Oriente', proveedorRuc: '1791234567001', objeto: 'Mantenimiento de vehículos', montoTotal: '6000.00', fechaFin: '2027-12-31',
+      contratistaTrato: 'la compañía', ac: 'Ana Torres', items: [{ n: 1, desc: 'Mantenimiento', cantidad: '12', unidad: 'Mes', punit: '434,78', ptotal: '5.217,39' }] };
+    let resp = { data: [
+      { nombre: 'Combustible 2027', via: 'Comparación de precios', anterior: '', envio: { fecha: '2026-12-01T10:00:00Z', por: 'Luis', datos: { proveedor: 'Otra', objeto: 'Combustible' } } },
+      { nombre: 'Mantenimiento 2027', via: 'Renovación', anterior: 'FIAS-FAP-2026-014', envio: { fecha: '2026-12-20T10:00:00Z', por: 'Ana Torres', datos } } ], error: null }, sesion = null;
+    const consulta = { then: (ok, mal) => Promise.resolve(resp).then(ok, mal) };
+    ['select', 'like', 'not', 'order', 'limit'].forEach(m => { consulta[m] = () => consulta; });
+    w.supabase = { createClient: () => ({ auth: { getSession: async () => ({ data:{ session: sesion } }) }, from: () => consulta }) };
+    E(`sbCliente = null; contrapartes = [{ nombre: 'Talleres del Oriente', identificacion: '9999999999001', representante: 'Rosa Vera', email: 'rosa@talleres.ec' }]`);
+    E(`plantillas.unshift({ id:'pcon', nombre:'Contrato', categoria:'Contratos', tipo:'html', actualizado:hoy(), cuerpo:'<p>{{contratoNro}} {{contratistaTrato}} {{proveedor}} {{proveedorRuc}} {{correocontratista}} {{representanteproveedor}} {{ubicacioncontratista}} {{objeto}} {{montoTotal}} {{montoTotalLetras}} {{fechaFin}}</p>' })`);
+    w.seleccionar('pcon');
+    E(`Object.assign(datosForm, { proveedor: 'Anterior S.A.', ubicacioncontratista: 'Dirección del anterior' })`);
+    await w.abrirPickerDocumento(true);
+    ok(/Entrar con Microsoft/.test(lista()), 'sin sesión, pide entrar con Microsoft', lista());
+    sesion = { user: { email: 'legal@fias.org.ec' } };
+    await w.abrirPickerDocumento(true);
+    const filas = w.document.querySelectorAll('#pd-lista .reg-fila');
+    ok(filas.length === 2 && /Renovación · contrato anterior FIAS-FAP-2026-014.*Ana Torres.*Mantenimiento 2027/.test(filas[0].textContent.replace(/\s+/g, ' ')), 'lista los procesos enviados, el último primero, con quién lo mandó', lista());
+    filas[0].click();
+    ok(E('datosForm.proveedor') === 'Talleres del Oriente' && E('datosForm.fechaFin') === '2027-12-31' && E('datosForm.montoTotal') === '6000.00' && /seis mil/i.test(E('datosForm.montoTotalLetras')), 'un clic y el formulario queda con los datos, y el monto en letras', JSON.stringify(E('datosForm')).slice(0, 300));
+    ok(E('concSel.contratista') === 2, 'y con el género del contratista');
+    ok(E('datosForm.proveedorRuc') === '1791234567001' && E('datosForm.correocontratista') === 'rosa@talleres.ec' && E('datosForm.representanteproveedor') === 'Rosa Vera', 'el correo y el representante salen de la contraparte; el RUC, del proceso');
+    ok(!E('datosForm.ubicacioncontratista'), 'y no queda la dirección del proveedor anterior', E('datosForm.ubicacioncontratista'));
+    ok(!E('datosForm.contratoNro'), 'el número del contrato queda para quien lo asigna');
+    ok(E(`fuenteDeHistorial(enviadosMagica[0]).listas.items.length`) === 1, 'el detalle de ítems viaja como tabla');
+    w.abrirPickerDocumento();
+    ok(!/Mantenimiento 2027/.test(lista()), '«Tomar datos de otro documento» sigue siendo solo el historial', lista());
+    resp = { data: null, error: { message: 'x' } };
+    await w.abrirPickerDocumento(true);
+    ok(/No se pudieron leer.*Reintentar/.test(lista()), 'si la base falla lo dice, y no deja la lista vieja', lista());
+    resp = { data: [], error: null };
+    await w.abrirPickerDocumento(true);
+    ok(/Todavía no ha llegado/.test(lista()), 'y si no hay ninguno, explica cuándo aparecen', lista());
+    ok(!a.errores.length, 'sin errores de JavaScript', a.errores.join(' | '));
+  }
+
   ok(!errores.length, 'ningún error de JavaScript en todo el recorrido', errores.join(' | '));
   console.log(`\n${pruebas - fallos}/${pruebas} comprobaciones bien.`);
   process.exit(fallos ? 1 : 0);

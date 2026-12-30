@@ -3053,10 +3053,37 @@ function renderUnidad(){
    +"</div>";
 }
 
+// Lo que la Unidad necesita para redactar el contrato, con los nombres del catálogo. Viaja dentro del
+// expediente (tabla `magica`) y lo lee el Generador de Instrumentos («Proceso enviado por una AC»).
+// Fechas y montos van en crudo, como los guarda aquel formulario; {fechaLimite} lleva la hora y va escrita.
+// El número, la fecha y el monto del contrato ANTERIOR no van: con esos nombres saldrían en el nuevo.
+function datosInstrumento(){
+  var d=D(), t=buildTemplateData(), adj=adjProvObj()||{}, tot=itemTotals(), ren=esRenov(), o={}, k;
+  var n2=function(n){ return n>0?n.toFixed(2):''; };
+  ['area','siglas','jefe','jefeCargo','ac','acCorreo','objeto','codigo','plazo','partida','lineaNombre','fuente','formaPago',
+   'condicionesEspecificas','fechaLimite','proveedor','proveedorRuc','ubicacioncontratista','items',
+   // Una palabra por grupo de concordancia: de ella saca el Generador qué opción era.
+   'administradoracontadora','elLaAdminContrato','administradorAP','ellaAP','proveedorTrato','adquisicionBienContratacionServicio'
+  ].forEach(function(x){ o[x]=t[x]; });
+  Object.assign(o,{
+    contratistaTrato:gen3(generoProvAdj(),'el señor','la señora','la compañía'),
+    proveedortelefono:adj.tel, montoTotal:n2(adjMonto()), monto:n2(adjMonto()), presupuesto:n2(num(d.presupuesto)),
+    subtotal:n2(tot.sub), iva:n2(tot.iva), total:n2(tot.total), ivaPct:tot.tarifas.length===1?t.ivaPct:'',
+    fechaInvitacion:d.fechaInvitacion, fechaRecepOferta:adj.fof, fechaAdj:d.fechaAdj, fechaconvocatoria:d.fechaConvocatoria,
+    fechaFin:ren?d.periodoHasta:(d.tipoPlazo==='continuo'?d.ejecHasta:'')
+  });
+  if(ren) Object.assign(o,{periodoDesde:d.periodoDesde, periodoHasta:d.periodoHasta, consumoEjecutado:n2(num(d.consumoEjecutado)),
+    fechaInforme:d.fechaInforme, fechaSolCotizacion:d.fechaSolCotizacion, fechaCotizacion:d.fechaCotizacion});
+  // El memorando de inicio lo arma La Mágica; la renovación no lleva.
+  else Object.assign(o,{memoNro:t.memoNro, numero_documento_inicio:t.memoNro, fechaInicio:d.fechaInicio});
+  if(d.tipoProceso==='Comparación de precios') o.nrodeinvitados=String(namedInvCount());
+  for(k in o) if(!o[k]) delete o[k];
+  return o;
+}
 // Queda registrado en el expediente: es una de las columnas de Mis procesos.
 function marcarEnviadoUO(nArchivos){
   var c=cur(); if(!c) return;
-  c.enviadoUO={fecha:new Date().toISOString(), archivos:nArchivos||0, por:ST.cfg.ac||''};
+  c.enviadoUO={fecha:new Date().toISOString(), archivos:nArchivos||0, por:ST.cfg.ac||'', datos:datosInstrumento()};
   save();
   // En la renovación y en lo que va por contrato no hay documento de cierre, así
   // que el expediente se cierra al salir hacia la Unidad Operativa: es donde
