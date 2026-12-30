@@ -1367,6 +1367,25 @@ seccion('35 · La nube: lo de cada AC se guarda en la tabla `magica` sin perder 
   v1.nubeLeerHash(); v1.ST.exps[0].nombre='Editado con la versión nueva'; await v1.nubeSincronizar();
   ok(v1.ST.exps.length===cuantos,'al pasar de la versión anterior tampoco se duplica nada',v1.ST.exps.map(e=>e.nombre).join(' | '));
 
+  // Diciembre de 2026: con el campo «¿cumplió?» recién añadido, cada proceso salía repetido al abrir.
+  // La base y este navegador guardan lo mismo, sin el campo nuevo, y la huella es de cualquiera de las dos versiones.
+  const sinCampo=x=>{ const y=JSON.parse(JSON.stringify(x)); delete y.data.cumplio; return y; };
+  for(const [v,h] of [[1,(w,e)=>w.huella(JSON.stringify(e))],[2,(w,e)=>w.huella(w.jsonEstable(e))]]){
+    const viejo=JSON.parse(a.localStorage.getItem('fap_v3')); viejo.exps=viejo.exps.slice(0,2).map((e,i)=>Object.assign(sinCampo(e),{id:'c'+v+i,nombre:'Campo nuevo '+v+i}));
+    const hash={}, correo='campo'+v+'@fias.org'; viejo.exps.forEach(e=>{ hash['exp:'+e.id]=h(a,e); filas.push({dueno:correo,clave:'exp:'+e.id,datos:JSON.parse(JSON.stringify(e))}); });
+    // Y la primera la cambió en otra computadora: tiene que llegar, no duplicarse.
+    filas.find(f=>f.dueno===correo&&f.clave==='exp:c'+v+'0').datos.nombre='Cambiado en la otra';
+    const w=conNube(win=>{ win.localStorage.setItem('fap_v3',JSON.stringify(viejo)); win.localStorage.setItem('fap_nube',JSON.stringify(v===2?{v,correo,hash}:{correo,hash})); });
+    w.NUBE.correo=correo; w.nubeLeerHash(); await w.nubeSincronizar();
+    ok(w.ST.exps.map(e=>e.nombre).join()==='Cambiado en la otra,Campo nuevo '+v+'1','un campo nuevo en la app no duplica los procesos (huellas v'+v+')',w.ST.exps.map(e=>e.nombre).join(' | '));
+  }
+  // Las copias que ya salieron: se quitan solas las que dicen lo mismo que su original.
+  const q=conNube(); q.NUBE.correo='copias@fias.org'; q.newExp('Limpieza'); q.D().objeto='Aseo'; const o1=q.ST.exps[0];
+  const cop=(id,f)=>{ const x=JSON.parse(JSON.stringify(o1)); x.id=id; x.nombre='Limpieza (copia de la nube)'; if(f) f(x); q.ST.exps.push(x); };
+  cop('igual',x=>delete x.data.cumplio); cop('distinta',x=>x.data.objeto='Aseo y jardines'); cop('cerrada'); q.saveHistorial([{expId:'cerrada'}]); q.ST.curId='igual';
+  filas.push({dueno:'copias@fias.org',clave:'exp:igual',datos:JSON.parse(JSON.stringify(q.ST.exps[1]))}); await q.nubeSincronizar();
+  ok(q.ST.exps.map(e=>e.id).join()===[o1.id,'distinta','cerrada'].join()&&q.ST.curId===o1.id&&!filas.some(f=>f.clave==='exp:igual'),'la copia idéntica se quita; la que difiere o ya se cerró, no',q.ST.exps.map(e=>e.id).join());
+
   // El navegador perdió un proceso (sin espacio, por ejemplo): vuelve de la base en vez de borrarse allá.
   await a.nubeSincronizar(); const perdido=a.ST.exps[1].id; a.ST.exps.splice(1,1); await a.nubeSincronizar();
   ok(a.ST.exps.some(e=>e.id===perdido) && !!mia('exp:'+perdido),'lo que falta al abrir se trae de la nube: solo se borra lo que la AC quita');
