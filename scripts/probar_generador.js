@@ -1587,6 +1587,22 @@ seccion('35 · La nube: lo de cada AC se guarda en la tabla `magica` sin perder 
   const r=w8.resumenExp(w8.cur());
   ok(r.momento===3 && r.etapa==='Contrato · U. Operativa' && r.faltanDatos===0,'Mis procesos lo muestra en su último momento, sin datos pendientes',JSON.stringify({m:r.momento,e:r.etapa,f:r.faltanDatos}));
 
+  // Con el envío viajan los datos para redactar el contrato: los lee el Generador de Instrumentos.
+  const cat=new Set(JSON.parse(fs.readFileSync(path.join(RAIZ,'generador','variables_fap.json'),'utf8')).variables.map(v=>v.nombre));
+  let env=w8.cur().enviadoUO.datos;
+  ok(env.montoTotal==='6000.00' && env.fechaInicio==='2026-11-10' && env.fechaAdj==='2026-11-20' && env.fechaRecepOferta==='2026-11-15' && env.fechaLimite==='18 de noviembre de 2026, 17h00',
+     'el envío lleva los datos del contrato: montos y fechas en crudo, la fecha límite con su hora',JSON.stringify(env));
+  ok(env.proveedor==='Proveedor A' && env.proveedorRuc==='1' && env.numero_documento_inicio==='FAP-PNY-2026-008' && env.nrodeinvitados==='1' && env.items.length===1 && env.items[0].desc==='Repuestos',
+     'el proveedor, el memorando de inicio y el detalle de ítems');
+  ok(env.contratistaTrato==='la compañía' && env.adquisicionBienContratacionServicio==='adquisición del bien','y de qué género y número es cada quien');
+  ok(!('fechaFin' in env) && !('proveedortelefono' in env),'lo que no se sabe no va: ni vacío ni supuesto',Object.keys(env).join());
+  const wr=arma({tipoProceso:'Renovación',bienServicio:'Servicio',adjudicado:'',contratoAnterior:'FIAS-FAP-2026-014',fechaSuscripcionAnt:'2026-02-12',fechaFinAnterior:'2026-12-31',
+    montoAnterior:'10000',periodoDesde:'2027-01-01',periodoHasta:'2027-12-31',plazo:'365'});
+  const ren=wr.datosInstrumento();
+  ok(ren.montoTotal==='6000.00' && ren.fechaFin==='2027-12-31' && ren.periodoDesde==='2027-01-01','en la renovación, el monto y la vigencia son los del contrato nuevo',JSON.stringify(ren));
+  ok(!('contratoNro' in ren) && !('fechaContrato' in ren) && !/2026-014|10000|2026-12-31|2026-02-12/.test(JSON.stringify(ren)),'y nada del contrato anterior viaja: saldría impreso en el nuevo');
+  ok([...Object.keys(env),...Object.keys(ren)].every(k=>cat.has(k)),'todos con el nombre del catálogo',[...Object.keys(env),...Object.keys(ren)].filter(k=>!cat.has(k)).join());
+
   // Un proceso desierto no llega a contrato.
   w8=arma({plazo:'45',desierto:true,adjudicado:''});
   ok(w8.vaPorContratoUO()===false,'un proceso desierto no va a la Unidad: no hay contrato');

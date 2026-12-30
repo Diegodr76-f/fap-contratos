@@ -3246,6 +3246,7 @@ function renderGenerar(c, p){
       <button class="btn sec" onclick="abrirPickerRegistro()" ${registroEstado==='protegido'?'title="El registro está protegido: te pediré la frase de acceso"':(registroEstado!=='ok'?'title="El registro aún no está cargado"':'')}>${ic('tabla')}Tomar datos del registro</button>
       <button class="btn sec" onclick="abrirPickerContraparte()">${ic('persona')}Usar contraparte guardada</button>
       <button class="btn sec" onclick="abrirPickerDocumento()" title="Pasa a este formulario los datos de un documento que ya generaste">${ic('doc')}Tomar datos de otro documento</button>
+      <button class="btn sec" onclick="abrirPickerDocumento(true)" title="Pasa a este formulario los datos de un proceso que una AC envió a la Unidad Operativa desde La Mágica">${ic('carpeta')}Proceso enviado por una AC</button>
       ${tieneNumero ? `<button class="btn sec" onclick="aplicarNumeroSugerido()">${ic('numero')}Sugerir número siguiente</button>` : ''}
     </div>
     <div class="gen-grid">
@@ -4266,22 +4267,55 @@ function pasarDatos(f, p){
   completarLetras(vars, datosForm);
   return { n, sinGenero };
 }
+/* Los procesos que las AC enviaron a la Unidad Operativa desde La Mágica. Cada envío deja sus
+   datos en el expediente (datosInstrumento() en generador/index.html), con los nombres del
+   catálogo; quién los lee lo decide la base (supabase/08_magica.sql: la UO). Se piden cada vez
+   que se abre el cuadro, para ver lo que acaba de llegar, y no se guardan aquí. */
+let enviadosMagica = [], pickerEnviados = false, estadoEnviados = '';   // cargando | ok | entrar | error
+async function cargarEnviados(){
+  enviadosMagica = []; estadoEnviados = 'cargando';
+  try{
+    const db = await Promise.race([clienteSb(), new Promise((_, no) => setTimeout(() => no(new Error('sin respuesta')), 8000))]);
+    const { data:{ session } } = await db.auth.getSession();
+    if(!session){ estadoEnviados = 'entrar'; return; }
+    // shortcut: los 200 expedientes tocados más recientemente; paginar si algún día un año trae más.
+    const r = await db.from('magica').select('nombre:datos->>nombre,via:datos->data->>tipoProceso,anterior:datos->data->>contratoAnterior,envio:datos->enviadoUO')
+      .like('clave', 'exp:%').not('datos->enviadoUO->datos', 'is', null).order('actualizado', { ascending:false }).limit(200);
+    if(r.error) throw r.error;
+    enviadosMagica = r.data.map(x => ({ deMagica: true, fecha: x.envio.fecha, por: x.envio.por || '', archivo: x.nombre || '', datos: x.envio.datos,
+      plantilla: (x.via || 'Proceso') + (x.anterior ? ' · contrato anterior ' + x.anterior : '') }))
+      .sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)));
+    estadoEnviados = 'ok';
+  }catch(e){ estadoEnviados = 'error'; }
+}
+function vacioEnviados(){
+  return { cargando: 'Buscando los procesos enviados…',
+    entrar: 'Para ver los procesos enviados hay que entrar con tu cuenta. <button class="btn sec mini" onclick="entrarMicrosoft()">Entrar con Microsoft</button>',
+    error: 'No se pudieron leer los procesos enviados. <button class="btn sec mini" onclick="abrirPickerDocumento(true)">Reintentar</button>' }[estadoEnviados]
+    || 'Todavía no ha llegado ningún proceso con sus datos. Aparecen aquí cuando una AC lo envía a la Unidad Operativa desde La Mágica.';
+}
 function fuentesDeDatos(){
+  if(pickerEnviados) return enviadosMagica.map(h => ({ h, ajeno: false }));
   return historial.map(h => ({ h, ajeno: false })).concat(historialAjeno.map(h => ({ h, ajeno: true })));
 }
-function abrirPickerDocumento(){
+async function abrirPickerDocumento(enviados){
   const p = plActual(); if(!p) return;
+  pickerEnviados = !!enviados;
   abrirModal(`
-    <div class="m-cab"><h3>Tomar datos de otro documento</h3><button onclick="cerrarModal()" aria-label="Cerrar">${icSolo('x')}</button></div>
+    <div class="m-cab"><h3>${enviados ? 'Proceso enviado por una AC' : 'Tomar datos de otro documento'}</h3><button onclick="cerrarModal()" aria-label="Cerrar">${icSolo('x')}</button></div>
     <div class="m-cuerpo">
-      <p class="nota" style="margin:0 0 8px">Pasa a «${esc(p.nombre)}» los datos que ya escribiste en otro documento: lo que se llama igual llega tal cual, con el género y las tablas.</p>
-      <div class="reg-filtros"><input type="search" id="pd-busq" placeholder="Buscar por plantilla, archivo o dato (contrato, proveedor…)" aria-label="Buscar por plantilla, archivo o dato (contrato, proveedor…)" oninput="renderPickerDocumento()"></div>
+      <p class="nota" style="margin:0 0 8px">${enviados
+        ? `Pasa a «${esc(p.nombre)}» lo que la AC registró en La Mágica. El número del contrato y la notificación los pones tú.`
+        : `Pasa a «${esc(p.nombre)}» los datos que ya escribiste en otro documento: lo que se llama igual llega tal cual, con el género y las tablas.`}</p>
+      <div class="reg-filtros"><input type="search" id="pd-busq" placeholder="Buscar por nombre o dato (contrato, proveedor…)" aria-label="Buscar por nombre o dato (contrato, proveedor…)" oninput="renderPickerDocumento()"></div>
       <div class="reg-lista" id="pd-lista"></div>
-      <div class="nota" style="margin-top:10px">¿Lo generó otra persona, o tú en otra computadora? Que te pase su historial (pestaña <b>Historial</b> → «Exportar historial») y
+      ${enviados ? '' : `<div class="nota" style="margin-top:10px">¿Lo generó otra persona, o tú en otra computadora? Que te pase su historial (pestaña <b>Historial</b> → «Exportar historial») y
         <label class="btn sec mini" style="cursor:pointer">ábrelo aquí<input type="file" accept=".json,application/json" style="display:none" onchange="abrirHistorialAjeno(event)"></label>
-        Solo se usa para tomar datos: no se guarda en tu historial.</div>
+        Solo se usa para tomar datos: no se guarda en tu historial.</div>`}
     </div>`);
+  const llegan = enviados && cargarEnviados();
   renderPickerDocumento();
+  if(enviados){ await llegan; if(pickerEnviados) renderPickerDocumento(); }
 }
 function renderPickerDocumento(){
   const p = plActual(), lista = document.getElementById('pd-lista');
@@ -4293,17 +4327,17 @@ function renderPickerDocumento(){
     return { x, i, f, n: Object.keys(camposQueLlena(f, p)).length };
   }).filter(r => r.n > 0 && (!q.trim() || coincideBusqueda([r.x.h.plantilla, r.x.h.archivo].concat(Object.values(r.f.datos).map(String)), q)));
   if(!filas.length){
-    lista.innerHTML = `<div style="padding:14px;color:var(--gris);font-size:13px">${fuentesDeDatos().length
-      ? (q.trim() ? 'Ningún documento coincide con la búsqueda.' : 'Ningún documento del historial tiene datos que esta plantilla pida.')
+    lista.innerHTML = `<div style="padding:14px;color:var(--gris);font-size:13px">${pickerEnviados && !(estadoEnviados === 'ok' && enviadosMagica.length) ? vacioEnviados() : fuentesDeDatos().length
+      ? (q.trim() ? 'Ningún documento coincide con la búsqueda.' : (pickerEnviados ? 'Ningún proceso enviado tiene datos que esta plantilla pida.' : 'Ningún documento del historial tiene datos que esta plantilla pida.'))
       : 'Aún no has generado documentos en este navegador. Cada Word que descargues quedará aquí para tomar sus datos.'}</div>`;
     return;
   }
   lista.innerHTML = filas.slice(0, 80).map(({ x, i, f, n }) => {
     const d = new Date(x.h.fecha);
-    const resumen = Object.entries(f.datos).filter(([, v]) => String(v).trim()).slice(0, 3).map(([k, v]) => `${etiqueta(k)}: ${String(v).slice(0, 60)}`).join(' · ');
+    const resumen = x.h.deMagica ? [f.datos.proveedor, f.datos.objeto].filter(Boolean).join(' · ') : Object.entries(f.datos).filter(([, v]) => String(v).trim()).slice(0, 3).map(([k, v]) => `${etiqueta(k)}: ${String(v).slice(0, 60)}`).join(' · ');
     return `<div class="reg-fila" onclick="tomarDatosDe(${i})">
       <div class="d">
-        <div class="l1">${esc(x.h.plantilla || '')}${x.ajeno ? ' <span class="tag-auto">de otro historial</span>' : ''}</div>
+        <div class="l1">${esc(x.h.plantilla || '')}${x.ajeno ? ' <span class="tag-auto">de otro historial</span>' : ''}${x.h.por ? ' · ' + esc(x.h.por) : ''}</div>
         <div class="l2">${isNaN(d) ? '' : esc(d.toLocaleDateString('es-EC')) + ' · '}${esc(x.h.archivo || '')}</div>
         <div class="l2">${esc(resumen)}</div>
       </div>
@@ -4315,6 +4349,9 @@ function tomarDatosDe(i){
   const p = plActual(), x = fuentesDeDatos()[i];
   if(!p || !x) return;
   const f = fuenteDeHistorial(x.h);
+  // El correo y el representante los trae la contraparte guardada, y se va lo del proveedor
+  // anterior; encima, lo que la AC registró en este proceso.
+  if(x.h.deMagica) aplicarContraparteDeRegistro(f.datos, datosForm, varsDe(p));
   const r = pasarDatos(f, p);
   avisoDatosTraidos = { origen: f.nombre, n: r.n, sinGenero: r.sinGenero };
   camposFaltantes = new Set();

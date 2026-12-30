@@ -806,6 +806,18 @@ anterior: un RUC ajeno junto a otro nombre es peor que el hueco.
 
 Secciones 19, 20, 21 y 22 de `probar_instrumentos.js`.
 
+**El proceso que envió la AC llena el contrato.** Al enviar a la Unidad Operativa —renovación, contrato
+u orden que firma el Director—, `marcarEnviadoUO()` de La Mágica guarda en el expediente
+(`enviadoUO.datos`) lo que arma `datosInstrumento()`, con los nombres del catálogo, y sube a la base con
+él. En el Generador, «Proceso enviado por una AC» los lee de `magica` (`cargarEnviados()`; las reglas de
+08 dejan leer a la UO) y los pasa con el mismo `pasarDatos()`. Nadie manda ni abre un archivo. Reglas:
+fechas y montos viajan **en crudo**, como los guarda el formulario (`fechaLimite`, que lleva hora, va
+escrita); de una renovación **no viaja nada del contrato anterior** —en el catálogo `contratoNro`,
+`fechaContrato` y `fechaFin` se llaman igual y saldrían impresos en el nuevo—, `fechaFin` es la del período
+nuevo, y el número lo pone la Unidad; de cada grupo de concordancia va **una** palabra, la que se escribe
+igual en las dos herramientas, y de ella sale la opción (`concDeDatos()`). Un dato nuevo se añade en
+`datosInstrumento()`. Sección 33 de `probar_generador.js` y 29 de `probar_instrumentos.js`.
+
 ### El diseño: el del CLM, y la vista previa no se toca (diciembre 2026)
 
 Cabecera blanca con el nombre de la herramienta (sin el cuadro azul «FAP», que no gustó), los colores del CLM (`--linea`, `--gris-meta`) y
