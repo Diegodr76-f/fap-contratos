@@ -45,7 +45,7 @@ async function abrir(correo, op) {
   const dom = new JSDOM(HTML, { url: 'http://localhost/bienes/index.html', runScripts: 'dangerously',
     beforeParse(win) {
       win.supabase = supabaseFalso(bd, correo);
-      win.fetch = (u, o) => { flujo.push({ u: String(u), o }); return op.flujoFalla ? Promise.reject(new Error('sin red')) : Promise.resolve({ ok: true, status: 202 }); };
+      win.fetch = (u, o) => { flujo.push({ u: String(u), o }); return op.flujoFalla ? Promise.reject(new Error('sin red')) : Promise.resolve({ ok: true, status: op.estado || 200, text: () => Promise.resolve('') }); };
       win.scrollTo = () => {}; win.open = () => {};
       win.eval(QR);   // la página lo carga con <script src>, que jsdom no sigue
       Object.keys(op.ls || {}).forEach(k => win.localStorage.setItem(k, op.ls[k]));
@@ -91,8 +91,9 @@ async function registrar(w, campos) {
   const reg = w._bd.bienes_nuevos[0];
   ok(reg && reg.correo === 'ana@fias.org.ec' && reg.sigla === 'REEA' && reg.estado === 'pendiente', 'queda en bienes_nuevos, a su nombre y pendiente', reg);
   ok(reg && /^02-REEA-\d{3}-/.test(reg.datos.codigo), 'con el código siguiente del área', reg && reg.datos.codigo);
-  const llamada = w._flujo.find(f => /api\/flujo\/bienes$/.test(f.u));
+  const llamada = w._flujo.find(f => /api\/correo\/bien$/.test(f.u));
   ok(llamada && llamada.o.headers.Authorization === 'Bearer token-ana@fias.org.ec', 'el aviso va al Worker con la sesión, sin dirección firmada en la página');
+  ok(llamada && llamada.o.body === JSON.stringify({ id: reg.id }), 'y solo dice de qué registro se trata: el destinatario y el texto los pone el Worker', llamada && llamada.o.body);
   ok(!/powerplatform|[?&]sig=/.test(HTML), 'la página ya no lleva ninguna dirección de Power Automate');
   ok(S.form.descripcion === '' && S.form.sigla === 'REEA', 'el formulario queda limpio y en la misma área');
   ok(S.enviados.length === 1, '«Lo que registré» lo muestra');
@@ -137,10 +138,7 @@ async function registrar(w, campos) {
   w.document.querySelector('[data-revenv="1"]').click(); await pausa(10);
   ok(bd4.bienes_nuevos[0].estado === 'corregir' && bd4.bienes_nuevos[0].nota === 'Falta la serie' && bd4.bienes_nuevos[0].revisado_por === 'uo@fias.org.ec',
     'pide una corrección con su nota', bd4.bienes_nuevos[0]);
-  const aCorr = w._flujo.find(f => /api\/flujo\/bienescorreccion$/.test(f.u));
-  const cuerpoC = aCorr && JSON.parse(aCorr.o.body);
-  ok(cuerpoC && cuerpoC._registradoPor === 'ana@fias.org.ec' && cuerpoC.nota === 'Falta la serie' && cuerpoC.codigo === '02-PNS-003-MA',
-    'y a la AC le va un correo (por el flujo) con el bien y lo que hay que corregir', cuerpoC);
+  ok(w._flujo.some(f => /api\/correo\/bien$/.test(f.u) && f.o.body === '{"id":1}'), 'y a la AC le va un correo');
   await ir(w, 'areas');
   await pausa(20);
   ok(/Por sus contratos/.test(texto(w)) && /RBEC/.test(texto(w)), 'Accesos muestra las áreas que salen de los contratos', texto(w).slice(0, 400));
@@ -159,12 +157,15 @@ async function registrar(w, campos) {
   w = await abrir('uo@fias.org.ec', { bd: bd4, flujoFalla: true }); await ir(w, 'revision');
   w.document.querySelector('[data-revok="2"]').click(); await pausa(30);
   ok(bd4.bienes_nuevos[1].estado === 'pendiente', 'si el flujo de la matriz falla, no se marca revisado');
+  w = await abrir('uo@fias.org.ec', { bd: bd4, estado: 202 }); await ir(w, 'revision');
+  w.document.querySelector('[data-revok="2"]').click(); await pausa(30);
+  ok(bd4.bienes_nuevos[1].estado === 'pendiente', 'ni si el flujo contesta 202, que es antes de haber escrito nada');
   w = await abrir('uo@fias.org.ec', { bd: bd4 }); await ir(w, 'revision');
   w.document.querySelector('[data-revok="2"]').click(); await pausa(30);
   const aMatriz = w._flujo.find(f => /api\/flujo\/bienesmatriz$/.test(f.u));
   ok(bd4.bienes_nuevos[1].estado === 'revisado' && aMatriz && JSON.parse(aMatriz.o.body)._id === '02-PNS-004-MA|1' && JSON.parse(aMatriz.o.body)._aprobadoPor === 'uo@fias.org.ec',
     'al aprobar, la fila va a la matriz con su _id original y se marca revisado', aMatriz && aMatriz.o.body);
-  ok(JSON.parse(aMatriz.o.body)._registradoPor === 'ana@fias.org.ec', 'y con el correo de la AC que lo registró, para que el flujo le avise');
+  ok(w._flujo.some(f => /api\/correo\/bien$/.test(f.u) && f.o.body === '{"id":2}'), 'y después va el correo a la AC que lo registró');
 
   console.log('\n5. Lo que trae La Mágica');
   const pre = { proceso: 'Compra de equipos', siglas: 'REEA', area: 'Reserva Ecológica El Ángel', proveedor: 'Ferretería X', ruc: '1790000000001',
@@ -251,11 +252,11 @@ import copiar_bienes as c; a=c.alias_de_la_pagina(); print(json.dumps([c.sigla_d
   ok(!distintos.length && AREAS.every(a => GEO[a.s] || a.s === 'FAP'), 'cada área tiene su punto, el mismo del mapa del CLM', distintos);
   ok(w.eval('MAP_PATHS').ec === (CLM.match(/ec:"([^"]+)"/) || [])[1], 'y la misma silueta del Ecuador');
 
-  console.log('\n11. El script que acomoda la fila en su área de la matriz');
+  console.log('\n11. El script que agrega el bien a la matriz, en su área');
   // Se corre el .ts de verdad (sin tipos) contra una hoja de mentira: lo que importa es no
   // desordenar la matriz de la administradora, sobre todo los números de la columna A.
   const vm = require('vm');
-  const TS = require('node:module').stripTypeScriptTypes(fs.readFileSync(path.join(RAIZ, 'bienes', 'acomodar_en_su_area.ts'), 'utf8'));
+  const TS = require('node:module').stripTypeScriptTypes(fs.readFileSync(path.join(RAIZ, 'bienes', 'agregar_bien.ts'), 'utf8'));
   const col = l => l.split('').reduce((a, c) => a * 26 + c.charCodeAt(0) - 64, 0) - 1;
   const hojaFalsa = (nombre, celdas) => {
     const ws = { getName: () => nombre };
@@ -269,56 +270,74 @@ import copiar_bienes as c; a=c.alias_de_la_pagina(); print(json.dumps([c.sigla_d
         setValues: v => v.forEach((r, i) => r.forEach((x, j) => { fila(f0 + i)[c0 + j] = x; })),
         insert: () => celdas.splice(f0, 0, Array(46).fill('')),
         delete: () => celdas.splice(f0, 1),
-        copyFrom: o => o.getValues().forEach((r, i) => r.forEach((x, j) => { fila(f0 + i)[c0 + j] = x; })),
+        copyFrom: () => {},   // solo se copian formatos
         getRowIndex: () => f0, getRowCount: () => f1 - f0 + 1,
-        getFormat: () => ({ getRowHeight: () => 13.5, setRowHeight: () => {} }),
-        clear: () => { for (let i = f0; i <= f1; i++) for (let j = c0; j <= c1; j++) fila(i)[j] = ''; }
+        setNumberFormat: f => { (ws.formatos = ws.formatos || {})[dir] = f; },
+        getFormat: () => ({ getRowHeight: () => 13.5, setRowHeight: () => {} })
       };
     };
     ws.getRange = rango; ws.getUsedRange = () => rango('A1:AT' + celdas.length);
     return ws;
   };
-  const ctx = vm.createContext({ ExcelScript: { InsertShiftDirection: { down: 'down' }, DeleteShiftDirection: { up: 'up' }, RangeCopyType: { formulas: 'f' }, ClearApplyTo: { contents: 'c' } } });
+  const ctx = vm.createContext({ ExcelScript: { InsertShiftDirection: { down: 'down' }, DeleteShiftDirection: { up: 'up' }, RangeCopyType: { formats: 'fmt' } } });
   vm.runInContext(TS, ctx);
   w = await abrir(null);
   ok(JSON.stringify(vm.runInContext('SIGLA_ALIAS', ctx)) === JSON.stringify(w.eval('SIGLA_ALIAS')), 'las abreviaturas viejas son las de la página');
   const casosTs = casos.map(c => ctx.siglaDeCodigo(c[0], c[1]));
   ok(JSON.stringify(casosTs) === JSON.stringify(js), 'y la sigla sale igual que en la página', casosTs);
-  const filaM = (a, area, cod, desc, ubic) => { const r = Array(46).fill(''); r[0] = a; r[1] = area; r[2] = cod; r[3] = desc; r[22] = ubic || ''; return r; };
-  const matriz = () => [filaM('NÚMERO SECUENCIAL', 'NOMBRE DEL ÁREA', 'CODIGO', 'DESCRIPCIÓN', 'UBICACIÓN'),
+  // Los títulos de la matriz de verdad, con sus saltos de línea y paréntesis.
+  const TIT = ['NÚMERO SECUENCIAL', 'NOMBRE DEL ÁREA PROTEGIDA', 'CODIGO', 'DESCRIPCIÓN', 'DESCRIPCIÓN(ADICIONAL)', 'CANTIDAD', 'TIPO DE BIEN SEGUROS ', 'TIPO DE BIEN  SISTEMA CONTABLE',
+    'PROYECTO (FIAS-FEIG-FAP-PASF-CONSERVA AVES-BIOECONOMIA)', 'FECHA DE COMPRA\n(DD/MM/AAA)', 'DONANTE', 'PROVEEDOR', 'RUC DE PROVEEDOR', 'N° Factura\n*001-001-0001*/ACTA DE DON ACIÓN', 'FACTURA DIGITAL',
+    'VALOR DEL BIEN(INC.IMP)', 'MARCA', 'MODELO', 'NUMERO DE SERIE', 'CEDULA CUSTODIO', 'NOMBRES Y APELLIDOS CUSTODIO', 'INSTITUCIÓN', 'UBICACIÓN', 'ACTA ENTREGA \n(link de share point)', 'ASEGURADO (SI/NO)',
+    'INICIO SEGURO', 'FIN SEGURO', 'ASEGURADORA', 'NRO DE POLIZA', 'GARANTIA TECNICA (SI-NO-N/A)', 'INICIO GARANTIA\n(FECHA)', 'FIN DE GARANTIA\n(FECHA)', 'ESTADO DE GARANTIA\n(VIGENTE-CADUCADA-NA)',
+    'Estado físico detallado\n(BUENO-MALO-REGULAR)', 'Vida útil estimada (AÑOS)', 'Depreciación Lineal Anual (Campo Automatico)', 'Depreciación Acumulada (Campo Automatico)', 'Depreciación Acumulada Diciembre',
+    'Depreciación Mensual (Campo Automatico)', 'Valor residual (Campo Automatico)', 'Valor residual diciembre 2025', 'Fecha de baja (SI APLICA)', 'Motivo de baja (SI APLICA)', 'OBSERVACIONES',
+    'Fotografía del bien (link en share point)', 'Código QR (Campo Automatico)'];
+  const filaM = (a, area, cod, desc) => { const r = Array(46).fill(''); r[0] = a; r[1] = area; r[2] = cod; r[3] = desc; return r; };
+  const matriz = () => [TIT.slice(),
     filaM(1, 'RESERVA ECOLÓGICA EL ÁNGEL', '02-REEA-001-MA', 'A'), filaM(2, 'RESERVA ECOLÓGICA EL ÁNGEL', '02-REEA-002-MA', 'B'),
     filaM('', '', '', ''),
     filaM(3, 'PARQUE NACIONAL COTOPAXI', 'FIAS-PNC-001-EO', 'C'), filaM(4, 'PARQUE NACIONAL COTOPAXI', '02-PNC-002-ME ', 'D'),
     filaM('', '', '', ''),
     filaM(5, 'FAP UO', '02-FAP-001-EC', 'E')];
-  let cel = matriz(); cel.push(filaM('', '', '02-REEA-003-MA', 'NUEVO'));
-  let r = ctx.main({ getWorksheets: () => [hojaFalsa('Activos ', cel)] }, 'Activos', '02-REEA-003-MA', 'REEA', 'Reserva Ecológica El Ángel');
-  ok(cel[3][3] === 'NUEVO' && cel[3][0] === 3 && cel[3][1] === 'RESERVA ECOLÓGICA EL ÁNGEL', 'la fila nueva va debajo del último bien de su área, con su número y el nombre de la matriz', r);
-  ok(cel.length === 9 && cel[4][2] === '' && cel.map(f => f[0]).slice(5).join() === '4,5,,6', 'la fila de color sigue en su sitio y los de abajo corren su número', cel.map(f => f[0]));
-  ok(ctx.main({ getWorksheets: () => [hojaFalsa('Activos ', cel)] }, 'Activos', '02-REEA-003-MA', 'REEA', '') === 'Ya estaba en su área' && cel.map(f => f[0]).slice(5).join() === '4,5,,6', 'correrlo dos veces no mueve ni renumera nada');
-  cel = matriz(); cel.push(filaM('', '', '02-DAPOFC-009-EC', 'IPAD'));
-  ctx.main({ getWorksheets: () => [hojaFalsa('Bienes control', cel)] }, 'Bienes control', '02-DAPOFC-009-EC', 'DAPOFC', 'Dirección de Áreas Protegidas');
-  ok(cel.length === 10 && cel[9][3] === 'IPAD' && cel[9][0] === 6 && cel[9][1] === 'DIRECCIÓN DE ÁREAS PROTEGIDAS' && cel[8].every(x => x === ''),
+  // El bien, tal como lo arma la página al registrar.
+  w = await abrir('ana@fias.org.ec');
+  w.eval('S').form.sigla = 'REEA';
+  await registrar(w, { ruc: '0201152046001', cedula: '0401351010', modelo: '1-2', detalle: '=1+1', garantia: 'SI', inicioGarantia: '2026-11-20', finGarantia: '2027-11-20', acta: 'https://x.test/acta.pdf' });
+  const bienPagina = JSON.parse(JSON.stringify(w._bd.bienes_nuevos[0].datos));
+  const agrega = (cel, cambios, hoja) => { const h = hojaFalsa(hoja || 'Activos ', cel); const m = ctx.main({ getWorksheets: () => [h] }, JSON.stringify(Object.assign({}, bienPagina, { _hoja: (hoja || 'Activos').trim() }, cambios))); return { m, h }; };
+  const revienta = f => { try { f(); return ''; } catch (e) { return e.message; } };
+  let cel = matriz();
+  let r = agrega(cel, { codigo: '02-REEA-003-MA' });
+  const n3 = cel[3], c3 = t => n3[TIT.findIndex(x => x.startsWith(t))];
+  ok(n3[2] === '02-REEA-003-MA' && n3[0] === 3 && n3[1] === 'RESERVA ECOLÓGICA EL ÁNGEL' && /fila 4/.test(r.m), 'la fila nueva va debajo del último bien de su área, con su número y el nombre de la matriz', r.m);
+  ok(cel.length === 9 && cel[4][2] === '' && cel.map(f => f[0]).slice(4).join() === ',4,5,,6', 'la fila de color sigue en su sitio y los de abajo corren su número', cel.map(f => f[0]));
+  ok(c3('PROVEEDOR') === 'Ferretería X' && c3('N° Factura') === '001-001-000123' && c3('VALOR DEL') === 640 && c3('NOMBRES') === 'JUAN PÉREZ' && c3('ACTA') === 'https://x.test/acta.pdf' && c3('ASEGURADORA') === bienPagina.aseguradora && c3('ASEGURADO') === 'SI',
+    'cada dato cae en su columna, que se busca por el título', n3);
+  const sinEscribir = TIT.filter((t, i) => i > 1 && n3[i] === '' && !/Diciembre|diciembre|baja|QR/.test(t)).map(t => t.split('\n')[0]);
+  ok(sinEscribir.every(t => /MARCA|SERIE|FACTURA DIGITAL|OBSERV|Fotograf/.test(t)), 'y solo queda vacío lo que la AC no llenó', sinEscribir);
+  ok(c3('RUC') === '0201152046001' && c3('CEDULA') === '0401351010' && c3('MODELO') === '1-2' && ['M', 'T', 'R'].every(l => r.h.formatos[l + '4:' + l + '4'] === '@'),
+    'el RUC y la cédula conservan su cero, y un modelo «1-2» no se vuelve fecha: van como texto', r.h.formatos);
+  ok(c3('FECHA DE COMPRA') === 46346 && r.h.formatos['J4:J4'] === 'dd/mm/yyyy', 'la fecha va como fecha de Excel (20/11/2026)', c3('FECHA DE COMPRA'));
+  ok(c3('DESCRIPCIÓN(ADICIONAL)') === "'=1+1", 'lo que alguien escribe con «=» no se vuelve fórmula');
+  ok(c3('Depreciación Lineal') === '=P4/AI4' && /^=MIN\(AJ4\/12\*/.test(c3('Depreciación Acumulada (')) && c3('Valor residual (') === '=P4-AK4' && n3.every(x => !/\[|#REF/.test(String(x))),
+    'la depreciación va con fórmulas de su propia fila, sin apuntar a tablas ni a otros libros', [c3('Depreciación Lineal'), c3('Depreciación Acumulada (')]);
+  const intactaAntes = JSON.stringify(cel);
+  r = agrega(cel, { codigo: '02-REEA-003-MA' });
+  ok(/ya estaba/.test(r.m) && JSON.stringify(cel) === intactaAntes, 'aprobado dos veces no repite la fila ni renumera nada', r.m);
+  agrega(cel = matriz(), { codigo: '02-PNC-002-ME' });
+  ok(cel.length === 8, 'y reconoce el código aunque en la matriz tenga un espacio de más');
+  r = agrega(cel = matriz(), { codigo: '02-DAPOFC-009-EC', _area: 'Dirección de Áreas Protegidas' }, 'Bienes control');
+  ok(cel.length === 10 && cel[9][2] === '02-DAPOFC-009-EC' && cel[9][0] === 6 && cel[9][1] === 'DIRECCIÓN DE ÁREAS PROTEGIDAS' && cel[8].every(x => x === '') && c3('VALOR DEL') && cel[9][35] === '=P10/AI10',
     'un área sin bienes en esa hoja va al final, con su número, su nombre y una fila de color encima', cel.slice(8).map(f => f.slice(0, 4)));
-  ok(ctx.main({ getWorksheets: () => [hojaFalsa('Bienes control', cel)] }, 'Bienes control', '02-DAPOFC-009-EC', 'DAPOFC', '') === 'Ya estaba en su área' && cel.length === 10,
-    'y correrlo otra vez no añade otra fila de color');
-  // La sigla sale del código: aunque el flujo mande `sigla` y `area` vacíos, la fila va a su área.
-  cel = matriz(); cel.push(filaM('', '', '02-REEA-005-MA', 'H'));
-  ctx.main({ getWorksheets: () => [hojaFalsa('Activos ', cel)] }, 'Activos', '02-REEA-005-MA', '', '');
-  ok(cel[3][3] === 'H' && cel[3][0] === 3 && cel[3][1] === 'RESERVA ECOLÓGICA EL ÁNGEL', 'con `sigla` y `area` vacíos, la fila va igual a su área y toma su nombre', cel.slice(2, 5).map(f => f.slice(0, 4)));
-  // Aprobado dos veces: el código aparece repetido y el script quita la fila de más.
-  cel = matriz(); cel.push(filaM('', '', '02-PNC-002-ME', 'D repetido'));
-  r = ctx.main({ getWorksheets: () => [hojaFalsa('Activos ', cel)] }, 'Activos', '02-PNC-002-ME', 'PNC', '');
-  ok(cel.length === 8 && cel.filter(f => String(f[2]).trim() === '02-PNC-002-ME').length === 1 && /repetida/.test(r), 'si el código ya estaba, se quita la fila repetida y la matriz queda igual', r);
-  // Las dos columnas de baja heredan una fórmula rota: salen #REF! y rompen la depreciación.
-  cel = matriz(); cel[0][40] = 'Fecha de baja (SI APLICA)'; cel[0][41] = 'Motivo de baja (SI APLICA)';
-  const rota = filaM('', '', '02-REEA-004-MA', 'G'); rota[40] = '#REF!'; rota[41] = '#REF!'; rota[42] = 'se queda'; cel.push(rota);
-  ctx.main({ getWorksheets: () => [hojaFalsa('Activos ', cel)] }, 'Activos', '02-REEA-004-MA', 'REEA', '');
-  const g = cel.find(f => f[2] === '02-REEA-004-MA');
-  ok(g && g[40] === '' && g[41] === '' && g[42] === 'se queda', 'una fila nueva con «Fecha de baja» y «Motivo de baja» en #REF! las deja vacías, y no toca lo demás', g && g.slice(38, 44));
-  cel = matriz(); cel.push(filaM('', '', '02-FAP-002-EC', 'F'));
-  ctx.main({ getWorksheets: () => [hojaFalsa('Activos ', cel)] }, 'Activos', '02-FAP-002-EC', 'FAP', '');
-  ok(cel.length === 9 && cel[8][0] === 6 && cel[8][1] === 'FAP UO', 'si su área es la última, se queda al final y toma su nombre');
+  agrega(cel = matriz(), { codigo: '02-FAP-002-EC' });
+  ok(cel.length === 9 && cel[8][0] === 6 && cel[8][1] === 'FAP UO', 'si su área es la última, queda al final y toma su nombre');
+  cel = matriz(); cel.forEach(f => { f.splice(3, 0, ''); f.pop(); }); cel[0][3] = 'COLUMNA NUEVA';
+  agrega(cel, { codigo: '02-REEA-003-MA' });
+  ok(cel[3][4] === 'MOTOSIERRA' && cel[3][36] === '=Q4/AJ4', 'si alguien inserta una columna en la matriz, todo se corre con ella', cel[3].slice(0, 6));
+  cel = matriz(); cel[0][15] = 'OTRA COSA'; const intacta = JSON.stringify(cel);
+  ok(/columna de «valor»/.test(revienta(() => agrega(cel, { codigo: '02-REEA-003-MA' }))) && JSON.stringify(cel) === intacta, 'si falta una columna indispensable, falla diciendo cuál y sin tocar la hoja');
+  ok(/No encontré la hoja/.test(revienta(() => agrega(matriz(), { _hoja: 'Otra' }))), 'y si la hoja no existe, también falla: no se marca como revisado');
 
   console.log('\n12. El valor, el código y las correcciones');
   w = await abrir('ana@fias.org.ec');

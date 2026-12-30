@@ -23,30 +23,28 @@ es la de Supabase y las áreas salen de los contratos (`area_siglas`).
    enlace de solo lectura, y guardarlo en GitHub → Settings → Secrets and variables → Actions
    como `BIENES_URL`. El robot de cada mañana la copia sola desde ese día (para no esperar:
    Actions → «Actualizar datos del CRM» → Run workflow).
-3. **Los dos flujos de Power Automate** (los dos con disparador «Cuando se recibe una solicitud HTTP»;
-   cada dirección es un secreto del Worker en Cloudflare → Settings → Variables and secrets, y la
-   vieja, que estuvo publicada en la página, queda descartada):
-   - **Aviso** (`FLUJO_BIENES`): llega cuando la AC registra. Solo manda el correo a la administradora
-     de bienes (ctapia@fias.org.ec) con `codigo`, `descripcion`, `valor`, `_usuario` y `_area`. No toca el Excel.
-   - **A la matriz** (`FLUJO_BIENES_MATRIZ`): llega cuando ella da el bien por **revisado**. Agrega la fila
-     a la hoja que dice `_hoja` (columnas como en `CONECTAR.md`, parte 2). Antes de agregar, que busque el
-     `CODIGO` en esa hoja: si ya está, que no repita la fila (Cata puede apretar dos veces si el flujo tardó).
-     Si falla, la página no marca el bien como revisado y se puede reintentar.
-     **Que caiga en su área.** «Agregar una fila» solo sabe ponerla al final. Después de la Condición, una
-     acción **Excel Online (Business) → Ejecutar script** sobre el mismo archivo, con el script
-     `bienes/acomodar_en_su_area.ts` (en Excel para la web: Automatizar → Nuevo script, pegarlo y guardarlo
-     como «Acomodar bien en su área»). Parámetros: `hoja` ← `_hoja`, `codigo` ← `codigo`, `sigla` ← `_sigla`,
-     `area` ← `_area`. Lleva la fila debajo del último bien de su área, pone el número (A) y el nombre del
-     área (B) y corre en uno los números de abajo; si el área no tiene bienes en esa hoja, la deja al final.
-     En la Respuesta 200, «Configurar ejecución posterior»: después del script, **Es correcto** y **Ha
-     fallado** — si no se pudo acomodar, la fila ya está en el Excel (al final) y la aprobación vale.
-     **Aviso a la AC.** Después del script, «Office 365 Outlook → Enviar un correo electrónico (V2)» a
-     `_registradoPor` (el correo de quien lo registró): «Tu bien `codigo` — `descripcion` ya está en la matriz».
-4. **Quién ve qué.** Nada que hacer: sale de los contratos, como en el CLM. Solo revisar en
+3. **El único flujo de Power Automate** (`FLUJO_BIENES_MATRIZ`): escribe en el Excel el bien que la
+   administradora da por **revisado**. Tres pasos, y ninguno depende de las tablas del Excel:
+   1. **Cuando se recibe una solicitud HTTP** (el que ya existe: su dirección es el secreto del Worker).
+   2. **Excel Online (Business) → Ejecutar script**: el archivo de la matriz y el script «Agregar bien»
+      (`bienes/agregar_bien.ts`; en Excel para la web: Automatizar → Nuevo script, pegarlo y guardarlo, con
+      la misma cuenta del flujo). En `bien` va, como **expresión**: `string(triggerBody())`.
+   3. **Respuesta**, código 200. Sin tocar «Configurar ejecución posterior»: si el script falla no debe
+      contestar 200, y así la página no marca el bien como revisado y se puede reintentar.
+
+   El script busca las columnas por su título, pone la fila debajo del último bien de su área con su número y
+   su nombre, escribe las fórmulas de depreciación y corre los números de abajo. Si el código ya está, no lo
+   repite. Deja en blanco el código QR y los cortes de diciembre. **Mover o añadir una columna no rompe nada**;
+   cambiarle el título a una, sí: hay que corregir `COLUMNAS` en el script.
+4. **Los correos** los manda el Worker (`/api/correo/bien` en `worker.js`), sin flujo: bien nuevo o corregido →
+   la administradora; corrección pedida o bien aprobado → la AC que lo registró. Una vez, en Cloudflare:
+   - **Compute → Email Service → Email Sending → Onboard Domain** → `fapcontratos.org` → Done.
+   - **Compute → Email Service → Email Routing → Destination Addresses**: escribir ctapia@fias.org.ec; a ella le
+     llega un correo y aprieta «Verify email address». Gratis solo se les puede escribir a direcciones
+     verificadas así (hasta 200): lo mismo con cada AC que deba recibirlos, o el plan de pago. Sin eso no pasa
+     nada: la AC lo ve en «Lo que registré».
+5. **Quién ve qué.** Nada que hacer: sale de los contratos, como en el CLM. Solo revisar en
    «Accesos» si avisa de algún área de contrato sin sigla.
-   - **Corrección** (`FLUJO_BIENES_CORRECCION`, un tercer flujo, solo correo): llega cuando ella pide que
-     la AC corrija algo. Manda un correo a `_registradoPor` con `codigo`, `descripcion` y `nota` («Cata te pidió
-     corregir…»). Si falla, la corrección igual queda en «Lo que registré».
 
 Después de eso, el circuito completo funciona: la AC registra → a la administradora le llega
 el correo → lo revisa en «Revisión»: si está bien, la fila entra al Excel; si falta algo, la AC lo ve
