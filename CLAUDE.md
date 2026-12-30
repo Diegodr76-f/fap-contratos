@@ -816,7 +816,14 @@ escrita); de una renovación **no viaja nada del contrato anterior** —en el ca
 `fechaContrato` y `fechaFin` se llaman igual y saldrían impresos en el nuevo—, `fechaFin` es la del período
 nuevo, y el número lo pone la Unidad; de cada grupo de concordancia va **una** palabra, la que se escribe
 igual en las dos herramientas, y de ella sale la opción (`concDeDatos()`). Un dato nuevo se añade en
-`datosInstrumento()`. Sección 33 de `probar_generador.js` y 29 de `probar_instrumentos.js`.
+`datosInstrumento()`. Lo que va a contrato (`vaAContrato()`) lleva además esos datos **en un archivo**,
+`FAP_<código>_datos.json` (`jsonContrato()`, con la forma del historial de Instrumentos): baja junto con el
+último documento de la vía (`docConDatos()`), como el del cierre, y es requisito de `checklistEnvio()`. Al
+enviar se adjunta solo **recién armado** —en la renovación, el monto llega después del último documento— y un
+`.json` agregado a mano se descarta. En La Mágica se llama «archivo de sincronización», igual que
+el del cierre, y no lleva tarjeta propia. Si llega por otro medio, se abre en el mismo cuadro, «Ábrelo aquí», sin
+sesión. Sección 33 de `probar_generador.js` y 29 de
+`probar_instrumentos.js`.
 
 ### El diseño: el del CLM, y la vista previa no se toca (diciembre 2026)
 

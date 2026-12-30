@@ -1203,6 +1203,15 @@ function validarConPython(b64, nombre){
     resp = { data: [], error: null };
     await w.abrirPickerDocumento(true);
     ok(/Todavía no ha llegado/.test(lista()), 'y si no hay ninguno, explica cuándo aparecen', lista());
+    // El mismo proceso, por archivo: «FAP_…_datos.json» de La Mágica, sin sesión siquiera.
+    sesion = null; w.limpiarForm();
+    await w.abrirPickerDocumento(true);
+    const archivo = JSON.stringify({ tipo: 'historial_fap', version: 1, historial: [{ deMagica: true, fecha: '2026-12-29T10:00:00Z', por: 'Ana Torres', plantilla: 'Renovación', archivo: 'Por correo 2027', datos }] });
+    w.abrirHistorialAjeno({ target: { files: [new w.File([archivo], 'FAP_REP-2026-006_datos.json', { type: 'application/json' })], value: 'x' } });
+    await espera(250);
+    ok(/Por correo 2027/.test(lista()) && !/Entrar con Microsoft/.test(lista()), 'el archivo que llega por correo se abre ahí mismo', lista());
+    w.document.querySelector('#pd-lista .reg-fila').click();
+    ok(E('datosForm.proveedor') === 'Talleres del Oriente' && E('concSel.contratista') === 2 && E('datosForm.correocontratista') === 'rosa@talleres.ec', 'y llena el contrato igual que uno de la base');
     ok(!a.errores.length, 'sin errores de JavaScript', a.errores.join(' | '));
   }
 

@@ -733,7 +733,8 @@ nada.
   habilita el botón **"Enviar a la Unidad Operativa"**, que abre un formulario ya prellenado
   con los datos del proceso para adjuntar los archivos y subirlos a un flujo de Power Automate
   (subida de documentos a revisión). La URL de ese flujo se configura en la constante
-  `FLOW_DOCS_URL` dentro de `generador/index.html`.
+  `FLOW_DOCS_URL` dentro de `generador/index.html`. Con los archivos va el de sincronización del
+  proceso (`FAP_<código>_datos.json`), que es requisito del envío.
   Lo que la campaña de renovaciones 2027 añadió está en
   [La Mágica para las renovaciones](#la-mágica-para-las-renovaciones).
 - **`/instrumentos/`** — Generador de Instrumentos Legales para la Unidad Legal

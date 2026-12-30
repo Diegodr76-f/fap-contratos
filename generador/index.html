@@ -981,6 +981,8 @@ function esContrato(){ return !!motivoContrato(); }
 // CLM). Por eso tiene TRES momentos y el tercero es el envío, como la renovación
 // tiene el suyo en el cuarto. Un proceso desierto no llega a contrato.
 function vaPorContratoUO(){ var d=D(); return !esRenov() && !!d.tipoProceso && !d.desierto && esContrato(); }
+// Con la renovación, que también termina en un contrato que hace la Unidad.
+function vaAContrato(){ return esRenov()||vaPorContratoUO(); }
 function nMomentos(){ return vaPorContratoUO()?3:4; }
 function rangoMomentos(){ var r=[]; for(var i=0;i<nMomentos();i++) r.push(i); return r; }
 function montoConIva(){return itemTotals().total;}   // total con IVA (base del umbral de 8.000)
@@ -1595,6 +1597,9 @@ function generar(doc){
     if(isClosingDoc(doc)){
       if(registrarCierre()) toast('Cierre registrado en el Historial. Se descargó también su archivo de sincronización (.json).');
       else toast('Documento generado: '+doc.name+' · el cierre ya estaba registrado.');
+    } else if(c && doc.id===docConDatos()){
+      downloadBlob(jsonContrato(),nombreJsonContrato()); c.generated.datos=true; save();
+      toast('Documento generado: '+doc.name+'. Se descargó también su archivo de sincronización (.json).');
     } else {
       toast('Documento generado: '+doc.name);
     }
@@ -2979,6 +2984,9 @@ function checklistEnvio(){
   chk(faltan.length===0,'Documentos obligatorios generados',
       faltan.length?('Faltan: '+faltan.map(function(x){return x.name;}).join(', ')+'.')
                    :(docsObligatorios().map(function(x){return x.name;}).join(' · ')||'Sin documentos obligatorios para esta vía.'));
+  var conDatos=docsObligatorios().filter(function(x){ return x.id===docConDatos(); })[0];
+  if(conDatos) chk(c.generated&&c.generated.datos,'Archivo de sincronización (.json) descargado',
+      'Se descarga junto con «'+conDatos.name+'»'+(c.generated&&c.generated.datos?'.':': genéralo'+(c.generated&&c.generated[conDatos.id]?' otra vez':'')+' en Documentos.'));
 
   var ds=diasSinRespaldo();
   chk(ds!==null&&ds<=7,'Respaldo reciente de tus expedientes',
@@ -3043,6 +3051,7 @@ function renderUnidad(){
      +"<div style='margin-top:16px'><label class='fl'>Adjunte los archivos del proceso</label>"
        +"<input type='file' id='uoFiles' multiple accept='.doc,.docx,.xls,.xlsx,.ppt,.pptx,.pdf,image/*,video/*,audio/*' style='display:block;width:100%;padding:10px;border:1.5px dashed #C7D0EC;border-radius:9px;background:#F7F8FC' onchange='uoListFiles()'>"
        +"<div class='help'>Hasta 10 archivos, unos 70 MB entre todos. Word, Excel, PPT, PDF, imagen, video o audio.</div>"
+       +(vaAContrato()?"<div class='help'>Se adjunta tambi\u00e9n el archivo de sincronizaci\u00f3n: "+esc(nombreJsonContrato())+"</div>":"")
        +"<div id='uoFileList' style='margin-top:8px;font-size:13px'><span style='color:#9AA0B2'>Ning\u00fan archivo seleccionado.</span></div>"
      +"</div>"
      +"<div style='margin-top:14px;padding:10px 12px;border-radius:8px;background:#F7F9FD;border:1px dashed #DCE2F7;color:#00249C;font-weight:600;font-size:13px'>Carpeta sugerida en SharePoint/OneDrive: "+esc(uoCarpeta())+"</div>"
@@ -3080,6 +3089,15 @@ function datosInstrumento(){
   for(k in o) if(!o[k]) delete o[k];
   return o;
 }
+// Lo mismo, en un archivo: con la forma del historial del Generador de Instrumentos, que lo abre tal cual.
+// En lo que va a contrato baja con el último documento, y es requisito del envío (checklistEnvio()).
+function docConDatos(){ var o=vaAContrato()?docsObligatorios():[]; return o.length?o[o.length-1].id:''; }
+function nombreJsonContrato(){ return 'FAP_'+metaSafe(codigoProceso())+'_datos.json'; }
+function jsonContrato(){
+  var d=D();
+  return JSON.stringify({tipo:'historial_fap',version:1,historial:[{deMagica:true, fecha:new Date().toISOString(), por:ST.cfg.ac||'',
+    plantilla:d.tipoProceso+(d.contratoAnterior?' · contrato anterior '+d.contratoAnterior:''), archivo:cur().nombre||'', datos:datosInstrumento()}]},null,2);
+}
 // Queda registrado en el expediente: es una de las columnas de Mis procesos.
 function marcarEnviadoUO(nArchivos){
   var c=cur(); if(!c) return;
@@ -3088,7 +3106,7 @@ function marcarEnviadoUO(nArchivos){
   // En la renovación y en lo que va por contrato no hay documento de cierre, así
   // que el expediente se cierra al salir hacia la Unidad Operativa: es donde
   // termina la parte de la AC.
-  if((esRenov()||vaPorContratoUO()) && registrarCierre()) toast('Cierre registrado en el Historial. Se descargó también su archivo de sincronización (.json).');
+  if(vaAContrato() && registrarCierre()) toast('Cierre registrado en el Historial. Se descargó también su archivo de sincronización (.json).');
 }
 function uoListFiles(){
   var el=document.getElementById('uoFiles'), box=document.getElementById('uoFileList');
@@ -3125,8 +3143,13 @@ function enviarUnidad(){
     objeto:val('uoObjeto'), observaciones:val('uoObs'),
     nombreCarpeta:uoCarpeta(), fecha:new Date().toISOString()
   };
-  setS('Preparando '+files.length+' archivo(s)\u2026','#00249C');
   var arr=[]; for(var i=0;i<files.length;i++) arr.push(files[i]);
+  if(vaAContrato()){
+    // El de ahora, no uno generado antes de la última corrección: si la AC lo agregó a mano, se cambia.
+    arr=arr.filter(function(f){ return !/\.json$/i.test(f.name); });
+    arr.push(new File([jsonContrato()],nombreJsonContrato(),{type:'application/json'}));
+  }
+  setS('Preparando '+arr.length+' archivo(s)\u2026','#00249C');
   Promise.all(arr.map(function(fl){ return fileToB64(fl).then(function(b){ return {nombre:fl.name, tipo:fl.type||'application/octet-stream', tamanio:fl.size, contenido:b}; }); }))
   .then(function(archivos){
     var payload=Object.assign({},meta,{archivos:archivos});
