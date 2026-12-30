@@ -4295,7 +4295,7 @@ function vacioEnviados(){
     || 'Todavía no ha llegado ningún proceso con sus datos. Aparecen aquí cuando una AC lo envía a la Unidad Operativa desde La Mágica.';
 }
 function fuentesDeDatos(){
-  // Con el archivo «Datos para el contrato.json» abierto, ese proceso va primero, también sin conexión.
+  // Con el archivo «FAP_…_datos.json» de La Mágica abierto, ese proceso va primero, también sin conexión.
   if(pickerEnviados) return historialAjeno.filter(h => h.deMagica).concat(enviadosMagica).map(h => ({ h, ajeno: false }));
   return historial.map(h => ({ h, ajeno: false })).concat(historialAjeno.map(h => ({ h, ajeno: true })));
 }
@@ -4310,7 +4310,7 @@ async function abrirPickerDocumento(enviados){
         : `Pasa a «${esc(p.nombre)}» los datos que ya escribiste en otro documento: lo que se llama igual llega tal cual, con el género y las tablas.`}</p>
       <div class="reg-filtros"><input type="search" id="pd-busq" placeholder="Buscar por nombre o dato (contrato, proveedor…)" aria-label="Buscar por nombre o dato (contrato, proveedor…)" oninput="renderPickerDocumento()"></div>
       <div class="reg-lista" id="pd-lista"></div>
-      <div class="nota" style="margin-top:10px">${enviados ? '¿No aparece, pero te llegó su archivo «Datos para el contrato.json»?' : '¿Lo generó otra persona, o tú en otra computadora? Que te pase su historial (pestaña <b>Historial</b> → «Exportar historial») y'}
+      <div class="nota" style="margin-top:10px">${enviados ? '¿No aparece, pero te llegó su archivo «FAP_…_datos.json»?' : '¿Lo generó otra persona, o tú en otra computadora? Que te pase su historial (pestaña <b>Historial</b> → «Exportar historial») y'}
         <label class="btn sec mini" style="cursor:pointer">${enviados ? 'Ábrelo' : 'ábrelo'} aquí<input type="file" accept=".json,application/json" style="display:none" onchange="abrirHistorialAjeno(event)"></label>
         Solo se usa para tomar datos: no se guarda en tu historial.</div>
     </div>`);
@@ -4366,7 +4366,7 @@ function abrirHistorialAjeno(ev){
     let data = null;
     try{ data = JSON.parse(reader.result); }catch(e){}
     if(!data || data.tipo !== 'historial_fap' || !Array.isArray(data.historial)){
-      alert('Ese archivo no trae datos para el formulario.\n\nSirven el «Datos para el contrato.json» de La Mágica y el historial exportado de este Generador (pestaña Historial → «Exportar historial (JSON)»).');
+      alert('Ese archivo no trae datos para el formulario.\n\nSirven el «FAP_…_datos.json» de La Mágica y el historial exportado de este Generador (pestaña Historial → «Exportar historial (JSON)»).');
       return;
     }
     historialAjeno = data.historial.filter(h => h && h.datos && typeof h.datos === 'object');

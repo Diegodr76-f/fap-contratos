@@ -1041,14 +1041,6 @@ function documents(){
       warn8000:puede&&montoConIva()>8000};
   }
 
-  // No es un Word: es el archivo del que la Unidad saca los datos del contrato. Va con los documentos
-  // finales y al enviar se adjunta solo; por eso no se exige generarlo aquí.
-  function datosDoc(){
-    return{id:'datos',m:nMomentos(),name:'Datos para el contrato',tpl:null,
-      note:'Con este archivo la Unidad Operativa llena el contrato sin volver a escribirlo. Al enviar desde aquí se adjunta solo; si mandas el expediente por otro medio, inclúyelo.',
-      ready:doneArr().slice(0,-1).every(Boolean)&&!(esRenov()&&noCumplio())};
-  }
-
   if(tipo==='Renovación'){
     // Tres documentos y un cuarto que no es nuestro. El corte por el PAG es real:
     // el informe se hace en septiembre; la solicitud de cotización, cuando salga.
@@ -1063,7 +1055,6 @@ function documents(){
       note:'Bloque 2: necesita el PAG aprobado, que es el que fija el presupuesto del área.'+(espera?notaEspera:''),
       espera:espera,
       ready:baseRen&&!!d.pagAprobado&&!!d.presupuesto&&!!d.periodoDesde&&!!d.periodoHasta&&!!d.fechaSolCotizacion});
-    list.push(datosDoc());
     list.push({id:'contratoUO',m:4,name:'Contrato de renovación',tpl:null,
       note:'Lo elabora la Unidad Operativa, y la notificación al proveedor la hace el Director Ejecutivo con ella. Desde aquí se envía el expediente completo.',
       ready:false});
@@ -1107,7 +1098,6 @@ function documents(){
   if(vaPorContratoUO()){
     list=list.filter(function(x){ return x.id!=='recep' && x.id!=='entrega'; });
     list.forEach(function(x){ if(x.id==='orden'){ x.ready=false; x.noAplica=true; x.warn8000=false; } });
-    list.push(datosDoc());
     list.push({id:'contratoUO',m:3,name:'Contrato',tpl:null,
       note:'Lo elabora la Unidad Operativa con este expediente. La recepción y la entrega vienen después, con el contrato firmado.',
       ready:false});
@@ -1588,10 +1578,9 @@ function fillDoc(slot, data, outName){
 }
 
 function generar(doc){
-  if(!doc.tpl&&doc.id!=='datos'){toast('Elige primero el tipo de proceso.');return;}
+  if(!doc.tpl){toast('Elige primero el tipo de proceso.');return;}
   var ok=false;
-  if(doc.id==='datos'){ downloadBlob(jsonContrato(),nombreJsonContrato()); ok=true; }
-  else if(doc.id==='invit' && D().tipoProceso==='Comparación de precios'){
+  if(doc.id==='invit' && D().tipoProceso==='Comparación de precios'){
     var named=D().provs.slice(0,3).filter(function(p){return p.razon;});
     if(!named.length){toast('Registra al menos un proveedor en el Momento 1.');return;}
     named.forEach(function(p){
@@ -1608,6 +1597,9 @@ function generar(doc){
     if(isClosingDoc(doc)){
       if(registrarCierre()) toast('Cierre registrado en el Historial. Se descargó también su archivo de sincronización (.json).');
       else toast('Documento generado: '+doc.name+' · el cierre ya estaba registrado.');
+    } else if(c && doc.id===docConDatos()){
+      downloadBlob(jsonContrato(),nombreJsonContrato()); c.generated.datos=true; save();
+      toast('Documento generado: '+doc.name+'. Se descargó también su archivo de sincronización (.json).');
     } else {
       toast('Documento generado: '+doc.name);
     }
@@ -1913,7 +1905,7 @@ function onField(el){
 function resetDocsOnShapeChange(k){
   var c=cur(); if(!c) return;
   if(k==='tipoProceso'){ c.generated={}; }
-  else { ['orden','recep','entrega','datos'].forEach(function(id){ if(c.generated) delete c.generated[id]; }); }
+  else { ['orden','recep','entrega'].forEach(function(id){ if(c.generated) delete c.generated[id]; }); }
   c.cierreRegistrado=false;
 }
 
@@ -2825,7 +2817,7 @@ function renderDocumentos(){
      +"<div style='display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:14px'>";
     items.forEach(function(x){
       var gen=cur()&&cur().generated[x.id];
-      var esJson=x.id==='datos', hasTpl=esJson||(x.tpl&&!!ST.tpls[x.tpl]);
+      var hasTpl=x.tpl&&!!ST.tpls[x.tpl];
       // Lo que no corresponde a este proceso se dice en una línea y no ofrece botón.
       if(x.noAplica){
         html+="<div class='card' style='padding:14px 16px;background:#FAFBFD;display:flex;flex-direction:column;gap:6px'>"
@@ -2844,8 +2836,7 @@ function renderDocumentos(){
          +"</div>";
         return;
       }
-      // El último momento de lo que va por contrato es el envío: no se le pide a lo que va antes.
-      var falta=x.ready||x.espera||x.bloqueo||!(x.tpl||esJson)?'':resumenFaltanHasta(x.m-(esJson?2:1));
+      var falta=x.ready||x.espera||x.bloqueo||!x.tpl?'':resumenFaltanHasta(x.m-1);
       html+="<div class='card' style='padding:16px;border:1.5px solid "+(gen?'#1E7A4D':(x.ready?'#C7D0EC':'#E7EAF4'))+";display:flex;flex-direction:column;gap:11px'>"
        +"<div style='display:flex;justify-content:space-between;gap:8px'><span style='font-weight:700;font-size:14.5px;color:#0B153F;line-height:1.35'>"+esc(x.name)+"</span><span style='flex:0 0 auto;font-size:11px;font-weight:700;color:"+(gen?'#1E7A4D':(x.ready?'#00249C':'#9AA0B2'))+";background:"+(gen?'#E7F4EC':(x.ready?'#EEF1FB':'#F2F4FB'))+";padding:3px 8px;border-radius:99px;height:fit-content'>"+(gen?'Generado ✓':(x.ready?'Listo':(x.espera?'Espera el PAG':'Bloqueado')))+"</span></div>"
        +"<div style='font-size:12.5px;color:#7A8090;line-height:1.45;min-height:34px'>"+esc(x.note)+(x.ready&&!hasTpl?" <b style='color:#B4690E'>· falta cargar la plantilla</b>":"")+"</div>"
@@ -2853,7 +2844,7 @@ function renderDocumentos(){
        +(x.bloqueo?"<div style='font-size:12px;color:#B23B3B;background:#FBECEC;border:1px solid #E7C3C3;border-radius:8px;padding:8px 10px;line-height:1.45'>"+esc(x.bloqueo)+"</div>":"")
        +(x.warn30?"<div style='font-size:12px;color:#8A5210;background:#FBF1E1;border:1px solid #F0E0C0;border-radius:8px;padding:8px 10px;line-height:1.4'><b>⚠ Plazo mayor a 30 días.</b> Las órdenes aplican solo cuando el tiempo de entrega o prestación no supera los 30 días. Coordina con Cata y Diego antes de emitirla.</div>":"")
        +(x.warn8000?"<div style='font-size:12px;color:#8A5210;background:#FBF1E1;border:1px solid #F0E0C0;border-radius:8px;padding:8px 10px;line-height:1.4'><b>⚠ Monto mayor a USD 8.000 (con IVA).</b> Esta orden la firma el Director Ejecutivo. Envíala a la Unidad Operativa para la toma de firmas.</div>":"")
-       +(x.ready?"<button onclick='gen(\""+x.id+"\")' style='all:unset;cursor:pointer;text-align:center;box-sizing:border-box;font-weight:700;font-size:14px;padding:10px;border-radius:9px;background:"+(gen?'#E7F4EC':'#00249C')+";color:"+(gen?'#1E7A4D':'#fff')+"'>"+(gen?'Generado ✓ · volver a generar':'▶  Generar '+(esJson?'.json':'.docx'))+"</button>"
+       +(x.ready?"<button onclick='gen(\""+x.id+"\")' style='all:unset;cursor:pointer;text-align:center;box-sizing:border-box;font-weight:700;font-size:14px;padding:10px;border-radius:9px;background:"+(gen?'#E7F4EC':'#00249C')+";color:"+(gen?'#1E7A4D':'#fff')+"'>"+(gen?'Generado ✓ · volver a generar':'▶  Generar .docx')+"</button>"
          :"<button disabled style='text-align:center;font-weight:700;font-size:14px;padding:10px;border-radius:9px;background:"+(x.espera?'#FBF1E1':'#EFF1F6')+";color:"+(x.espera?'#B4690E':'#A7AEC0')+";border:none'>"+(x.espera?'⏸ En espera del PAG':(x.bloqueo?(x.boton||'Cambia la vía en el Momento 1'):'Completa lo que falta'))+"</button>")
        +(x.id==='entrega'&&x.ready?"<button onclick='registrarEnBienes()' style='all:unset;cursor:pointer;text-align:center;box-sizing:border-box;font-weight:700;font-size:13.5px;padding:9px;border-radius:9px;border:1.5px solid #C7D0EC;color:#00249C'>Registrar en Bienes \u2192</button>":"")
        +"</div>";
@@ -2993,6 +2984,9 @@ function checklistEnvio(){
   chk(faltan.length===0,'Documentos obligatorios generados',
       faltan.length?('Faltan: '+faltan.map(function(x){return x.name;}).join(', ')+'.')
                    :(docsObligatorios().map(function(x){return x.name;}).join(' · ')||'Sin documentos obligatorios para esta vía.'));
+  var conDatos=docsObligatorios().filter(function(x){ return x.id===docConDatos(); })[0];
+  if(conDatos) chk(c.generated&&c.generated.datos,'Archivo de sincronización (.json) descargado',
+      'Se descarga junto con «'+conDatos.name+'»'+(c.generated&&c.generated.datos?'.':': genéralo'+(c.generated&&c.generated[conDatos.id]?' otra vez':'')+' en Documentos.'));
 
   var ds=diasSinRespaldo();
   chk(ds!==null&&ds<=7,'Respaldo reciente de tus expedientes',
@@ -3057,7 +3051,7 @@ function renderUnidad(){
      +"<div style='margin-top:16px'><label class='fl'>Adjunte los archivos del proceso</label>"
        +"<input type='file' id='uoFiles' multiple accept='.doc,.docx,.xls,.xlsx,.ppt,.pptx,.pdf,image/*,video/*,audio/*' style='display:block;width:100%;padding:10px;border:1.5px dashed #C7D0EC;border-radius:9px;background:#F7F8FC' onchange='uoListFiles()'>"
        +"<div class='help'>Hasta 10 archivos, unos 70 MB entre todos. Word, Excel, PPT, PDF, imagen, video o audio.</div>"
-       +(vaAContrato()?"<div class='help'><b>\u00ab"+esc(nombreJsonContrato())+"\u00bb</b> se adjunta solo, con los datos de este momento: no hace falta que lo agregues.</div>":"")
+       +(vaAContrato()?"<div class='help'>Se adjunta tambi\u00e9n el archivo de sincronizaci\u00f3n: "+esc(nombreJsonContrato())+"</div>":"")
        +"<div id='uoFileList' style='margin-top:8px;font-size:13px'><span style='color:#9AA0B2'>Ning\u00fan archivo seleccionado.</span></div>"
      +"</div>"
      +"<div style='margin-top:14px;padding:10px 12px;border-radius:8px;background:#F7F9FD;border:1px dashed #DCE2F7;color:#00249C;font-weight:600;font-size:13px'>Carpeta sugerida en SharePoint/OneDrive: "+esc(uoCarpeta())+"</div>"
@@ -3096,7 +3090,9 @@ function datosInstrumento(){
   return o;
 }
 // Lo mismo, en un archivo: con la forma del historial del Generador de Instrumentos, que lo abre tal cual.
-function nombreJsonContrato(){ return metaSafe(codigoProceso())+' Datos para el contrato.json'; }
+// En lo que va a contrato baja con el último documento, y es requisito del envío (checklistEnvio()).
+function docConDatos(){ var o=vaAContrato()?docsObligatorios():[]; return o.length?o[o.length-1].id:''; }
+function nombreJsonContrato(){ return 'FAP_'+metaSafe(codigoProceso())+'_datos.json'; }
 function jsonContrato(){
   var d=D();
   return JSON.stringify({tipo:'historial_fap',version:1,historial:[{deMagica:true, fecha:new Date().toISOString(), por:ST.cfg.ac||'',
@@ -3106,7 +3102,6 @@ function jsonContrato(){
 function marcarEnviadoUO(nArchivos){
   var c=cur(); if(!c) return;
   c.enviadoUO={fecha:new Date().toISOString(), archivos:nArchivos||0, por:ST.cfg.ac||'', datos:datosInstrumento()};
-  if(vaAContrato()) (c.generated=c.generated||{}).datos=true;   // salió adjunto
   save();
   // En la renovación y en lo que va por contrato no hay documento de cierre, así
   // que el expediente se cierra al salir hacia la Unidad Operativa: es donde

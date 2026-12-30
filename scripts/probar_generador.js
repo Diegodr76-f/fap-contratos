@@ -107,10 +107,9 @@ ok(w.m1Done()===true,'Momento 1 completo SIN presupuesto ni monto');
 ok(!w.D().presupuesto && w.adjMonto()===0,'efectivamente no hay monto todavía');
 ok(w.m2Done()===false,'Momento 2 aún no');
 const docsRen=w.documents();
-ok(docsRen.length===4 && docsRen[0].id==='informeRen' && docsRen[0].ready===true,'el informe de satisfacción de renovación está listo');
+ok(docsRen.length===3 && docsRen[0].id==='informeRen' && docsRen[0].ready===true,'el informe de satisfacción de renovación está listo');
 ok(!docsRen.some(x=>x.id==='notif'),'ya no hay documento de notificación: esa la hace el Director Ejecutivo con la Unidad');
-ok(docsRen[3].id==='contratoUO' && !docsRen[3].tpl,'el contrato de renovación queda del lado de la Unidad Operativa');
-ok(docsRen[2].id==='datos' && docsRen[2].ready===false,'y los datos para el contrato esperan a que estén completos los momentos anteriores');
+ok(docsRen[2].id==='contratoUO' && !docsRen[2].tpl,'el contrato de renovación queda del lado de la Unidad Operativa');
 ok(w.momentosNombres()[2]==='Cotización recibida','el Momento 3 es ahora la cotización recibida');
 ok(w.requiereUnidadOperativa()===true && w.puedeOrden()===false,'la renovación va por contrato, no por orden');
 
@@ -144,14 +143,17 @@ const cuadra=Math.abs(w.adjMonto()-w.itemTotals().total);
 ok(cuadra<0.5,'el monto cuadra con el detalle de ítems (dif '+cuadra.toFixed(2)+')');
 const docs2=w.documents();
 ok(docs2[1].ready===true,'la solicitud de cotización queda lista');
-ok(docs2[2].ready===true,'y también los datos para el contrato, antes de enviar');
 
 seccion('7 · Generación real de los dos documentos de renovación');
 let descargas=[];
 w.URL.createObjectURL=()=>'blob:x'; w.URL.revokeObjectURL=()=>{};
 const realCreate=w.document.createElement.bind(w.document);
 w.document.createElement=function(t){ const el=realCreate(t); if(t==='a'){ el.click=function(){ descargas.push(el.download); }; } return el; };
-['informeRen','solCot'].forEach(id=>{ w.gen(id); });
+w.gen('informeRen');
+ok(!descargas.some(x=>/_datos\.json$/.test(x)),'el informe, que es del Momento 1, sale solo');
+ok(w.checklistPendientes().some(x=>/sincronización/.test(x.label)&&/Solicitud de cotización.*genéralo en Documentos/.test(x.detalle)),'y el envío pide el archivo de sincronización, y dice con qué documento baja');
+w.gen('solCot');
+ok(descargas.filter(x=>/^FAP_.*_datos\.json$/.test(x)).length===1,'con el último documento baja también su archivo de sincronización',descargas.join(' | '));
 ok(descargas.filter(x=>x&&x.indexOf('.docx')>0).length>=2,'se generaron los 2 .docx sin error de plantilla', descargas.join(' | '));
 ok(w.cur().generated.informeRen && w.cur().generated.solCot,'quedan marcados como generados');
 ok(w.loadHistorial().length===0,'ningún documento cierra la renovación: el cierre es la salida a la Unidad');
@@ -1556,7 +1558,7 @@ seccion('35 · La nube: lo de cada AC se guarda en la tabla `magica` sin perder 
   ok(w8.vaPorContratoUO()===true && w8.nMomentos()===3,'con 45 días de plazo va por contrato: tres momentos');
   ok(w8.momentosNombres().join(',')==='Apertura,Adjudicación,Contrato · U. Operativa','el tercero es el envío a la Unidad Operativa',w8.momentosNombres().join(','));
   const docs=w8.documents();
-  ok(docs.map(x=>x.id).join(',')==='inicio,invit,acta,orden,datos,contratoUO','sin recepción ni entrega, y con los datos para el contrato',docs.map(x=>x.id).join(','));
+  ok(docs.map(x=>x.id).join(',')==='inicio,invit,acta,orden,contratoUO','sin recepción ni entrega',docs.map(x=>x.id).join(','));
   ok(docs.find(x=>x.id==='orden').noAplica===true,'la orden se muestra como «No aplica», no como bloqueada');
   const ctr=docs.find(x=>x.id==='contratoUO');
   ok(ctr.m===3 && !ctr.tpl && /Unidad Operativa/.test(ctr.note),'el documento del Momento 3 es el contrato, que hace la Unidad');
@@ -1605,35 +1607,37 @@ seccion('35 · La nube: lo de cada AC se guarda en la tabla `magica` sin perder 
   ok(!('contratoNro' in ren) && !('fechaContrato' in ren) && !/2026-014|10000|2026-12-31|2026-02-12/.test(JSON.stringify(ren)),'y nada del contrato anterior viaja: saldría impreso en el nuevo');
   ok([...Object.keys(env),...Object.keys(ren)].every(k=>cat.has(k)),'todos con el nombre del catálogo',[...Object.keys(env),...Object.keys(ren)].filter(k=>!cat.has(k)).join());
 
-  // «Datos para el contrato»: un archivo con los documentos finales, antes de enviar.
-  ok(!arma().documents().some(x=>x.id==='datos'),'un proceso que va por orden no lleva el archivo de datos');
-  let we=arma({plazo:'45',formaPago:''});
-  we.ST.nav='documentos'; we.render(); let td=we.document.getElementById('app').textContent;
-  ok(we.documents().find(x=>x.id==='datos').ready===false && /Datos para el contrato.*?Falta por llenar:/.test(td) && !/Falta por llenar:[^»]*Enviar el expediente/.test(td),'incompleto, dice qué dato falta, y no que falta enviar');
-  we=arma({plazo:'45'}); const bajados=[];
-  we.URL.createObjectURL=b=>{ bajados.push(b); return 'blob:x'; }; we.URL.revokeObjectURL=()=>{};
-  we.ST.nav='documentos'; we.render();
-  ok([...we.document.querySelectorAll('button')].some(b=>/Generar \.json/.test(b.textContent)),'completo, su tarjeta ofrece generar el .json');
-  we.gen('datos');
+  // El archivo de sincronización baja con el último documento, y es requisito para enviar.
+  let we=arma({plazo:'45'}); const bajados=[], nombres=[];
+  const espiar=x=>{ x.URL.createObjectURL=b=>{ bajados.push(b); return 'blob:x'; }; x.URL.revokeObjectURL=()=>{};
+    const crea=x.document.createElement.bind(x.document); x.document.createElement=t=>{ const el=crea(t); if(t==='a') el.click=()=>nombres.push(el.download); return el; }; };
+  const orden=arma(); espiar(orden); orden.gen('acta');
+  ok(nombres.length===1 && !orden.checklistEnvio().some(x=>/sincronización/.test(x.label)),'un proceso que va por orden sigue igual: ni baja ni se pide',nombres.join(' | '));
+  nombres.length=0; bajados.length=0; espiar(we);
+  we.gen('inicio'); ok(nombres.length===1,'los primeros documentos salen solos',nombres.join(' | '));
+  we.cur().generated={inicio:true,invit:true,acta:true};   // generados antes de que existiera el archivo
+  ok(we.checklistPendientes().map(x=>x.label).join()==='Archivo de sincronización (.json) descargado' && /Acta de adjudicación.*genéralo otra vez/.test(we.checklistPendientes()[0].detalle),'sin él no se envía, y dice cómo sacarlo',we.checklistPendientes().map(x=>x.label+': '+x.detalle).join('|'));
+  nombres.length=0; bajados.length=0; we.gen('acta');
+  ok(nombres.length===2 && nombres[1]==='FAP_PNY-2026-008_datos.json','con el acta baja también el archivo',nombres.join(' | '));
+  ok(/archivo de sincronización \(\.json\)/.test(we.document.getElementById('toast').textContent),'con el mismo aviso que el del cierre',we.document.getElementById('toast').textContent);
   const leer=b=>new Promise(r=>{ const fr=new we.FileReader(); fr.onload=()=>r(JSON.parse(fr.result)); fr.readAsText(b); });
-  const j=await leer(bajados[0]);
-  ok(j.tipo==='historial_fap' && j.historial[0].deMagica===true && j.historial[0].datos.proveedor==='Proveedor A' && !we.cur().enviadoUO,'el archivo sale antes de enviar, con la forma que abre el Generador de Instrumentos',JSON.stringify(j).slice(0,200));
-  ok(we.cur().generated.datos===true,'y queda marcado como generado');
+  const j=await leer(bajados[1]);
+  ok(j.tipo==='historial_fap' && j.historial[0].deMagica===true && j.historial[0].datos.proveedor==='Proveedor A' && !we.cur().enviadoUO,'con la forma que abre el Generador de Instrumentos',JSON.stringify(j).slice(0,200));
+  ok(we.checklistPendientes().length===0,'y el envío queda habilitado',we.checklistPendientes().map(x=>x.label).join('|'));
 
   // Al enviar se adjunta solo, con lo de ese momento.
   const mandados=[];
   we.fetch=(u,o)=>{ mandados.push(JSON.parse(o.body)); return Promise.resolve({ok:true,status:200}); };
   we.D().objeto='Mantenimiento de señalética';   // corregido después de generar el archivo
-  we.cur().generated={inicio:true,invit:true,acta:true}; we.save(); we.ST.nav='unidad'; we.render();
-  ok(/Datos para el contrato\.json» se adjunta solo/.test(we.document.getElementById('app').textContent),'la pantalla de envío dice que ese archivo va solo');
-  ok(!we.envioBloqueado(),'y no exige generarlo a mano',we.checklistPendientes().map(x=>x.label).join('|'));
+  we.save(); we.ST.nav='unidad'; we.render();
+  ok(/Se adjunta también el archivo de sincronización: FAP_PNY-2026-008_datos\.json/.test(we.document.getElementById('app').textContent),'la pantalla de envío dice que ese archivo también va');
   const elegir=async(w,fs)=>{ Object.defineProperty(w.document.getElementById('uoFiles'),'files',{value:fs,configurable:true}); w.enviarUnidad(); for(let i=0;i<40&&!w.cur().enviadoUO;i++) await new Promise(r=>setTimeout(r,25)); };
   await elegir(we,[new we.File(['acta'],'Acta.pdf',{type:'application/pdf'}),new we.File(['{}'],'viejo.json')]);
   const env2=mandados.find(m=>m.archivos)||{archivos:[]}, adj=env2.archivos.filter(a=>/\.json$/.test(a.nombre));
-  ok(env2.archivos.length===2 && adj.length===1 && adj[0].nombre==='PNY-2026-008 Datos para el contrato.json','van los documentos y un solo .json, aunque se haya agregado otro a mano',env2.archivos.map(a=>a.nombre).join(' | '));
+  ok(env2.archivos.length===2 && adj.length===1 && adj[0].nombre==='FAP_PNY-2026-008_datos.json','van los documentos y un solo .json, aunque se haya agregado otro a mano',env2.archivos.map(a=>a.nombre).join(' | '));
   const dentro=JSON.parse(Buffer.from(adj[0].contenido,'base64').toString('utf8')).historial[0];
   ok(dentro.datos.objeto==='Mantenimiento de señalética','con la última corrección y las tildes bien',dentro.datos.objeto);
-  ok(we.cur().enviadoUO&&we.cur().enviadoUO.archivos===2 && we.cur().generated.datos===true,'y el proceso queda enviado');
+  ok(we.cur().enviadoUO&&we.cur().enviadoUO.archivos===2,'y el proceso queda enviado');
 
   // Un proceso desierto no llega a contrato.
   w8=arma({plazo:'45',desierto:true,adjudicado:''});
