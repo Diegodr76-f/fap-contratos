@@ -816,7 +816,12 @@ escrita); de una renovación **no viaja nada del contrato anterior** —en el ca
 `fechaContrato` y `fechaFin` se llaman igual y saldrían impresos en el nuevo—, `fechaFin` es la del período
 nuevo, y el número lo pone la Unidad; de cada grupo de concordancia va **una** palabra, la que se escribe
 igual en las dos herramientas, y de ella sale la opción (`concDeDatos()`). Un dato nuevo se añade en
-`datosInstrumento()`. Sección 33 de `probar_generador.js` y 29 de `probar_instrumentos.js`.
+`datosInstrumento()`. Lo que va a contrato (`vaAContrato()`) lleva además esos datos **en un archivo**,
+«Datos para el contrato.json» (`jsonContrato()`, con la forma del historial de Instrumentos): sale en
+Documentos, con los documentos finales, y al enviar se adjunta solo **recién armado** —por eso no se exige
+generarlo, y un `.json` agregado a mano se descarta—. Es para el expediente que llega por otro medio: se abre
+en el mismo cuadro, «Ábrelo aquí», sin sesión. Sección 33 de `probar_generador.js` y 29 de
+`probar_instrumentos.js`.
 
 ### El diseño: el del CLM, y la vista previa no se toca (diciembre 2026)
 
