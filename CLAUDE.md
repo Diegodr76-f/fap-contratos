@@ -973,6 +973,10 @@ nuevo subió la de fábrica encima de la buena—. Cuatro cosas lo impiden hoy:
 - **La Mágica sube todo lo suyo**: además de la Hoja de Datos y los expedientes, `historial` y
   `tpl:<archivo>` (las plantillas subidas a mano; al abrir se pide solo su huella, no el Word). La
   huella va sobre `jsonEstable()`: con `JSON.stringify` a secas salían «(copia de la nube)» de más.
+  **Un campo nuevo en `dataDef()` no es un cambio de la AC**: `completarExp()` completa también lo que llega de
+  la base antes de compararlo, y `ANTES_DE_COMPLETAR` reconoce lo ya confirmado. Sin eso, «¿cumplió?» duplicó
+  el 30 de diciembre de 2026 todos los procesos de quien abría La Mágica; `quitarCopiasIguales()` quita las copias
+  idénticas a su original y deja las que difieren en algo.
 - **`mudanza/index.html` pasa el trabajo con un botón.** En la dirección vieja guarda una copia entera
   (`CLAVES`, lista blanca: ni la frase ni la sesión) en la fila `mudanza:<navegador>` de `magica`, **la
   vuelve a leer para comprobarla**, y abre por detrás La Mágica, Instrumentos y el CLM para que suban

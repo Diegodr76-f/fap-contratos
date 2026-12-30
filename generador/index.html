@@ -308,10 +308,23 @@ function load(){
   migrateExps();
   try{ flushPendientes(); }catch(e){}   // reintenta cierres que quedaron sin enviar por falta de conexión
 }
+// Pone en un expediente los campos que nacieron después que él. Siempre da lo mismo para lo mismo:
+// la nube lo usa también, para no tomar un campo nuevo por un cambio de la AC.
+var ANTES_DE_COMPLETAR={};
+function completarExp(e){
+  var def=dataDef(),cambio=false;
+  if(!e.data){ e.data=def; return true; }
+  for(var k in def){ if(def.hasOwnProperty(k) && !(k in e.data)){ e.data[k]=def[k]; cambio=true; } }
+  (e.data.provs||[]).forEach(function(p){ if(!p.genero){ p.genero='M'; cambio=true; } });
+  // Antes el IVA era uno solo para todo el detalle: cada ítem hereda ese,
+  // así que los totales de un expediente viejo no se mueven ni un centavo.
+  (e.data.items||[]).forEach(function(it){ if(it.iva===undefined||it.iva===null||it.iva===''){ it.iva=String(e.data.ivaPct===''||e.data.ivaPct==null?'15':e.data.ivaPct); cambio=true; } });
+  return cambio;
+}
 // Expedientes creados antes de la campaña de renovaciones: se les completan los
 // campos nuevos para que Mis procesos y la lista de verificación no vean huecos.
 function migrateExps(){
-  var def=dataDef(),cambio=false,vistos=[];
+  var cambio=false,vistos=[];
   // Áreas de versiones anteriores: se les propone el género del nombre y se
   // asume masculino para el jefe hasta que la AC lo corrija en la Hoja de Datos.
   (ST.cfg.areas||[]).forEach(function(a){
@@ -319,13 +332,11 @@ function migrateExps(){
     if(!a.apGenero){ a.apGenero=generoAreaInferido(a.ap); cambio=true; }
   });
   (ST.exps||[]).forEach(function(e){
-    if(!e.data) { e.data=dataDef(); cambio=true; }
-    else {
-      for(var k in def){ if(def.hasOwnProperty(k) && !(k in e.data)){ e.data[k]=def[k]; cambio=true; } }
-      (e.data.provs||[]).forEach(function(p){ if(!p.genero){ p.genero='M'; cambio=true; } });
-      // Antes el IVA era uno solo para todo el detalle: cada ítem hereda ese,
-      // así que los totales de un expediente viejo no se mueven ni un centavo.
-      (e.data.items||[]).forEach(function(it){ if(it.iva===undefined||it.iva===null||it.iva===''){ it.iva=String(e.data.ivaPct===''||e.data.ivaPct==null?'15':e.data.ivaPct); cambio=true; } });
+    var antes=JSON.stringify(e);
+    if(completarExp(e)){
+      cambio=true;
+      // Cómo era antes de completarlo: con eso nubeLeerHash() reconoce lo que la base ya confirmó.
+      ANTES_DE_COMPLETAR['exp:'+e.id]=[huella(antes),huella(jsonEstable(JSON.parse(antes))),huella(jsonEstable(e))];
     }
     // Repara ids repetidos de versiones anteriores: se conserva el del primero
     // (al que apunta el historial) y se renumera el resto.
@@ -3841,8 +3852,13 @@ function nubeFilas(){
 function nubeLeerHash(){
   NUBE.hash={};
   try{ var g=JSON.parse(localStorage.getItem(NUBE_LS)||'null'); if(!g||g.correo!==NUBE.correo||!g.hash) return;
-    NUBE.hash=g.hash; if(g.v===2) return;
-    var f=nubeFilas(); for(var k in f) if(NUBE.hash[k]&&NUBE.hash[k]===huella(JSON.stringify(f[k]))) NUBE.hash[k]=huellaFila(k,f[k]);
+    NUBE.hash=g.hash;
+    var k, f=nubeFilas(), a=ANTES_DE_COMPLETAR;
+    if(g.v!==2) for(k in f) if(NUBE.hash[k]&&NUBE.hash[k]===huella(JSON.stringify(f[k]))) NUBE.hash[k]=huellaFila(k,f[k]);
+    // Un campo nuevo que se acaba de completar aquí no es un cambio de la AC: con «¿cumplió?», en
+    // diciembre de 2026, cada proceso salió repetido como «(copia de la nube)».
+    for(k in a) if(NUBE.hash[k]&&(NUBE.hash[k]===a[k][0]||NUBE.hash[k]===a[k][1])) NUBE.hash[k]=a[k][2];
+    nubeGuardaHash();
   }catch(e){ NUBE.hash={}; }
 }
 function nubeGuardaHash(){ lsSet(NUBE_LS,JSON.stringify({v:2,correo:NUBE.correo,hash:NUBE.hash}),'el estado de la nube'); }
@@ -3940,7 +3956,9 @@ async function nubeSincronizar(){
   var cambio=!!faltan.length, mapa={};
   if(faltan.length) guardarPropias();
   (r.data||[]).forEach(function(fila){
-    var k=fila.clave, rem=fila.datos, rh=huellaFila(k,rem), base=NUBE.hash[k];
+    var k=fila.clave, rem=fila.datos;
+    if(k.indexOf('exp:')===0) completarExp(rem);
+    var rh=huellaFila(k,rem), base=NUBE.hash[k];
     if(k==='cfg'){
       var lh=huellaFila(k,nubeFilas().cfg);
       if(lh===rh){ NUBE.hash.cfg=rh; return; }
@@ -3969,10 +3987,25 @@ async function nubeSincronizar(){
     copia.nombre=(copia.nombre||'Proceso')+' (copia de la nube)'; ST.exps.push(copia); NUBE.hash[k]=rh; cambio=true;
   });
   ST.exps.forEach(function(e){ if(e.data&&mapa[e.data.areaId]) e.data.areaId=mapa[e.data.areaId]; });
+  if(quitarCopiasIguales()) cambio=true;
   if(cambio){ migrateExps(); lsSet('fap_v3',JSON.stringify({cfg:ST.cfg,exps:ST.exps,curId:ST.curId}),'tus expedientes'); render(); }
   NUBE.leida=true;
   nubeGuardaHash();
   await nubeEmpujar();
+}
+// Una «(copia de la nube)» que dice exactamente lo mismo que su original no guarda nada que se pueda
+// perder: sobra. Si difiere en algo, o ya se cerró, se queda y decide la AC.
+function quitarCopiasIguales(){
+  var SUF=' (copia de la nube)', cerrados=loadHistorial().map(function(h){ return h.expId; }), n=ST.exps.length;
+  var fondo=function(e){ var x=JSON.parse(JSON.stringify(e)); delete x.id; delete x.nombre; completarExp(x); return jsonEstable(x); };
+  ST.exps.slice().forEach(function(c){
+    var nom=String(c.nombre||''); if(nom.slice(-SUF.length)!==SUF||cerrados.indexOf(c.id)>=0) return;
+    var orig=ST.exps.filter(function(e){ return e!==c&&e.nombre===nom.slice(0,-SUF.length)&&fondo(e)===fondo(c); })[0];
+    if(!orig) return;
+    ST.exps=ST.exps.filter(function(e){ return e!==c; });
+    if(ST.curId===c.id) ST.curId=orig.id;
+  });
+  return ST.exps.length!==n;
 }
 // Lee la base y, si no se puede, no sube nada: se reintenta al guardar o al volver la señal.
 async function nubeLeer(){
