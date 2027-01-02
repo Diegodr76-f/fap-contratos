@@ -1021,13 +1021,16 @@ AC las áreas de sus contratos (`contratos.correo` = su cuenta), que `mis_siglas
 tabla `area_siglas` (nombre exacto, nada por parecido). Nadie asigna nada a mano; `ac_areas` queda
 solo para sumar un área extra en «Accesos», y un nombre de área nuevo en los contratos no da acceso
 hasta que se añade a `area_siglas` (Accesos lo avisa). Lo registrado va a `bienes_nuevos` y,
-por el Worker (`/api/flujo/bienes`), al flujo que le avisa por correo a la administradora; si el
-aviso falla, el registro ya está en la base y ella lo ve en «Revisión». **El Excel se escribe al
-aprobar, no al registrar**: «Revisado» manda la fila a `/api/flujo/bienesmatriz` (solo la UO,
-secreto `FLUJO_BIENES_MATRIZ`) y solo si el flujo responde marca el estado (`marcarRevision()`), para
-no dejar un «revisado» que no llegó al Excel; el flujo no repite una fila con el mismo código. Después, el
-Office Script `bienes/acomodar_en_su_area.ts` (lo corre el flujo) lleva la fila al bloque de su área y
-renumera la columna A; su regla de sigla es copia de la página (sección 11). Lo registrado que la copia
+con solo el número del registro, a `/api/correo/bien`: **el correo lo manda el Worker** (binding `EMAIL`, desde
+`avisos@fapcontratos.org`), que lee la fila con la sesión de quien llama y saca de ahí destinatario y texto; si
+no sale, el registro ya está en la base y ella lo ve en «Revisión». En el plan gratuito de Cloudflare solo llega a
+direcciones verificadas. **El Excel se escribe al aprobar, no al registrar**: «Revisado» manda la fila a
+`/api/flujo/bienesmatriz` (solo la UO, secreto `FLUJO_BIENES_MATRIZ`), **el único flujo de bienes**, y solo con un
+200 marca el estado (`marcarRevision()`), para no dejar un «revisado» que no llegó al Excel. El flujo no sabe de
+columnas: le pasa el bien entero al Office Script `bienes/agregar_bien.ts`, que las busca por su título, pone la
+fila en su área, la numera, escribe sus fórmulas y no repite un código. **No depende de las tablas del Excel**
+(las del real cubren pocas filas y arrastran fórmulas rotas). Un cambio en ese archivo no llega solo: hay que
+volver a pegarlo en Excel. Su regla de sigla es copia de la página (sección 11). Lo registrado que la copia
 aún no trae se ve ya en la lista con su estado (`recienRegistrados()`), y deja de sumarse cuando llega. El
 código propuesto cuenta también lo registrado y aún no copiado. **Un código no se
 repite**: lo impide la base (`bienes_nuevos_codigo`, `codigo_libre()`), y al guardar la página pide antes los
@@ -1082,7 +1085,7 @@ no llevan ninguna dirección: llaman a `API_FLUJO + '<nombre>'` con `postFlujo()
 de la sesión. Sin sesión, La Mágica deja el registro central en su cola (`fap_pendientes`) y lo
 manda al entrar; `registro/` usa la sesión del CLM (mismo sitio). `probar_clm.js` comprueba que
 ninguna de esas páginas vuelva a llevar `powerplatform` ni `sig=`; `bienes/` también va por ahí
-(`/api/flujo/bienes`). **Queda fuera** `renovaciones/` (`FLOW_URL`).
+(`/api/flujo/bienesmatriz`). **Queda fuera** `renovaciones/` (`FLOW_URL`).
 
 `tipoProceso` llega al registro central **en crudo**, sin pasar por `uoTipoForms()`: por eso las
 renovaciones se pueden contar aparte, y por eso no conviene mapearlas a «contratación directa».

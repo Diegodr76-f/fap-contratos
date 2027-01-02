@@ -1,4 +1,4 @@
-/* Intermediario de los flujos de Power Automate.
+/* Intermediario de los flujos de Power Automate, y los correos de bienes.
  *
  * Las direcciones de los flujos llevan su firma (sig=…) dentro: quien las ve puede mandar
  * lo que quiera. Aquí viven como SECRETOS del Worker (Cloudflare → Settings → Variables and
@@ -21,10 +21,31 @@ const FLUJOS = {
   calif:    { secreto: 'FLUJO_CALIF' },      // registro de calificaciones de proveedores (CLM)
   central:  { secreto: 'FLUJO_CENTRAL' },    // registro central de procesos (La Mágica)
   registro: { secreto: 'FLUJO_REGISTRO', soloUO: true },  // contrato firmado → Excel (solo quien registra)
-  bienes:   { secreto: 'FLUJO_BIENES' },     // bien nuevo → correo a la administradora de bienes (bienes/)
-  bienesmatriz: { secreto: 'FLUJO_BIENES_MATRIZ', soloUO: true },  // bien aprobado → fila en la matriz (solo quien revisa)
-  bienescorreccion: { secreto: 'FLUJO_BIENES_CORRECCION', soloUO: true }  // corrección pedida → correo a la AC (solo quien revisa)
+  bienesmatriz: { secreto: 'FLUJO_BIENES_MATRIZ', soloUO: true }  // bien aprobado → fila en la matriz (solo quien revisa)
 };
+
+/* Los correos de bienes los manda este Worker (Cloudflare Email Sending, binding EMAIL), sin flujo.
+ * La página solo dice de qué registro se trata: el destinatario y el texto salen de la base, leída con la
+ * sesión de quien llama, así que nadie puede usar esto para escribirle lo que quiera a otra persona.
+ * shortcut: en el plan gratuito de Cloudflare solo llega a direcciones verificadas en la cuenta; para
+ * escribirle a cualquiera sin verificarla, plan de pago. */
+const REMITENTE = { email: 'avisos@fapcontratos.org', name: 'Bienes FAP' };
+const ADMIN_BIENES = 'ctapia@fias.org.ec';
+const PAGINA_BIENES = 'https://gestionfap.fias.org.ec/bienes/';
+function correoDelBien(r, quien) {
+  const d = r.datos || {}, bien = (d.codigo || 'sin código') + ' · ' + (d.descripcion || '');
+  const c = r.estado === 'pendiente'
+    ? { to: ADMIN_BIENES, replyTo: r.correo, subject: (r.nota ? 'Bien corregido: ' : 'Bien nuevo por revisar: ') + bien,
+        text: `${d._usuario || r.correo} ${r.nota ? 'corrigió' : 'registró'} un bien.\n\n${bien}\nÁrea: ${d._area || r.sigla}\nValor con IVA: USD ${d.valor || ''}` +
+              (r.nota ? `\nLe habías pedido: ${r.nota}` : '') + `\n\nRevísalo aquí: ${PAGINA_BIENES}` }
+    : r.estado === 'corregir'
+    ? { to: r.correo, replyTo: quien, subject: 'Hay que corregir un bien: ' + bien,
+        text: `Un bien que registraste necesita una corrección.\n\n${bien}\nQué corregir: ${r.nota || '(sin nota)'}\n\nCorrígelo en «Lo que registré»: ${PAGINA_BIENES}` }
+    : { to: r.correo, replyTo: quien, subject: 'Tu bien ya está en la matriz: ' + bien,
+        text: `El bien que registraste fue revisado y ya está en la matriz.\n\n${bien}\n\nPuedes verlo en ${PAGINA_BIENES}` };
+  c.subject = c.subject.replace(/\s+/g, ' ').trim().slice(0, 200);
+  return { from: REMITENTE, ...c };
+}
 
 function cors(origen) {
   return { 'Access-Control-Allow-Origin': origen, 'Vary': 'Origin',
@@ -37,7 +58,8 @@ export default {
   async fetch(req, env) {
     const url = new URL(req.url);
     const m = url.pathname.match(/^\/api\/flujo\/([a-z]+)$/);
-    const flujo = m && Object.prototype.hasOwnProperty.call(FLUJOS, m[1]) ? FLUJOS[m[1]] : null;
+    const esCorreo = url.pathname === '/api/correo/bien';
+    const flujo = esCorreo ? {} : m && Object.prototype.hasOwnProperty.call(FLUJOS, m[1]) ? FLUJOS[m[1]] : null;
     if (!flujo) return new Response('No encontrado', { status: 404 });
 
     const origen = req.headers.get('Origin');
@@ -65,6 +87,20 @@ export default {
       rol = filas[0].rol;
     } catch (e) { return responde(502, 'No se pudo comprobar tu acceso', o); }
     if (flujo.soloUO && rol !== 'uo') return responde(403, 'Solo la Unidad Operativa', o);
+
+    if (esCorreo) {
+      if (!env.EMAIL) return responde(503, 'El correo no está configurado', o);
+      try {
+        const id = Number((await req.json()).id);
+        if (!Number.isInteger(id)) return responde(400, 'Falta el registro', o);
+        const q = await fetch(SB_URL + '/rest/v1/bienes_nuevos?select=correo,sigla,datos,estado,nota&id=eq.' + id, { headers: { apikey: SB_KEY, Authorization: 'Bearer ' + token } });
+        const r = q.ok ? (await q.json())[0] : null;
+        if (!r) return responde(404, 'No encontré ese registro', o);
+        if (r.estado !== 'pendiente' && rol !== 'uo') return responde(403, 'Solo la Unidad Operativa', o);
+        await env.EMAIL.send(correoDelBien(r, correo));
+        return responde(200, 'Enviado', o);
+      } catch (e) { return responde(502, 'El correo no salió' + (e && e.code ? ' (' + e.code + ')' : ''), o); }
+    }
 
     const destino = env[flujo.secreto];
     if (!destino) return responde(503, 'Este flujo no está configurado', o);

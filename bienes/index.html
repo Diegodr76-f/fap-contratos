@@ -308,10 +308,9 @@
    La matriz sigue siendo el Excel: el robot la copia a la base cada mañana
    (scripts/copiar_bienes.py). La clave es la pública: está hecha para ir en una página. */
 var SB_URL='https://ydbjbrxfejcvtlhcslza.supabase.co', SB_KEY='sb_publishable_V4aHNDinxcKd66h1DbjJjg_rZvjznGJ';
-// El flujo que escribe el bien nuevo en la matriz y avisa a la administradora de bienes. Su
-// dirección firmada vive en el Worker (secreto FLUJO_BIENES), nunca en esta página.
-var API_FLUJO_BIENES='https://gestionfap.fias.org.ec/api/flujo/bienes';
-var API_FLUJO_CORRECCION='https://gestionfap.fias.org.ec/api/flujo/bienescorreccion';
+// Los correos los manda el Worker. En la matriz escribe el único flujo de bienes, cuya dirección
+// firmada vive en el Worker (secreto FLUJO_BIENES_MATRIZ), nunca en esta página.
+var API_CORREO='https://gestionfap.fias.org.ec/api/correo/bien';
 var API_FLUJO_MATRIZ='https://gestionfap.fias.org.ec/api/flujo/bienesmatriz';
 // Lo que La Mágica deja al pulsar «Registrar en Bienes» en el acta de entrega (mismo sitio).
 var LS_PRECARGA='fap_bienes_precarga';
@@ -507,13 +506,18 @@ async function cargarDeLaBase(){
     nuevos: r[3].map(nuevoDeBase)
   };
 }
-// Por el Worker, con la sesión: al registrar, el correo a la administradora (API_FLUJO_BIENES);
-// al aprobarlo ella, la fila en la matriz (API_FLUJO_MATRIZ, solo la Unidad Operativa).
-async function postFlujoBienes(fila, url){
+// Por el Worker, con la sesión: los correos (API_CORREO, que solo necesita saber de qué registro) y, al
+// aprobar la administradora, la fila en la matriz (API_FLUJO_MATRIZ, solo la Unidad Operativa).
+async function postBienes(url, fila){
   var s=(await clienteSb().auth.getSession()).data.session;
-  return fetch(url||API_FLUJO_BIENES, {method:'POST',
+  return fetch(url, {method:'POST',
     headers:{'Content-Type':'application/json', Authorization:'Bearer '+(s?s.access_token:'')},
     body:JSON.stringify(fila)});
+}
+
+// El correo que toca según cómo quedó el registro. Devuelve si salió: nunca frena lo demás.
+async function avisarPorCorreo(id){
+  try{ return (await postBienes(API_CORREO, {id:id})).ok; }catch(e){ return false; }
 }
 
 /* ================= HELPERS ================= */
@@ -1242,16 +1246,10 @@ async function enviar(){
     S.enviados=S.enviados.map(cambia); S.nuevos=S.nuevos.map(cambia);
   }else{ S.enviados.unshift(reg); S.nuevos.unshift(reg); }
   juntarRecien();
-  // Después, la fila en la matriz y el correo a la administradora. Si eso falla, el registro
-  // ya está en la base y ella lo ve igual en su Revisión: no se encola ni se reintenta.
-  var avisado=true;
-  try{
-    var r=await postFlujoBienes(fila);
-    if(!r.ok) throw new Error('HTTP '+r.status);
-  }catch(e){
-    avisado=false;
-    toast('Quedó registrado. El correo a la administradora no salió ('+(e.message||e)+'), pero lo ve en su lista de revisión.', 7000);
-  }
+  // Después, el correo a la administradora. Si falla, el registro ya está en la base y ella lo ve
+  // igual en su Revisión: no se encola ni se reintenta.
+  var avisado=await avisarPorCorreo(reg._id);
+  if(!avisado) toast('Quedó registrado. El correo a la administradora no salió, pero lo ve en su lista de revisión.', 7000);
   var sigla=S.form.sigla;
   if(corr) dejarCorreccion();
   else{
@@ -1870,8 +1868,9 @@ async function marcarRevision(id, estado, nota){
   if(estado==='revisado'){
     var reg=S.nuevos.filter(function(e){ return e._id===id; })[0];
     try{
-      var f=await postFlujoBienes(Object.assign({}, reg._datos, {_aprobadoPor:S.correo, _registradoPor:reg._correo||''}), API_FLUJO_MATRIZ);   // _registradoPor: el flujo le avisa a la AC
-      if(!f.ok){   // con el texto de la respuesta, el error dice qué falló en el flujo
+      var f=await postBienes(API_FLUJO_MATRIZ, Object.assign({}, reg._datos, {_aprobadoPor:S.correo, _registradoPor:reg._correo||''}));
+      // Solo un 200 cuenta: sin su paso «Respuesta», el flujo contesta 202 antes de haber escrito nada.
+      if(f.status!==200){   // con el texto de la respuesta, el error dice qué falló en el flujo
         var tx=''; try{ tx=String(await f.text()).replace(/\s+/g,' ').slice(0,200); }catch(x){}
         throw new Error('HTTP '+f.status+(tx?': '+tx:''));
       }
@@ -1882,8 +1881,8 @@ async function marcarRevision(id, estado, nota){
   var nuevo=nuevoDeBase(r.data);
   S.nuevos=S.nuevos.map(function(e){ return e._id===id ? nuevo : e; }); juntarRecien();
   render(); toast(estado==='revisado'?'Revisado y escrito en la matriz.':'Se le pidió la corrección a la AC.');
-  // El correo a la AC es un aviso: si falla, la corrección igual está en «Lo que registré».
-  if(estado==='corregir') postFlujoBienes({codigo:nuevo.codigo, descripcion:nuevo.descripcion, nota:nota||'', _registradoPor:nuevo._correo||'', _area:nuevo._area||nuevo._sigla}, API_FLUJO_CORRECCION).catch(function(){});
+  // El correo a la AC es un aviso: si falla, lo ve igual en «Lo que registré».
+  if(!(await avisarPorCorreo(id)) && estado==='corregir') toast('La corrección quedó pedida, pero a la AC no le llegó correo: la verá en «Lo que registré».', 7000);
 }
 function vistaRevision(){
   if(S.sb) return vistaRevisionBase();

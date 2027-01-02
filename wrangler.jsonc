@@ -13,5 +13,8 @@
   // gestionfap.fias.org.ec llega por Cloudflare for SaaS: fapcontratos.org es el dominio puente (nadie lo
   // ve) y con «*/*» todo lo que entra a esa zona, también el nombre del FIAS, lo atiende este Worker.
   "routes": [{ "pattern": "*/*", "zone_name": "fapcontratos.org" }],
+  // Los correos de bienes (worker.js, /api/correo/bien). Hay que activar una vez el envío para
+  // fapcontratos.org en Cloudflare → Email Service; sin eso el Worker funciona igual y el correo no sale.
+  "send_email": [{ "name": "EMAIL", "allowed_sender_addresses": ["avisos@fapcontratos.org"] }],
   "preview_urls": false
 }
